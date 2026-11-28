@@ -4,6 +4,7 @@ import Code128Reader from '../code_128_reader';
 
 const MODULE = 3;
 const QUIET = 40;
+const START_A = 103;
 const START_B = 104;
 const START_C = 105;
 const STOP = 106;
@@ -60,5 +61,11 @@ describe('Code 128 Reader', () => {
 
     it('keeps an FNC1 that is part of the data', () => {
         expect(decode(START_B, [102, ...b('42')])).to.equal(`${FNC1}42`);
+    });
+
+    it('preserves NUL and other control characters in the decoded string', () => {
+        const code = decode(START_A, [33, 64, 34, 95]);
+        expect(code).to.equal('A\x00B\x1f');
+        expect(code!.length).to.equal(4);
     });
 });

@@ -380,6 +380,14 @@ receive a `data` object upon execution. The `data` object contains the following
 information. Depending on the success, some fields may be `undefined` or just
 empty.
 
+For a successful decode, `data.codeResult.code` is a JavaScript string, not a
+buffer. Use `data.codeResult.code.length` for its length in UTF-16 code units;
+there is no separate payload-length field. NUL and other control characters
+are retained and counted, not treated as string terminators. For example,
+`"A\u0000B".length` is 3. This is the length of the decoded value, not the
+number of encoded symbols or bytes. `start` and `end` are positions in the scan
+pattern, not payload lengths.
+
 ```javascript
 {
   "codeResult": {
