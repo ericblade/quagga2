@@ -7,9 +7,16 @@ import '../../src/common/test/events.spec.ts';
 import '../../src/locator/test/barcode_locator.spec.ts';
 import '../../src/locator/test/skeletonizer.spec.ts';
 import '../../src/quagga/test/transform.spec.ts';
+// Tests for Exception class (toJSON serialization)
+import '../../src/quagga/test/Exception.spec.ts';
 // Tests for Quagga class (transformResult method)
 import '../../src/quagga/test/quagga.spec.ts';
+// Tests for drawScannerArea method
+import '../../src/quagga/test/drawScannerArea.spec.ts';
 import '../../src/common/test/image_wrapper.spec.ts';
+import '../../src/reader/test/codabar_reader.spec.ts';
+import '../../src/reader/test/code_128_reader.spec.ts';
+import '../../src/reader/test/code_93_reader.spec.ts';
 // Tests for QuaggaJSStaticInterface (init method)
 import '../../src/test/quagga.spec.ts';
 // Tests for preprocessing module

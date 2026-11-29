@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - master
+    paths-ignore:
+      - 'docs/**'
 
 jobs:
   build:
@@ -16,9 +18,9 @@ jobs:
         node-version: [20.x, 22.x, 24.x, 25.x]
         os: [ubuntu-latest, windows-latest, macOS-latest]
     steps:
-    - uses: actions/checkout@v6
+    - uses: actions/checkout@v7
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ matrix.node-version }}
     - name: npm versions
@@ -45,3 +47,9 @@ jobs:
     - name: test package require
       run: |
         npm run test:require
+    - name: test node bundle decodeSingle
+      run: npm run test:node-bundle
+      env:
+        NODE_OPTIONS: --openssl-legacy-provider
+    - name: test browser bundle decodeSingle
+      run: npm run test:browser-bundle

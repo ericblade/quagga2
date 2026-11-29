@@ -30,6 +30,8 @@ const {
     _computeDivisors,
     DILATE,
     ERODE,
+    otsuThresholdFromHistogram,
+    axialMean,
 } = require('../cv_utils');
 
 describe('CV Utils', () => {
@@ -539,6 +541,57 @@ describe('CV Utils', () => {
         });
     });
 
+    describe('otsuThresholdFromHistogram', () => {
+        // The per-split computation determineOtsuThreshold used before.
+        function reference(hist) {
+            const sum = (a, b, f) => { let s = 0; for (let i = a; i <= b; i++) s += f(i); return s; };
+            const vet = [0];
+            const max = hist.length - 1;
+            for (let k = 1; k < max; k++) {
+                const p1 = sum(0, k, (i) => hist[i]);
+                const p2 = sum(k + 1, max, (i) => hist[i]);
+                const p12 = p1 * p2 || 1;
+                const m12 = sum(0, k, (i) => i * hist[i]) * p2 - sum(k + 1, max, (i) => i * hist[i]) * p1;
+                vet[k] = m12 * m12 / p12;
+            }
+            return vet.indexOf(Math.max(...vet));
+        }
+
+        it('should preserve empty, flat, endpoint, and tied histogram behavior', () => {
+            [2, 16, 256].forEach((bins) => {
+                const empty = new Int32Array(bins);
+                const flat = new Int32Array(bins).fill(10);
+                const dark = new Int32Array(bins);
+                dark[0] = 100;
+                const light = new Int32Array(bins);
+                light[bins - 1] = 100;
+                const endpoints = new Int32Array(bins);
+                endpoints[0] = 100;
+                endpoints[bins - 1] = 100;
+                [empty, flat, dark, light, endpoints].forEach((hist) => {
+                    expect(otsuThresholdFromHistogram(hist)).to.equal(reference(hist));
+                });
+            });
+        });
+
+        it('should match the per-split computation', () => {
+            let seed = 1;
+            const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+            for (let n = 0; n < 200; n++) {
+                const hist = new Int32Array(256);
+                const peaks = 1 + Math.floor(random() * 3);
+                for (let p = 0; p < peaks; p++) {
+                    const center = Math.floor(random() * 256);
+                    const count = Math.floor(random() * 100000);
+                    for (let i = 0; i < count; i++) {
+                        hist[Math.min(255, Math.max(0, center + Math.round((random() - 0.5) * 60)))]++;
+                    }
+                }
+                expect(otsuThresholdFromHistogram(hist)).to.equal(reference(hist));
+            }
+        });
+    });
+
     describe('otsuThreshold', () => {
         it('should compute and apply Otsu threshold', () => {
             const imageWrapper = {
@@ -814,6 +867,27 @@ describe('CV Utils', () => {
         });
     });
 
+    describe('axialMean', () => {
+        const deg = (d) => (d * Math.PI) / 180;
+
+        it('should average angles away from the wrap like a plain mean', () => {
+            expect(axialMean([deg(80), deg(100)])).to.be.closeTo(deg(90), 1e-9);
+            expect(axialMean([deg(30), deg(40), deg(50)])).to.be.closeTo(deg(40), 1e-9);
+        });
+
+        it('should average near-horizontal angles across the 0/PI wrap', () => {
+            // A plain mean of 2° and 178° is 90°, perpendicular to both bars.
+            expect(axialMean([deg(2), deg(178)])).to.be.closeTo(0, 1e-9);
+            expect(axialMean([deg(176), deg(2)])).to.be.closeTo(deg(179), 1e-9);
+        });
+
+        it('should return a single angle unchanged', () => {
+            for (let d = 0; d < 180; d += 7) {
+                expect(axialMean([deg(d)])).to.be.closeTo(deg(d), 1e-9);
+            }
+        });
+    });
+
     describe('Tracer', () => {
         describe('trace', () => {
             it('should trace a line through points', () => {
@@ -1048,6 +1122,87 @@ describe('CV Utils', () => {
             const outArray = new Uint8Array(1);
             computeGray(imageData, outArray);
             expect(outArray[0]).to.equal(0);
+        });
+
+        it('should treat transparent pixels as white regardless of RGB values', () => {
+            // Transparent black (0,0,0,0) should be treated as white
+            const imageData = new Uint8Array([
+                0, 0, 0, 0,  // transparent black
+            ]);
+            const outArray = new Uint8Array(1);
+            computeGray(imageData, outArray);
+            // Result should be 255 (white) because alpha=0
+            expect(outArray[0]).to.equal(255);
+            // Alpha channel should NOT be modified (imageData not used after computeGray)
+            expect(imageData[3]).to.equal(0);
+        });
+
+        it('should handle transparent white as white', () => {
+            // Transparent white (255,255,255,0) should still be white
+            const imageData = new Uint8Array([
+                255, 255, 255, 0,  // transparent white
+            ]);
+            const outArray = new Uint8Array(1);
+            computeGray(imageData, outArray);
+            // Result should be 255 (white)
+            expect(outArray[0]).to.equal(255);
+            // Alpha channel should NOT be modified
+            expect(imageData[3]).to.equal(0);
+        });
+
+        it('should handle semi-transparent pixels by their RGB value', () => {
+            // Semi-transparent red (255,0,0,128) should use RGB red luminance
+            const imageData = new Uint8Array([
+                255, 0, 0, 128,  // semi-transparent red
+            ]);
+            const outArray = new Uint8Array(1);
+            computeGray(imageData, outArray);
+            // Result should be red luminance (~76), alpha=128 is not fully transparent
+            expect(outArray[0]).to.be.closeTo(76, 1);
+            // Alpha channel should NOT be modified (not fully transparent)
+            expect(imageData[3]).to.equal(128);
+        });
+
+        it('should handle fully opaque pixels with various alpha values', () => {
+            // Same RGB but different alpha should produce same grayscale output (if not alpha=0)
+            const imageData = new Uint8Array([
+                255, 0, 0, 255,  // fully opaque red
+                255, 0, 0, 128,  // semi-transparent red
+                255, 0, 0, 1,    // barely opaque red
+            ]);
+            const outArray = new Uint8Array(3);
+            computeGray(imageData, outArray);
+            // All three should produce the same grayscale red luminance (none are alpha=0)
+            expect(outArray[0]).to.be.closeTo(76, 1);
+            expect(outArray[1]).to.be.closeTo(76, 1);
+            expect(outArray[2]).to.be.closeTo(76, 1);
+            // Alpha channels should NOT be modified
+            expect(imageData[3]).to.equal(255);
+            expect(imageData[7]).to.equal(128);
+            expect(imageData[11]).to.equal(1);
+        });
+
+        it('should handle PNG with transparent background and opaque content', () => {
+            // Simulating a PNG: transparent areas + opaque black text
+            const imageData = new Uint8Array([
+                0, 0, 0, 0,      // transparent (background)
+                0, 0, 0, 255,    // opaque black (text)
+                255, 255, 255, 0, // transparent white (background)
+                0, 0, 0, 255,    // opaque black (text)
+            ]);
+            const outArray = new Uint8Array(4);
+            computeGray(imageData, outArray);
+            // All transparent areas (alpha=0) should become white (255) in grayscale output
+            // All opaque areas should use their RGB values
+            expect(outArray[0]).to.equal(255);    // transparent black -> white
+            expect(outArray[1]).to.equal(0);      // opaque black -> black
+            expect(outArray[2]).to.equal(255);    // transparent white -> white
+            expect(outArray[3]).to.equal(0);      // opaque black -> black
+            // Alpha channels should NOT be modified (imageData not used after computeGray)
+            expect(imageData[3]).to.equal(0);     // first pixel alpha (unchanged)
+            expect(imageData[7]).to.equal(255);   // second pixel alpha (unchanged)
+            expect(imageData[11]).to.equal(0);    // third pixel alpha (unchanged)
+            expect(imageData[15]).to.equal(255);  // fourth pixel alpha (unchanged)
         });
     });
 

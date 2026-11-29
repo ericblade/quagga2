@@ -30,7 +30,7 @@ Quick links from this README:
 
 ## Using React / Redux?
 
-Please see also <https://github.com/ericblade/quagga2-react-example/> and <https://github.com/ericblade/quagga2-redux-middleware/>
+Please see also <https://github.com/ericblade/quagga2-react-example/> and <https://github.com/ericblade/quagga2-redux-middleware/>. For live browser examples, see [docs/examples/](docs/examples/).
 
 ## Using Angular?
 
@@ -42,18 +42,19 @@ Please see <https://github.com/ptc-iot-sharing/ThingworxBarcodeScannerWidget>
 
 ## Using Vue?
 
-Please see <https://github.com/DevinNorgarb/vue-quagga-2>
+- **Vue 2**: <https://github.com/DevinNorgarb/vue-quagga-2>
+- **Vue 3**: <https://github.com/nick-0101/vue3-quagga-2>
 
 ## What is QuaggaJS?
 
 QuaggaJS is a barcode-scanner entirely written in JavaScript supporting real-time localization and decoding of various types of barcodes such as __EAN__,
 __CODE 128__, __CODE 39__, __EAN 8__, __UPC-A__, __UPC-C__, __I2of5__,
-__2of5__, __CODE 93__, __CODE 32__ and __CODABAR__. The library is also capable of using
+__2of5__, __CODE 93__, __CODE 32__, __CODABAR__, and __PHARMACODE__. The library is also capable of using
 `getUserMedia` to get direct access to the user's camera stream. Although the
 code relies on heavy image-processing even recent smartphones are capable of
 locating and decoding barcodes in real-time.
 
-Try some [examples](https://serratus.github.io/quaggaJS/examples) and check out
+Try some [examples](https://ericblade.github.io/quagga2/examples) and check out
 the blog post ([How barcode-localization works in QuaggaJS][oberhofer_co_how])
 if you want to dive deeper into this topic.
 
@@ -379,6 +380,14 @@ receive a `data` object upon execution. The `data` object contains the following
 information. Depending on the success, some fields may be `undefined` or just
 empty.
 
+For a successful decode, `data.codeResult.code` is a JavaScript string, not a
+buffer. Use `data.codeResult.code.length` for its length in UTF-16 code units;
+there is no separate payload-length field. NUL and other control characters
+are retained and counted, not treated as string terminators. For example,
+`"A\u0000B".length` is 3. This is the length of the decoded value, not the
+number of encoded symbols or bytes. `start` and `end` are positions in the scan
+pattern, not payload lengths.
+
 ```javascript
 {
   "codeResult": {
@@ -450,6 +459,8 @@ empty.
 Quagga2 exposes a CameraAccess API that is available for performing some shortcut access to commonly
 used camera functions.  This API is available as `Quagga.CameraAccess` and is documented below.
 
+**[Full CameraAccess API Documentation](https://ericblade.github.io/quagga2/reference/camera-access.html)** - Detailed reference with examples, error handling, and advanced usage.
+
 ## CameraAccess.request(HTMLVideoElement | null, MediaTrackConstraints?)
 
 Will attempt to initialize the camera and start playback given the specified video element.  Camera
@@ -500,7 +511,7 @@ Returns the MediaStreamTrack for the active video track
 
 Turns off Torch. (Camera Flash)  Resolves when complete, throws on error.  Does not work on iOS devices of at least version 16.4 and earlier.  May or may not work on later versions.
 
-## CameraAccess
+## CameraAccess.enableTorch()
 
 Turns on Torch. (Camera Flash)  Resolves when complete, throws on error.  Does not work on iOS devices of at least version 16.4 and earlier.  May or may not work on later versions.
 
@@ -641,6 +652,7 @@ barcodes which should be decoded during the session. Possible values are:
 - 2of5_reader
 - code_93_reader
 - code_32_reader
+- pharmacode_reader
 
 Why are not all types activated by default? Simply because one should
 explicitly define the set of barcodes for their use-case. More decoders means
@@ -713,13 +725,14 @@ It controls the behavior of the localization-process and needs to be adjusted
 for each specific use-case. The default settings are simply a combination of
 values which worked best during development.
 
-Only two properties are relevant for the use in Quagga (`halfSample` and
-`patchSize`) whereas the rest is only needed for development and debugging.
+The `halfSample`, `patchSize`, and `thresholding` properties control localization;
+the `debug` options are only needed for development and debugging.
 
 ```javascript
 {
   halfSample: true,
   patchSize: "medium", // x-small, small, medium, large, x-large
+  thresholding: "global", // global, patch
   debug: {
     showCanvas: false,
     showPatches: false,
@@ -755,6 +768,18 @@ If you have really large barcodes which can be read close-up, then the use of
 from the camera lens (lack of auto-focus, or small barcodes) then it's advised
 to set the size to `small` or even `x-small`. For the latter it's also
 recommended to crank up the resolution in order to find a barcode.
+
+The `thresholding` property selects one binarization threshold for the whole
+image (`global`) or one per patch (`patch`). `patch` helps when large uniform
+areas, such as a white background, take up much of the image. It changes the
+locator's binary image; the decoder still samples the grayscale input and
+binarizes its scanlines separately. Patch mode can also lose reads or produce
+additional incorrect results, so compare both modes on representative inputs
+before enabling it. The default remains `global`.
+
+See the [configuration reference](docs/reference/configuration.md#locator-thresholding)
+for details and the [thresholding comparison](docs/examples/locator_thresholding.html)
+for a visual comparison using the white-border regression fixtures.
 
 ### preprocessors
 
@@ -843,7 +868,7 @@ false-positives.
 
 Starting in Chrome 59 you can now make use of `capabilities` and directly
 control the zoom of the camera. Head over to the
-[web-cam demo](https://serratus.github.io/quaggaJS/examples/live_w_locator.html)
+[web-cam demo](https://ericblade.github.io/quagga2/examples/live_w_locator.html)
 and check out the __Zoom__ feature.
 
 You can read more about those `capabilities` in
@@ -856,7 +881,7 @@ recognition logic.
 
 Since Chrome 59 you can turn on/off the __Torch__ of your device and vastly
 improve the quality of the images. Head over to the
-[web-cam demo](https://serratus.github.io/quaggaJS/examples/live_w_locator.html)
+[web-cam demo](https://ericblade.github.io/quagga2/examples/live_w_locator.html)
 and check out the __Torch__ feature.
 
 To find out more about this feature [read on](https://www.oberhofer.co/mediastreamtrack-and-its-capabilities).
@@ -978,7 +1003,7 @@ on the ``singleChannel`` flag in the configuration when using ``decodeSingle``.
 [upc_wiki]: http://en.wikipedia.org/wiki/Universal_Product_Code
 [ean_8_wiki]: http://en.wikipedia.org/wiki/EAN-8
 [oberhofer_co_how]: http://www.oberhofer.co/how-barcode-localization-works-in-quaggajs/
-[github_examples]: https://serratus.github.io/quaggaJS/examples
+[github_examples]: https://ericblade.github.io/quagga2/examples
 [i2of5_wiki]: https://en.wikipedia.org/wiki/Interleaved_2_of_5
 [enumerateDevices]: https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/enumerateDevices
 [reactExample]: https://github.com/ericblade/quagga2-react-example

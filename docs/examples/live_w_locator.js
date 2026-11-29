@@ -22,21 +22,52 @@ $(function() {
         }
     });
     var App = {
+        _initDebounceTimer: null,
+        _pendingReinit: false,
         init: function() {
             var self = this;
-
             Quagga.init(this.state, function(err) {
                 if (err) {
                     return self.handleError(err);
                 }
                 //Quagga.registerResultCollector(resultCollector);
                 App.attachListeners();
-                App.checkCapabilities();
                 Quagga.start();
+                App.initCameraSelection();
+                App.checkCapabilities();
+                // Sync UI checkboxes to match actual state after init
+                $('input[name="locate"]').prop('checked', App.state.locate);
             });
+        },
+        reinit: function() {
+            // Debounced reinit: cancel pending and schedule a new one
+            console.log('[App.reinit] Called, current timer:', App._initDebounceTimer !== null, 'Current state.locate:', App.state.locate);
+            if (App._initDebounceTimer) {
+                console.log('[App.reinit] Cancelling pending init');
+                clearTimeout(App._initDebounceTimer);
+            }
+            App._initDebounceTimer = setTimeout(function() {
+                console.log('[App.reinit] Debounce expired, calling init() with state.locate:', App.state.locate);
+                App._initDebounceTimer = null;
+                App._pendingReinit = false;
+                App.init();
+            }, 250);
         },
         handleError: function(err) {
             console.log(err);
+            // If we attempted to open a specific device and failed, revert to last known-good constraints
+            try {
+                var attempted = (App.state && App.state.inputStream && App.state.inputStream.constraints) || {};
+                var hadSpecificDevice = attempted && attempted.deviceId;
+                if (hadSpecificDevice) {
+                    // Detach to avoid stacked handlers
+                    // Try reinitializing to restore a working stream
+                    Quagga.stop();
+                    App.init();
+                }
+            } catch(e2) {
+                // Ignore and leave UI available for user to pick another device
+            }
         },
         checkCapabilities: function() {
             var track = Quagga.CameraAccess.getActiveTrack();
@@ -84,6 +115,16 @@ $(function() {
         },
         initCameraSelection: function(){
             var streamLabel = Quagga.CameraAccess.getActiveStreamLabel();
+            var selectedDeviceId = null;
+            try {
+                // Prefer explicit deviceId from current state if present
+                var constraints = (this.state && this.state.inputStream && this.state.inputStream.constraints) || {};
+                if (constraints.deviceId) {
+                    selectedDeviceId = (typeof constraints.deviceId === 'object' && constraints.deviceId.exact) ? constraints.deviceId.exact : constraints.deviceId;
+                } else {
+                    selectedDeviceId = null;
+                }
+            } catch(e) {}
 
             return Quagga.CameraAccess.enumerateVideoDevices()
             .then(function(devices) {
@@ -98,7 +139,12 @@ $(function() {
                     var $option = document.createElement("option");
                     $option.value = device.deviceId || device.id;
                     $option.appendChild(document.createTextNode(pruneText(device.label || device.deviceId || device.id)));
-                    $option.selected = streamLabel === device.label;
+                    // Preserve explicit selection by deviceId when available; fallback to stream label
+                    if (selectedDeviceId) {
+                        $option.selected = ($option.value === selectedDeviceId);
+                    } else {
+                        $option.selected = (streamLabel === device.label);
+                    }
                     $deviceSelection.appendChild($option);
                 });
             });
@@ -106,7 +152,13 @@ $(function() {
         attachListeners: function() {
             var self = this;
 
+            console.log('[App.attachListeners] Called - this should only happen once per init');
             self.initCameraSelection();
+
+            // Remove any existing handlers to prevent stacking
+            $(".controls").off("click", "button.stop");
+            $(".controls .reader-config-group").off("change", "input, select");
+
             $(".controls").on("click", "button.stop", function(e) {
                 e.preventDefault();
                 Quagga.stop();
@@ -120,7 +172,7 @@ $(function() {
                     name = $target.attr("name"),
                     state = self._convertNameToState(name);
 
-                console.log("Value of "+ state + " changed to " + value);
+                console.log("Value of "+ state + " changed to " + value, "checkbox checked prop:", $target.prop("checked"), "target type:", $target.attr("type"));
                 self.setState(state, value);
             });
         },
@@ -175,6 +227,8 @@ $(function() {
         setState: function(path, value) {
             var self = this;
 
+            console.log('[App.setState] ENTRY: path=', path, 'value=', value, 'current state.locate=', self.state.locate);
+
             if (typeof self._accessByPath(self.inputMapper, path) === "function") {
                 value = self._accessByPath(self.inputMapper, path)(value);
             }
@@ -183,30 +237,61 @@ $(function() {
                 var setting = path.substring(9);
                 return self.applySetting(setting, value);
             }
-            self._accessByPath(self.state, path, value);
+            // If switching cameras, replace constraints entirely with { deviceId: { exact } }
+            if (path === 'inputStream.constraints' && value && typeof value === 'object' && 'deviceId' in value && Object.keys(value).length === 1) {
+                if (!self.state.inputStream) self.state.inputStream = {};
+                var dev = value.deviceId;
+                self.state.inputStream.constraints = { deviceId: (typeof dev === 'object' ? dev : { exact: dev }) };
+            } else {
+                self._accessByPath(self.state, path, value);
+            }
 
+            console.log('[App.setState] AFTER _accessByPath: state.locate=', self.state.locate);
             console.log(JSON.stringify(self.state));
+
+            console.log('[App.setState] path:', path, 'pending:', App._pendingReinit);
+            // Prevent overlapping stop/reinit sequences
+            if (App._pendingReinit) {
+                // Already stopping/reiniting, just update the debounce timer
+                console.log('[App.setState] Already pending, just updating debounce');
+                App.reinit();
+                return;
+            }
+
+            console.log('[App.setState] Calling stop and scheduling reinit');
+            App._pendingReinit = true;
             App.detachListeners();
-            Quagga.stop();
-            App.init();
+            var stopResult = Quagga.stop();
+            if (stopResult && typeof stopResult.then === 'function') {
+                stopResult.then(function(){
+                    console.log('[App.setState] Stop completed (promise), calling reinit');
+                    App.reinit();
+                });
+            } else {
+                // Older sync stop; reinit with debounce
+                console.log('[App.setState] Stop completed (sync), calling reinit');
+                App.reinit();
+            }
         },
         inputMapper: {
             inputStream: {
                 constraints: function(value){
                     if (/^(\d+)x(\d+)$/.test(value)) {
                         var values = value.split('x');
-                        return {
+                        // Update resolution while preserving any existing deviceId selection
+                        var current = App.state && App.state.inputStream && App.state.inputStream.constraints || {};
+                        var next = {
                             width: {min: parseInt(values[0])},
                             height: {min: parseInt(values[1])}
                         };
+                        if (current.deviceId) {
+                            next.deviceId = current.deviceId;
+                        }
+                        return next;
                     }
-                    return {
-                        deviceId: value
-                    };
+                    // Switching camera: use ONLY deviceId with exact match to avoid conflicting constraints
+                    return { deviceId: { exact: value } };
                 }
-            },
-            numOfWorkers: function(value) {
-                return parseInt(value);
             },
             decoder: {
                 readers: function(value) {
@@ -235,13 +320,21 @@ $(function() {
                     height: {min: 480},
                     facingMode: "environment",
                     aspectRatio: {min: 1, max: 2}
+                },
+                area: {
+                    top: "30%",
+                    right: "10%",
+                    left: "10%",
+                    bottom: "30%",
+                    // borderColor: "#0F0",
+                    // borderWidth: 2,
+                    backgroundColor: "rgba(255,0,0,0.15)"
                 }
             },
             locator: {
                 patchSize: "medium",
                 halfSample: true
             },
-            numOfWorkers: 2,
             frequency: 10,
             decoder: {
                 readers : [{
@@ -254,9 +347,21 @@ $(function() {
         lastResult : null
     };
 
-    App.init();
+    console.log('[Startup] Calling initial App.reinit()');
+    App.reinit();
 
+    var processedCount = 0;
     Quagga.onProcessed(function(result) {
+        processedCount++;
+        /*
+        console.log('onProcessed #' + processedCount + ':', result ? {
+            hasBox: !!result.box,
+            boxLength: result.box ? result.box.length : 0,
+            hasBoxes: !!result.boxes,
+            boxesLength: result.boxes ? result.boxes.length : 0,
+            codeResult: !!result.codeResult
+        } : 'null result');
+*/
         var drawingCtx = Quagga.canvas.ctx.overlay,
             drawingCanvas = Quagga.canvas.dom.overlay;
 
@@ -266,7 +371,7 @@ $(function() {
                 result.boxes.filter(function (box) {
                     return box !== result.box;
                 }).forEach(function (box) {
-                    Quagga.ImageDebug.drawPath(box, {x: 0, y: 1}, drawingCtx, {color: "green", lineWidth: 2});
+                    Quagga.ImageDebug.drawPath(box, {x: 0, y: 1}, drawingCtx, {color: "orange", lineWidth: 2});
                 });
             }
 

@@ -195,6 +195,8 @@ export declare module Readers {
             StartNotFoundException: string;
         };
 
+        static adjacentLineValidationMatches: number;
+
         constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>);
 
         abstract decode(row?: Array<number>, start?: BarcodePosition | number): Barcode | null;
@@ -608,6 +610,14 @@ export interface QuaggaJSStatic {
          */
         addBorder: (borderSize: number) => QuaggaImagePreprocessor;
     };
+
+    /**
+     * Draws a scanner area overlay onto the overlay canvas using the current instance's configured area.
+     * Uses the actual adjusted scanning area (after patch alignment) to accurately show where barcodes will be detected.
+     * Useful when user code clears the overlay each frame and wants to re-render the area.
+     * Only draws when locate is false and inputStream.area is configured with styling.
+     */
+    drawScannerArea(): void;
 }
 
 /**
@@ -627,6 +637,12 @@ export interface QuaggaJSCameraAccess {
     enumerateVideoDevices(
         videoConstraints?: MediaTrackConstraintsWithDeprecated
     ): Promise<MediaDeviceInfo[]> | never;
+    /**
+     * Returns the active MediaStream, or null if no stream is active.
+     * Use this when you need access to the full stream, for example to pass to WebRTC
+     * or to clone the stream. For just the video track, use getActiveTrack() instead.
+     */
+    getActiveStream(): MediaStream | null;
     getActiveStreamLabel(): string;
     getActiveTrack(): MediaStreamTrack | null;
     release(): Promise<void>;
@@ -1058,6 +1074,13 @@ export interface QuaggaJSConfigObject {
          * Available values: x-small, small, medium, large, x-large
          */
         patchSize?: string;
+
+        /**
+         * @default "global"
+         * One Otsu threshold for the whole image ("global") or one per patch ("patch").
+         */
+        thresholding?: 'global' | 'patch';
+
         willReadFrequently?: boolean;
         debug?: {
             /**
@@ -1176,4 +1199,5 @@ export type QuaggaJSCodeReader =
     | 'i2of5_reader'
     | '2of5_reader'
     | 'code_93_reader'
-    | 'code_32_reader';
+    | 'code_32_reader'
+    | 'pharmacode_reader';

@@ -126,6 +126,48 @@ Quagga.stop().then(() => {
 - Does not remove event listeners (use `offDetected()` / `offProcessed()` for that)
 - Returns a Promise that resolves when camera release is complete
 
+### `Quagga.pause()` {#quagga-pause}
+
+Pauses frame processing without stopping the camera or releasing resources.
+
+**Parameters**: None
+
+**Returns**: `void`
+
+**Example**:
+
+```javascript
+// Pause scanning temporarily
+Quagga.pause();
+
+// Later, resume scanning
+Quagga.start();
+```
+
+**Behavior**:
+
+- Stops processing new frames (no more `onProcessed` or `onDetected` callbacks)
+- **Does not stop the camera** - the video stream continues running
+- **Does not release resources** - the camera remains connected
+- Can be resumed by calling `Quagga.start()`
+
+**Use Cases**:
+
+- Temporarily pause scanning while showing a modal or dialog
+- Reduce CPU usage when the scanner is not visible
+- Pause after detecting a barcode to allow user confirmation before resuming
+
+**Difference from `stop()`**:
+
+| Aspect | `pause()` | `stop()` |
+|--------|-----------|----------|
+| Frame processing | Stops | Stops |
+| Camera stream | **Continues** | Disconnects |
+| Resources | **Retained** | Released |
+| Resume with | `start()` | `init()` + `start()` |
+
+> **Note**: Since `pause()` keeps the camera running, the user's camera indicator light will remain on. If you want to fully release the camera, use `stop()` instead.
+
 ### `Quagga.onDetected(callback)` {#quagga-ondetected}
 
 Registers a callback that is triggered when a barcode is successfully located and decoded.
@@ -209,6 +251,46 @@ Quagga.onProcessed(function(result) {
 - Counting processed frames
 - Performance monitoring
 - Drawing custom overlays
+
+### `Quagga.drawScannerArea()` {#quagga-drawscannerarea}
+
+Manually draws the scanner area overlay on the overlay canvas using the configured `inputStream.area`.
+
+**Parameters**: None (uses the area configuration from `Quagga.init()`)
+
+**Returns**: `void`
+
+**Behavior**:
+
+- Only draws when `locate` is `false` and `inputStream.area` is configured with styling
+- Uses the actual adjusted scanning area (after patch alignment) to accurately match where barcodes will be detected
+- Automatically accounts for the area offset and dimensions
+- Skips drawing if no styling is provided (no `borderColor`, `borderWidth`, or `backgroundColor`)
+- Requires `canvas.createOverlay: true` so the overlay canvas exists
+- Drawing occurs automatically every processed frame when conditions are met
+
+**Example**:
+
+```javascript
+// Configure area during init
+Quagga.init({
+  inputStream: {
+    area: {
+      top: "30%",
+      right: "10%",
+      bottom: "30%",
+      left: "10%",
+      borderColor: "#0F0",
+      borderWidth: 2,
+      backgroundColor: "rgba(255,0,0,0.15)"
+    }
+  },
+  locate: false
+});
+
+// Later, manually redraw if you've cleared the overlay
+Quagga.drawScannerArea();
+```
 
 ### `Quagga.offDetected(handler)` {#quagga-offdetected}
 
@@ -412,7 +494,28 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `angle` | Number | Barcode rotation angle (radians) |
 | `pattern` | Array | Binary pattern (0=space, 1=bar) |
 | `box` | Array | Bounding box coordinates (4 corner points) |
-| `boxes` | Array | All candidate boxes found during localization |
+| `boxes` | Array | All candidate boxes found during localization. When `locate` is `false`, this contains a single box representing the actual adjusted scanning area (after patch alignment) |
+
+`codeResult.code` is a JavaScript string, not a buffer. Its `.length` gives the
+decoded value's length in UTF-16 code units; no separate payload-length field is
+returned. NUL and other control characters are retained and counted: for
+example, `"A\u0000B".length` is 3. The length is not necessarily the number
+of encoded barcode symbols or bytes. `start` and `end` are positions in the
+scan pattern, not payload lengths.
+
+> **Note: `boxes` with `locate: false`**
+>
+> When `locate` is `false` and an `inputStream.area` is configured, `result.boxes` contains a single box representing the actual scanning area dimensions. This box reflects the adjusted dimensions after patch alignment (which can differ slightly from the percentage-based area due to rounding to patch size multiples). Use these coordinates if you need to know the exact scanning rectangle:
+>
+> ```javascript
+> Quagga.onProcessed(function(result) {
+>   if (result.boxes && result.boxes.length > 0) {
+>     // When locate=false, boxes[0] is the actual scanning area
+>     const scanArea = result.boxes[0];
+>     console.log("Scanning area corners:", scanArea);
+>   }
+> });
+> ```
 
 > **Important: Coordinate System**
 >
@@ -538,10 +641,10 @@ When drawing on the overlay canvas, use `result.box` and `result.boxes` coordina
 Quagga.onProcessed(function(result) {
   const ctx = Quagga.canvas.ctx.overlay;
   const canvas = Quagga.canvas.dom.overlay;
-  
+
   // Clear previous drawings
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  
+
   // Draw box directly - coordinates already match the overlay canvas
   if (result && result.box) {
     Quagga.ImageDebug.drawPath(result.box, {x: 0, y: 1}, ctx, {

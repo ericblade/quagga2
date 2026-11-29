@@ -3,18 +3,22 @@ import ImageWrapper from '../common/image_wrapper';
 import {
     calculatePatchSize,
     otsuThreshold,
+    otsuThresholdFromHistogram,
     hsv2rgb,
     cluster,
     topGeneric,
     imageRef,
     halfSample,
     computeImageArea,
+    axialMean,
 } from '../common/cv_utils';
 import ArrayHelper from '../common/array_helper';
 import ImageDebug from '../common/image_debug';
 import Rasterizer from './rasterizer';
 import Tracer from './tracer';
 import skeletonizer from './skeletonizer';
+
+
 
 let _config;
 let _currentImageWrapper;
@@ -124,16 +128,14 @@ function boxFromPatches(patches) {
     let scale;
 
     // draw all patches which are to be taken into consideration
-    overAvg = 0;
     for (i = 0; i < patches.length; i++) {
         patch = patches[i];
-        overAvg += patch.rad;
         if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showPatches) {
             ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary, { color: 'red' });
         }
     }
 
-    overAvg /= patches.length;
+    overAvg = axialMean(patches.map((p) => p.rad));
     overAvg = (overAvg * 180 / Math.PI + 90) % 180 - 90;
     if (overAvg < 0) {
         overAvg += 180;
@@ -197,11 +199,72 @@ function boxFromPatches(patches) {
     return box;
 }
 
+// Patches whose gray values span fewer levels than this are background for 'patch' thresholding.
+const MIN_PATCH_CONTRAST = 40;
+
+function patchHistogram(x0, y0, x1, y1) {
+    const { data } = _currentImageWrapper;
+    const width = _currentImageWrapper.size.x;
+    const hist = new Int32Array(256);
+    for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+            hist[data[y * width + x]]++;
+        }
+    }
+    return hist;
+}
+
+function hasContrast(hist, count) {
+    // Ignore the darkest and lightest 2% so that a few outliers do not count as contrast.
+    let lo = 0;
+    let hi = hist.length - 1;
+    let skipped = 0;
+    while (lo < hi && skipped + hist[lo] <= count * 0.02) {
+        skipped += hist[lo++];
+    }
+    skipped = 0;
+    while (hi > lo && skipped + hist[hi] <= count * 0.02) {
+        skipped += hist[hi--];
+    }
+    return hi - lo >= MIN_PATCH_CONTRAST;
+}
+
+// Otsu threshold per patch, over the patch plus a margin of half a patch; flat patches stay empty.
+function binarizePerPatch() {
+    const { data } = _currentImageWrapper;
+    const target = _binaryImageWrapper.data;
+    const width = _currentImageWrapper.size.x;
+    const height = _currentImageWrapper.size.y;
+    const marginX = Math.floor(_patchSize.x / 2);
+    const marginY = Math.floor(_patchSize.y / 2);
+    for (let py = 0; py < _numPatches.y; py++) {
+        for (let px = 0; px < _numPatches.x; px++) {
+            const x = px * _patchSize.x;
+            const y = py * _patchSize.y;
+            const x0 = Math.max(0, x - marginX);
+            const y0 = Math.max(0, y - marginY);
+            const x1 = Math.min(width, x + _patchSize.x + marginX);
+            const y1 = Math.min(height, y + _patchSize.y + marginY);
+            const hist = patchHistogram(x0, y0, x1, y1);
+            const threshold = hasContrast(hist, (x1 - x0) * (y1 - y0)) ? otsuThresholdFromHistogram(hist) : 0;
+            for (let v = y; v < y + _patchSize.y; v++) {
+                for (let u = x; u < x + _patchSize.x; u++) {
+                    target[v * width + u] = data[v * width + u] < threshold ? 1 : 0;
+                }
+            }
+        }
+    }
+}
+
 /**
  * Creates a binary image of the current image
  */
 function binarizeImage() {
-    otsuThreshold(_currentImageWrapper, _binaryImageWrapper);
+    if (_config.thresholding === 'patch') {
+        binarizePerPatch();
+    } else {
+        otsuThreshold(_currentImageWrapper, _binaryImageWrapper);
+    }
     _binaryImageWrapper.zeroBorder();
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showCanvas) {
         _binaryImageWrapper.show(_canvasContainer.dom.binary, 255);
@@ -271,6 +334,7 @@ function findBiggestConnectedAreas(maxLabel) {
     let labelHist = [];
     let topLabels = [];
 
+
     for (i = 0; i < maxLabel; i++) {
         labelHist.push(0);
     }
@@ -288,7 +352,7 @@ function findBiggestConnectedAreas(maxLabel) {
 
     labelHist.sort((a, b) => b.val - a.val);
 
-    // extract top areas with at least 6 patches present
+    // extract top areas with at least 5 patches present
     topLabels = labelHist.filter((el) => el.val >= 5);
 
     return topLabels;
@@ -392,18 +456,13 @@ function describePatch(moments, patchPos, x, y) {
         // if at least 2 moments are found which have at least minComponentWeights covered
         if (eligibleMoments.length >= 2) {
             matchingMoments = similarMoments(eligibleMoments);
-            avg = 0;
-            // determine the similarity of the moments
-            for (k = 0; k < matchingMoments.length; k++) {
-                avg += matchingMoments[k]?.rad ?? 0;
-            }
 
             // Only two of the moments are allowed not to fit into the equation
             // add the patch to the set
             if (matchingMoments.length > 1
                     && matchingMoments.length >= (eligibleMoments.length / 4) * 3
                     && matchingMoments.length > moments.length / 4) {
-                avg /= matchingMoments.length;
+                avg = axialMean(matchingMoments.map((moment) => moment?.rad ?? 0));
                 patch = {
                     index: patchPos[1] * _numPatches.x + patchPos[0],
                     pos: {
