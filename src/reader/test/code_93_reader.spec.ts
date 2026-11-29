@@ -65,4 +65,22 @@ describe('Code 93 Reader', () => {
     it('decodes (%)T and (%)X to (%)Z as DEL', () => {
         expect(decode('bTbXbYbZ')).to.equal('\x7f\x7f\x7f\x7f');
     });
+
+    it('preserves control characters and decoded length in both scan directions', () => {
+        const cases = [
+            { symbols: 'bU', code: '\x00' },
+            { symbols: 'bUAbU', code: '\x00A\x00' },
+            { symbols: 'AbUBbTaA', code: 'A\x00B\x7f\x01' },
+        ];
+        cases.forEach(({ symbols, code }) => {
+            [false, true].forEach((reverse) => {
+                const row = toRow(symbols);
+                const result = new Code93Reader({}).decodePattern(reverse ? row.reverse() : row);
+                expect(result).not.to.be.null;
+                expect(result!.code).to.equal(code);
+                expect(result!.code.length).to.equal(code.length);
+                expect(JSON.parse(JSON.stringify(result)).code).to.equal(code);
+            });
+        });
+    });
 });

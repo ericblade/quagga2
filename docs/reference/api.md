@@ -496,6 +496,13 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `box` | Array | Bounding box coordinates (4 corner points) |
 | `boxes` | Array | All candidate boxes found during localization. When `locate` is `false`, this contains a single box representing the actual adjusted scanning area (after patch alignment) |
 
+`codeResult.code` is a JavaScript string, not a buffer. Its `.length` gives the
+decoded value's length in UTF-16 code units; no separate payload-length field is
+returned. NUL and other control characters are retained and counted: for
+example, `"A\u0000B".length` is 3. The length is not necessarily the number
+of encoded barcode symbols or bytes. `start` and `end` are positions in the
+scan pattern, not payload lengths.
+
 > **Note: `boxes` with `locate: false`**
 >
 > When `locate` is `false` and an `inputStream.area` is configured, `result.boxes` contains a single box representing the actual scanning area dimensions. This box reflects the adjusted dimensions after patch alignment (which can differ slightly from the percentage-based area due to rounding to patch size multiples). Use these coordinates if you need to know the exact scanning rectangle:
