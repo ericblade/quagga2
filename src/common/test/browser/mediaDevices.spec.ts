@@ -22,7 +22,6 @@ describe('mediaDevices (browser)', () => {
         it('resolves with an Array of InputDeviceInfo', async () => {
             const d = await enumerateDevices();
             expect(d).to.be.an('Array').of.length.greaterThan(1);
-            console.debug('* d=', d);
             expect(d[0]).to.be.an.instanceof(InputDeviceInfo);
         });
     });

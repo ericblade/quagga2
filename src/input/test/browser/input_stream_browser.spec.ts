@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
-import inputStreamFactory from '../input_stream/input_stream_browser';
+import inputStreamFactory from '../../input_stream/input_stream_browser';
 
 describe('InputStreamBrowser diagnostics', () => {
     it('logs video and live stream creation at debug level', () => {
