@@ -103,7 +103,7 @@ function initCanvas() {
     }
     const willReadFrequently = !!_config.willReadFrequently;
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug?.showCanvas) {
-        console.warn('* initCanvas willReadFrequently', willReadFrequently, _config);
+        console.debug('* initCanvas willReadFrequently', willReadFrequently, _config);
     }
     _canvasContainer.ctx.binary = _canvasContainer.dom.binary.getContext('2d', { willReadFrequently });
     _canvasContainer.dom.binary.width = _binaryImageWrapper.size.x;
