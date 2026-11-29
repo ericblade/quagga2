@@ -6,7 +6,7 @@ import { InputStreamFactory, InputStream, EventHandlerList } from './input_strea
 
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(video): InputStream {
-        console.warn('**** InputStreamBrowser createVideoStream');
+        console.debug('**** InputStreamBrowser createVideoStream');
         let _config: { size: number; type: string } | null = null;
         const _eventNames = ['canrecord', 'ended'];
         const _eventHandlers: EventHandlerList = {};
@@ -151,7 +151,7 @@ const inputStreamFactory: InputStreamFactory = {
         return inputStream;
     },
     createLiveStream(video): InputStream {
-        console.warn('**** InputStreamBrowser createLiveStream');
+        console.debug('**** InputStreamBrowser createLiveStream');
         if (video) {
             video.setAttribute('autoplay', 'true');
         }

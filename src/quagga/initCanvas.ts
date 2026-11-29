@@ -14,7 +14,7 @@ function findOrCreateCanvas(selector: string, className: string) {
 function getCanvasAndContext(selector: string, className: string, options: { willReadFrequently: boolean; debug?: any }) {
     const canvas = findOrCreateCanvas(selector, className);
     if (typeof ENV !== 'undefined' && ENV.development && options.debug?.showImageDetails) {
-        console.warn('* initCanvas getCanvasAndContext');
+        console.debug('* initCanvas getCanvasAndContext');
     }
     const context = canvas.getContext('2d', { willReadFrequently: options.willReadFrequently });
     return { canvas, context };

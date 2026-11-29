@@ -114,7 +114,7 @@ export default {
                     }
                 }
                 if (typeof ENV !== 'undefined' && ENV.development && config.debug?.printReaderInfo) {
-                    console.warn('* barcode decoder initCanvas getcontext 2d');
+                    console.debug('* barcode decoder initCanvas getcontext 2d');
                 }
                 _canvas.ctx.frequency = _canvas.dom.frequency.getContext('2d');
 

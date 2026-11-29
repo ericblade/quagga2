@@ -158,7 +158,7 @@ $(function() {
     }
 
     Quagga.onProcessed(function(result) {
-        console.warn('* onProcessed', result);
+        console.debug('* onProcessed', result);
         var drawingCtx = Quagga.canvas.ctx.overlay,
             drawingCanvas = Quagga.canvas.dom.overlay,
             area;
@@ -190,7 +190,7 @@ $(function() {
     });
 
     Quagga.onDetected(function(result) {
-        console.warn('* onDetected', result);
+        console.debug('* onDetected', result);
         var code = result.codeResult.code,
             $node,
             canvas = Quagga.canvas.dom.image;
