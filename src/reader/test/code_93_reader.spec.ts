@@ -20,10 +20,13 @@ function checkChar(values: number[], maxWeight: number): number {
 
 // Scanline (1 = bar, 0 = space) for the given symbols ('a'-'d' are the shift
 // characters), with check characters, start/stop and termination bar added.
-function toRow(symbols: string): number[] {
+// withChecks = false leaves out the two check characters.
+function toRow(symbols: string, withChecks = true): number[] {
     const values = symbols.split('').map((char) => ALPHABET.indexOf(char));
-    values.push(checkChar(values, 20));
-    values.push(checkChar(values, 15));
+    if (withChecks) {
+        values.push(checkChar(values, 20));
+        values.push(checkChar(values, 15));
+    }
     const star = ALPHABET.indexOf('*');
     const row: number[] = new Array<number>(QUIET).fill(0);
     [star, ...values, star].forEach((value) => {
@@ -82,5 +85,20 @@ describe('Code 93 Reader', () => {
                 expect(JSON.parse(JSON.stringify(result)).code).to.equal(code);
             });
         });
+    });
+
+    it('returns null for a single character between start and stop', () => {
+        ['A', '0', 'a'].forEach((symbols) => {
+            [false, true].forEach((reverse) => {
+                const row = toRow(symbols, false);
+                expect(new Code93Reader({}).decodePattern(reverse ? row.reverse() : row)).to.be.null;
+            });
+        });
+    });
+
+    it('returns null for a symbol with only the two check characters', () => {
+        // no data: both check characters are '0'
+        expect(decode('')).to.be.null;
+        expect(decode('A')).to.equal('A');
     });
 });
