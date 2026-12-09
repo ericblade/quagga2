@@ -4,7 +4,7 @@ import Code39Reader from './code_39_reader';
 
 const patterns = {
     IOQ: /[IOQ]/g,
-    AZ09: /[A-Z0-9]{17}/,
+    AZ09: /^[A-Z0-9]{17}$/,
 };
 
 class Code39VINReader extends Code39Reader {
@@ -29,7 +29,7 @@ class Code39VINReader extends Code39Reader {
             return null;
         }
 
-        code = code.replace(patterns.IOQ, '');
+        code = code.replace(patterns.IOQ, '').trim();
 
         if (!code.match(patterns.AZ09)) {
             if (typeof ENV !== 'undefined' && ENV.development) {
