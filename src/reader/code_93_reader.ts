@@ -207,7 +207,8 @@ class Code93Reader extends BarcodeReader {
         } while (decodedChar !== '*');
         result.pop();
 
-        if (!result.length) {
+        // need at least one data character plus the two check characters
+        if (result.length < 3) {
             return null;
         }
 
