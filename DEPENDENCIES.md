@@ -161,7 +161,7 @@ These packages are **only used during build/development** and are **not bundled 
 
 ## Overrides
 
-No package overrides are currently needed. The Cypress 15.8.1 upgrade (2026-01-05) resolved several security issues in the Cypress ecosystem. 
+- **`minimist`** is overridden to `1.2.8` for a transitive security fix.
 
 **Note**: Some vulnerabilities remain in pinned dependencies (Webpack 4, mocha 5) that cannot be upgraded without breaking changes. These are documented in the "Security Considerations" section below.
 
@@ -221,12 +221,14 @@ Some packages are pinned to specific versions due to compatibility issues:
 - **`sinon-chai@^3.7.0`** - Pinned to match `chai@4.x` compatibility
 - **`webpack@^4.44.2`** - Pinned to v4 because v5 requires significant config migration
 - **`@cypress/webpack-preprocessor@^6.0.4`** - Pinned to v6.x because v7.x requires Webpack 5 (we're on Webpack 4); Cypress itself is **not** pinned and may be upgraded independently
+- **`eslint@^8.57.1`** - Airbnb base and TypeScript configs and `eslint-plugin-typescript-sort-keys` do not support ESLint 9 or later; upgrading requires replacing or migrating those configs and plugins.
+- **`@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` at `^7.18.0`** - `eslint-config-airbnb-typescript@18` requires v7, and `eslint-config-airbnb-typescript-base@6` also depends on v7. Upgrading to v8 requires replacing or migrating the Airbnb TypeScript configs and their removed rules.
 
 These are configured in `.ncurc.json` to prevent accidental upgrades via `npm-check-updates`.
 
 ### Upgrade Policy
 
-- **TypeScript ecosystem** (`typescript`, `@typescript-eslint/*`, `ts-*`): Keep up-to-date
+- **TypeScript ecosystem** (`typescript`, `ts-*`): Keep up-to-date; `@typescript-eslint/*` is constrained by the Airbnb configs above
 - **Babel ecosystem** (`@babel/*`): Keep up-to-date for security and features
 - **Testing tools** (`mocha`, `chai`, `sinon`): Upgrade cautiously, test thoroughly
 - **Cypress** (`cypress`, `@cypress/*`): Keep up-to-date (as of 2026-01, upgraded to v15.8.1)
@@ -250,6 +252,7 @@ These are configured in `.ncurc.json` to prevent accidental upgrades via `npm-ch
 3. **Webpack 4** - No longer receives updates; v5 migration would require significant effort
 4. **Security vulnerabilities in pinned dependencies**:
    - `minimatch` (via mocha 5) - ReDoS vulnerability; resolved in mocha 10+
+   - `minimatch` (via `@typescript-eslint/typescript-estree` 7) - Locked to 9.0.9, which fixes the high-severity ReDoS advisories affecting 9.0.5. npm audit still reports moderate GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4; no patched version satisfies the required `^9.0.4` range.
    - `js-yaml` (via @cypress/code-coverage) - Prototype pollution; low risk in test context
    - Various Webpack 4 transitive dependencies - Addressed in Webpack 5
 
@@ -358,4 +361,4 @@ This document was created in November 2025 following the TypeScript 5.9.3 upgrad
 - Security vulnerabilities are discovered and patched
 - Build tooling changes significantly
 
-Last updated: 2026-01-05
+Last updated: 2026-12-01

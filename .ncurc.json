@@ -2,6 +2,8 @@
     "upgrade": true,
     "reject": [
         "@cypress/webpack-preprocessor",
+        "@typescript-eslint/eslint-plugin",
+        "@typescript-eslint/parser",
         "babel-loader",
         "chai",
         "eslint",
