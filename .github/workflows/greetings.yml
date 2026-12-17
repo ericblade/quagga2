@@ -51,7 +51,7 @@ jobs:
                 : 'Thank you for filing an issue! Please be patient. :-)';
               await github.rest.issues.createComment({
                 ...context.repo, issue_number: first.number,
-                body: body + " If you don't hear from anyone within a few days, please ping. I have a day job and a family that keeps me busy, and I sometimes miss GitHub notifications. Have a great day!"
+                body: body + " If you dont hear from anyone within a few days, please ping, I have a day job and a family that keeps me busy, and I sometimes miss Github notifications. Have a great day!"
               });
               return;
             }
