@@ -1,0 +1,14 @@
+name: Pull request opened
+
+on:
+  pull_request:
+    types: [opened]
+
+# Fork PRs get a read-only token. Greetings handles comments on the default branch.
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Pull request opened"
