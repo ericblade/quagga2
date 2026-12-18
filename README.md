@@ -530,6 +530,7 @@ high-level properties:
   frequency: 10,
   decoder:{...},
   locator: {...},
+  preprocessors: [...],  // optional: image preprocessors pipeline
   debug: false,
 }
 ```
@@ -779,6 +780,18 @@ before enabling it. The default remains `global`.
 See the [configuration reference](docs/reference/configuration.md#locator-thresholding)
 for details and the [thresholding comparison](docs/examples/locator_thresholding.html)
 for a visual comparison using the white-border regression fixtures.
+
+### preprocessors
+
+The `preprocessors` config option allows you to apply image transformations before barcode detection. Useful for handling barcodes without sufficient quiet zones (whitespace).
+
+```javascript
+{
+  preprocessors: [Quagga.Preprocessors.addBorder(20)]  // Add 20px white border
+}
+```
+
+**[📖 Full Preprocessors Documentation](https://ericblade.github.io/quagga2/how-to-guides/use-preprocessors.html)** - Built-in preprocessors, creating custom preprocessors, and usage examples.
 
 ## Examples
 

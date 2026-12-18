@@ -4,6 +4,8 @@ window.ENV = { development: true, production: false, node: false };
 import '../../test/integration/external-reader.spec.ts';
 import '../../test/integration/integration.spec.ts';
 import '../../test/integration/reader-order.spec.ts';
+import '../../test/integration/preprocessor.spec.ts';
+
 
 // Decoders
 import '../../test/integration/decoders/2of5.spec.ts';
