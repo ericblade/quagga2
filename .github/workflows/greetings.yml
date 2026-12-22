@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: read
+      pull-requests: write
     steps:
       # Keep this privileged job independent of PR code, caches and artifacts.
       - uses: actions/github-script@v8
