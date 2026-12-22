@@ -1,5 +1,16 @@
 name: Greetings
 
+env:
+  ISSUE_MESSAGE: >-
+    Thank you for filing an issue! Please be patient. :-)
+    If you dont hear from anyone within a few days, please ping, I have a day job and a family
+    that keeps me busy, and I sometimes miss Github notifications. Have a great day!
+  PR_MESSAGE: >-
+    Thank you for issuing a pull request! Open source works best when we all work together!
+    Please make sure you have added yourself to the contributors array in package.json.
+    If you dont hear from anyone within a few days, please ping, I have a day job and a family
+    that keeps me busy, and I sometimes miss Github notifications. Have a great day!
+
 on:
   issues:
     types: [opened]
@@ -22,36 +33,42 @@ jobs:
         with:
           script: |
             const { issue, workflow_run: run } = context.payload;
-            const author = issue ? issue.user : run.actor;
+            const isPullRequest = Boolean(run);
+            const author = isPullRequest ? run.actor : issue.user;
             if (author.type === 'Bot') return;
 
-            // Find the author's first issue or first PR, including closed ones.
-            const pages = github.paginate.iterator(github.rest.issues.listForRepo, {
-              ...context.repo, creator: author.login, state: 'all',
-              sort: 'created', direction: 'asc', per_page: 100
-            });
-            for await (const { data } of pages) {
-              const first = data.find(item => Boolean(item.pull_request) === Boolean(run));
-              if (!first) continue;
-              if (first.state !== 'open') return;
+            const first = await findFirstSubmission(author.login);
+            if (first?.state !== 'open') return;
+            if (!await matchesTrigger(first.number)) return;
 
-              if (run) {
-                // workflow_run.pull_requests can be empty for forks.
-                const { data: pr } = await github.rest.pulls.get({
-                  ...context.repo, pull_number: first.number
-                });
-                if (pr.head.repo?.id !== run.head_repository?.id ||
-                    pr.head.ref !== run.head_branch || pr.head.sha !== run.head_sha) return;
-              } else if (first.number !== issue.number) {
-                return;
-              }
+            const message = isPullRequest ? process.env.PR_MESSAGE : process.env.ISSUE_MESSAGE;
+            await postGreeting(first.number, message);
 
-              const body = run
-                ? 'Thank you for issuing a pull request! Open source works best when we all work together! Please make sure you have added yourself to the contributors array in package.json.'
-                : 'Thank you for filing an issue! Please be patient. :-)';
-              await github.rest.issues.createComment({
-                ...context.repo, issue_number: first.number,
-                body: body + " If you dont hear from anyone within a few days, please ping, I have a day job and a family that keeps me busy, and I sometimes miss Github notifications. Have a great day!"
+            async function findFirstSubmission(login) {
+              // GitHub lists issues and PRs together. Closed submissions count too.
+              const pages = github.paginate.iterator(github.rest.issues.listForRepo, {
+                ...context.repo, creator: login, state: 'all',
+                sort: 'created', direction: 'asc', per_page: 100
               });
-              return;
+              for await (const { data } of pages) {
+                const match = data.find(item => Boolean(item.pull_request) === isPullRequest);
+                if (match) return match;
+              }
+            }
+
+            async function matchesTrigger(number) {
+              if (!isPullRequest) return number === issue.number;
+
+              // Fork runs can omit the PR number, so verify the source and commit.
+              const { data: pr } = await github.rest.pulls.get({
+                ...context.repo, pull_number: number
+              });
+              return pr.head.repo?.id === run.head_repository?.id &&
+                pr.head.ref === run.head_branch && pr.head.sha === run.head_sha;
+            }
+
+            async function postGreeting(number, message) {
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: number, body: message
+              });
             }
