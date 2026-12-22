@@ -29,7 +29,7 @@ jobs:
       pull-requests: write
     steps:
       # Keep this privileged job independent of PR code, caches and artifacts.
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         with:
           script: |
             const { issue, workflow_run: run } = context.payload;
