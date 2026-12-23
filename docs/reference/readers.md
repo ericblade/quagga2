@@ -12,7 +12,7 @@ Quagga2 includes built-in readers for the following barcode formats:
 | `ean_reader` | [EAN-13](https://en.wikipedia.org/wiki/International_Article_Number) | Retail products worldwide |
 | `ean_8_reader` | [EAN-8](https://en.wikipedia.org/wiki/EAN-8) | Small retail products |
 | `code_39_reader` | [Code 39](https://en.wikipedia.org/wiki/Code_39) | Automotive, defense, healthcare |
-| `code_39_vin_reader` | Code 39 VIN | Vehicle Identification Numbers |
+| `code_39_vin_reader` | [Code 39 VIN](#code-39-vin-barcodes) | Vehicle Identification Numbers (1981 and later) |
 | `codabar_reader` | [Codabar](https://en.wikipedia.org/wiki/Codabar) | Libraries, blood banks, logistics |
 | `upc_reader` | [UPC-A](https://en.wikipedia.org/wiki/Universal_Product_Code) | Retail products (North America) |
 | `upc_e_reader` | [UPC-E](https://en.wikipedia.org/wiki/Universal_Product_Code#UPC-E) | Small retail products |
@@ -99,6 +99,19 @@ Some barcode formats are subsets or extensions of others:
 - **Code 39** and **Code 39 VIN** share similar patterns
 
 Be careful when enabling multiple related formats together.
+
+## Code 39 VIN Barcodes {#code-39-vin-barcodes}
+
+The `code_39_vin_reader` reads a Code 39 barcode only if it holds a 17-character Vehicle Identification Number (VIN):
+
+- The letters `I`, `O` and `Q` are not allowed in a VIN. A code with one of them inside the 17 characters is not returned.
+- A barcode can have an extra `I` in front of the VIN, for example on imported vehicles. The reader accepts it, but **does not return it**.
+- The check digit is not checked.
+
+Use the `code_39_reader` and parse the result yourself if:
+
+- You need to know whether the barcode starts with an `I`.
+- You scan vehicles made before 1981. Their VINs do not follow the 17-character standard.
 
 ## GS1-128 Barcodes {#gs1-128-barcodes}
 

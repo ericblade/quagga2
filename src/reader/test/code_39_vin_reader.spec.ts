@@ -39,16 +39,31 @@ describe('Code 39 VIN Reader', () => {
         expect(decode('1M8GDM9AXKP042788')).to.equal('1M8GDM9AXKP042788');
     });
 
-    it('drops I, O and Q and surrounding spaces', () => {
-        expect(decode('1M8GDM9AXKP0427I88')).to.equal('1M8GDM9AXKP042788');
-        expect(decode('1M8GDOM9AXKP042788')).to.equal('1M8GDM9AXKP042788');
-        expect(decode('Q1M8GDM9AXKP042788')).to.equal('1M8GDM9AXKP042788');
+    it('drops spaces around the VIN', () => {
         expect(decode(' 1M8GDM9AXKP042788 ')).to.equal('1M8GDM9AXKP042788');
+    });
+
+    it('accepts a leading I and does not return it', () => {
+        expect(decode('I1M8GDM9AXKP042788')).to.equal('1M8GDM9AXKP042788');
+    });
+
+    it('returns null when I, O or Q is inside the VIN', () => {
+        expect(decode('1M8GDM9AXKP04278I')).to.be.null;
+        expect(decode('1M8GDM9AXKPO42788')).to.be.null;
+        expect(decode('1M8GDM9AXKPQ42788')).to.be.null;
+        expect(decode('I1M8GDM9AXKPO42788')).to.be.null;
+        // 17 characters are left without the I, O or Q, but this is not a VIN
+        expect(decode('1M8GDM9AXKP0427I88')).to.be.null;
+        expect(decode('1M8GDOM9AXKP042788')).to.be.null;
+        expect(decode('Q1M8GDM9AXKP042788')).to.be.null;
+        expect(decode('II1M8GDM9AXKP042788')).to.be.null;
     });
 
     it('returns null when the code is not exactly 17 characters', () => {
         expect(decode('1M8GDM9AXKP04278')).to.be.null;
         expect(decode('1M8GDM9AXKP0427880')).to.be.null;
+        expect(decode('I1M8GDM9AXKP04278')).to.be.null;
+        expect(decode('I1M8GDM9AXKP0427880')).to.be.null;
         expect(decode('1M8GDM9AXKP042788-ABC')).to.be.null;
         expect(decode('VIN 1M8GDM9AXKP042788')).to.be.null;
     });
