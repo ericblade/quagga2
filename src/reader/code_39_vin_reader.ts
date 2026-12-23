@@ -24,7 +24,7 @@ class Code39VINReader extends Code39Reader {
             return null;
         }
 
-        const match = VIN_PATTERN.exec(result.code.trim());
+        const match = VIN_PATTERN.exec(result.code);
 
         if (!match) {
             if (typeof ENV !== 'undefined' && ENV.development) {

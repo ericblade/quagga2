@@ -39,8 +39,10 @@ describe('Code 39 VIN Reader', () => {
         expect(decode('1M8GDM9AXKP042788')).to.equal('1M8GDM9AXKP042788');
     });
 
-    it('drops spaces around the VIN', () => {
-        expect(decode(' 1M8GDM9AXKP042788 ')).to.equal('1M8GDM9AXKP042788');
+    it('returns null when there is a space around the VIN', () => {
+        expect(decode(' 1M8GDM9AXKP042788')).to.be.null;
+        expect(decode('1M8GDM9AXKP042788 ')).to.be.null;
+        expect(decode(' 1M8GDM9AXKP042788 ')).to.be.null;
     });
 
     it('accepts a leading I and does not return it', () => {

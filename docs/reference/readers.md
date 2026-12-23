@@ -105,6 +105,7 @@ Be careful when enabling multiple related formats together.
 The `code_39_vin_reader` reads a Code 39 barcode only if it holds a 17-character Vehicle Identification Number (VIN):
 
 - The letters `I`, `O` and `Q` are not allowed in a VIN. A code with one of them inside the 17 characters is not returned.
+- A code with anything else around the VIN, even a space, is not returned.
 - A barcode can have an extra `I` in front of the VIN, for example on imported vehicles. The reader accepts it, but **does not return it**.
 - The check digit is not checked.
 
