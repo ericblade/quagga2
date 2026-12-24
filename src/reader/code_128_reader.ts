@@ -5,6 +5,9 @@ class Code128Reader extends BarcodeReader {
     CODE_C = 99;
     CODE_B = 100;
     CODE_A = 101;
+    // FNC4 uses the value that would switch to the code set that is already active
+    FNC4_A = 101;
+    FNC4_B = 100;
     FNC1 = 102;
     START_CODE_A = 103;
     START_CODE_B = 104;
@@ -292,6 +295,20 @@ class Code128Reader extends BarcodeReader {
         let multiplier = 0;
         let rawResult: Array<number> = [];
         let result: Array<string | number> = []; // TODO: i think this should be string only, but it creates problems if it is
+        // FNC4 adds 128 to the next character of code set A or B (ISO 8859-1).
+        // Two in a row turn that on, or off again, for all characters after them.
+        let upperNext = false;
+        let upperLatched = false;
+        const pushChar = (charCode: number) => {
+            result.push(String.fromCharCode(upperNext !== upperLatched ? charCode + 128 : charCode));
+            upperNext = false;
+        };
+        const handleFNC4 = () => {
+            if (upperNext) {
+                upperLatched = !upperLatched;
+            }
+            upperNext = !upperNext;
+        };
 
         while (!done) {
             unshift = shiftNext;
@@ -309,9 +326,9 @@ class Code128Reader extends BarcodeReader {
                 switch (codeset) {
                 case this.CODE_A:
                     if (code.code < 64) {
-                        result.push(String.fromCharCode(32 + code.code));
+                        pushChar(32 + code.code);
                     } else if (code.code < 96) {
-                        result.push(String.fromCharCode(code.code - 64));
+                        pushChar(code.code - 64);
                     } else {
                         switch (code.code) {
                         case this.CODE_SHIFT:
@@ -324,6 +341,9 @@ class Code128Reader extends BarcodeReader {
                         case this.CODE_C:
                             codeset = this.CODE_C;
                             break;
+                        case this.FNC4_A:
+                            handleFNC4();
+                            break;
                         case this.FNC1:
                             result.push(this.FNC1_CHAR);
                             break;
@@ -335,7 +355,7 @@ class Code128Reader extends BarcodeReader {
                     break;
                 case this.CODE_B:
                     if (code.code < 96) {
-                        result.push(String.fromCharCode(32 + code.code));
+                        pushChar(32 + code.code);
                     } else {
                         switch (code.code) {
                             case this.CODE_SHIFT:
@@ -347,6 +367,9 @@ class Code128Reader extends BarcodeReader {
                                 break;
                             case this.CODE_C:
                                 codeset = this.CODE_C;
+                                break;
+                            case this.FNC4_B:
+                                handleFNC4();
                                 break;
                             case this.FNC1:
                                 result.push(this.FNC1_CHAR);
