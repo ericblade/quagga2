@@ -5,9 +5,9 @@ describe('Scan-line processors', () => {
     const samples = () => ({ min: 20, max: 220, line: [20, 20, 20, 220, 220, 220] });
 
     it('separates dark bars from light spaces', () => {
-        for (const processor of [adaptive, midpoint(), otsu]) {
+        [adaptive, midpoint(), otsu].forEach((processor) => {
             expect(processor(samples()).line).to.deep.equal([1, 1, 1, 0, 0, 0]);
-        }
+        });
     });
 
     it('adds the offset to the midpoint and treats equal samples as dark', () => {
@@ -19,8 +19,8 @@ describe('Scan-line processors', () => {
     });
 
     it('rejects invalid offsets when constructing the processor', () => {
-        for (const offset of [NaN, Infinity, -256, 256, '16', null]) {
-            expect(() => midpoint(offset)).to.throw(TypeError);
-        }
+        [NaN, Infinity, -256, 256, '16', null].forEach((offset) => {
+            expect(() => midpoint(offset as number)).to.throw(TypeError);
+        });
     });
 });

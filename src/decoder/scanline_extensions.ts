@@ -1,13 +1,17 @@
+import type { QuaggaJSScanlineExtension } from '../../type-definitions/quagga';
+
 const defaultExtensions = [0.10, 0.35, 0.40];
 
-/** @param {Array<number | { extension: number, slices?: number }>} [entries] */
-export function resolveScanlineExtensions(entries = defaultExtensions) {
+export default function resolveScanlineExtensions(entries: QuaggaJSScanlineExtension[] = defaultExtensions) {
     if (!Array.isArray(entries) || !entries.length) {
         throw new TypeError('decoder.scanlineExtensions must be a non-empty array');
     }
     return Array.from(entries, (entry, index) => {
+        if (entry === null || entry === undefined) {
+            throw new TypeError(`Invalid decoder.scanlineExtensions[${index}]`);
+        }
         const options = typeof entry === 'number' ? { extension: entry } : entry;
-        const { extension, slices = index === 0 ? 16 : 8 } = options || {};
+        const { extension, slices = index === 0 ? 16 : 8 } = options;
         if (!Number.isFinite(extension) || extension < 0 || extension > 1) {
             throw new TypeError(`decoder.scanlineExtensions[${index}] requires an extension between 0 and 1`);
         }

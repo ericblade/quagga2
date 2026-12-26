@@ -9,9 +9,9 @@ describe('Code 39 VIN Decoder Tests', () => {
         { name: 'image-005.jpg', result: '3VW2K7AJ9EM381173', format: 'code_39_vin' },
         { name: 'image-006.jpg', result: 'JM1BL1H4XA1335663', format: 'code_39_vin' },
         { name: 'image-007.jpg', result: 'JHMGE8H42AS021233', format: 'code_39_vin' },
-        { name: 'image-008.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true },
-        { name: 'image-009.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true }, //yes, 8 and 9 are same barcodes, different images slightly
-        { name: 'image-010.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true }, // 10 also
+        { name: 'image-008.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin' },
+        { name: 'image-009.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: { halfSample: true }, allowFailInBrowser: { halfSample: true } }, //yes, 8 and 9 are same barcodes, different images slightly
+        { name: 'image-010.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin' }, // 10 also
         { name: 'image-011.jpg', result: '5FNRL38488B411196', format: 'code_39_vin' },
     ];
     runDecoderTestBothHalfSample('code_39_vin', (halfSample) => generateConfig({

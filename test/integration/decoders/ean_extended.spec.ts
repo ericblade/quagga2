@@ -5,12 +5,12 @@ describe('EAN Extended Decoder Tests', () => {
     // The supplement's format is available in result.codeResult.supplement.format
     // and will correctly be 'ean_2' or 'ean_5' depending on the supplement type.
     const eanExtendedTestSet = [
-        { 'name': 'image-001.jpg', 'result': '900437801102701', format: 'ean_13', allowFailInNode: true, allowFailInBrowser: true },
+        { 'name': 'image-001.jpg', 'result': '900437801102701', format: 'ean_13' },
         { 'name': 'image-002.jpg', 'result': '419871600890101', format: 'ean_13' },
-        { 'name': 'image-003.jpg', 'result': '419871600890101', format: 'ean_13', allowFailInNode: true, allowFailInBrowser: true },
+        { 'name': 'image-003.jpg', 'result': '419871600890101', format: 'ean_13', allowFailInNode: { halfSample: false }, allowFailInBrowser: { halfSample: false } },
         { 'name': 'image-004.jpg', 'result': '978054466825652495', format: 'ean_13' },
-        { 'name': 'image-005.jpg', 'result': '419664190890712', format: 'ean_13', allowFailInNode: true, allowFailInBrowser: true },
-        { 'name': 'image-006.jpg', 'result': '412056690699101', format: 'ean_13', allowFailInNode: true, allowFailInBrowser: true },
+        { 'name': 'image-005.jpg', 'result': '419664190890712', format: 'ean_13' },
+        { 'name': 'image-006.jpg', 'result': '419056690690101', format: 'ean_13', allowFailInNode: { halfSample: true }, allowFailInBrowser: { halfSample: true } },
         { 'name': 'image-007.jpg', 'result': '419204531290601', format: 'ean_13' },
         { 'name': 'image-008.jpg', 'result': '419871600890101', format: 'ean_13' },
         { 'name': 'image-009.jpg', 'result': '978054466825652495', format: 'ean_13' },

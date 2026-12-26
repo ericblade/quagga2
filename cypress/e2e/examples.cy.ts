@@ -3,6 +3,7 @@ describe('Example Pages E2E', () => {
     describe('live_w_locator.html', () => {
         beforeEach(() => {
             cy.visit('http://localhost:8080/live_w_locator.html');
+            cy.get('.reader-config-group', { timeout: 10000 }).should('not.be.disabled');
         });
 
         afterEach(() => {
@@ -51,6 +52,29 @@ describe('Example Pages E2E', () => {
         it('should toggle locate checkbox', () => {
             cy.get('input[name="locate"]').uncheck().should('not.be.checked');
             cy.get('input[name="locate"]').check().should('be.checked');
+        });
+
+        it('applies rapid changes to both scan-line presets and the frequency together', () => {
+            cy.window().then((win: any) => {
+                cy.spy(win.Quagga, 'init').as('restart');
+                // Change all three controls before the debounced restart.
+                for (const [name, value] of [
+                    ['decoder_scanline-processors', 'adaptive'],
+                    ['decoder_scanline-extensions', 'single'],
+                    ['frequency', '5'],
+                ]) {
+                    const control = win.document.querySelector(`[name="${name}"]`);
+                    control.value = value;
+                    control.dispatchEvent(new win.Event('change', { bubbles: true }));
+                }
+            });
+            cy.get('@restart').should('have.been.calledOnce').then((spy: any) => {
+                const config = spy.firstCall.args[0];
+                expect(config.decoder.scanlineProcessors).to.deep.equal(['adaptive']);
+                expect(config.decoder.scanlineExtensions).to.deep.equal([0.1]);
+                expect(config.frequency).to.equal(5);
+            });
+            cy.get('#scan-stats', { timeout: 10000 }).should('contain', 'limit 5');
         });
 
         it('should populate camera dropdown with devices', () => {

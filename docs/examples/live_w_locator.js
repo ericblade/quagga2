@@ -26,7 +26,9 @@ $(function() {
         _pendingReinit: false,
         init: function() {
             var self = this;
+            $(".reader-config-group").prop("disabled", true);
             Quagga.init(this.state, function(err) {
+                $(".reader-config-group").prop("disabled", false);
                 if (err) {
                     return self.handleError(err);
                 }
@@ -167,7 +169,6 @@ $(function() {
             });
 
             $(".controls .reader-config-group").on("change", "input, select", function(e) {
-                e.preventDefault();
                 var $target = $(e.target),
                     value = $target.attr("type") === "checkbox" ? $target.prop("checked") : $target.val(),
                     name = $target.attr("name"),
@@ -209,10 +210,6 @@ $(function() {
             return name.replace("_", ".").split("-").reduce(function(result, value) {
                 return result + value.charAt(0).toUpperCase() + value.substring(1);
             });
-        },
-        detachListeners: function() {
-            $(".controls").off("click", "button.stop");
-            $(".controls .reader-config-group").off("change", "input, select");
         },
         applySetting: function(setting, value) {
             var track = Quagga.CameraAccess.getActiveTrack();
@@ -260,15 +257,14 @@ $(function() {
             console.log('[App.setState] path:', path, 'pending:', App._pendingReinit);
             // Prevent overlapping stop/reinit sequences
             if (App._pendingReinit) {
-                // Already stopping/reiniting, just update the debounce timer
-                console.log('[App.setState] Already pending, just updating debounce');
-                App.reinit();
+                // State is current. Wait for stop to finish before scheduling init.
+                if (App._initDebounceTimer !== null) App.reinit();
                 return;
             }
 
             console.log('[App.setState] Calling stop and scheduling reinit');
             App._pendingReinit = true;
-            App.detachListeners();
+            $(".controls").off("click", "button.stop");
             var stopResult = Quagga.stop();
             if (stopResult && typeof stopResult.then === 'function') {
                 stopResult.then(function(){
@@ -282,6 +278,7 @@ $(function() {
             }
         },
         inputMapper: {
+            frequency: Number,
             inputStream: {
                 constraints: function(value){
                     if (/^(\d+)x(\d+)$/.test(value)) {

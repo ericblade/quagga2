@@ -112,6 +112,9 @@ to measure the effect of midpoint retries. Then try the longer extensions
 and compare the default slice counts with 8 or 16 lines at every length.
 Keep the labels, lighting and camera settings the same. Check decoded values
 as well as scan rate.
+The **Scan limit (scans/sec)** control sets the maximum frequency. If both
+configurations reach the default limit of 10, raise it to 30 or 60 to compare
+throughput. The camera, display refresh rate and device speed can also limit it.
 
 ## Processing Frequency {#processing-frequency}
 

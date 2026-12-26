@@ -20,7 +20,18 @@ export const it = Object.assign(
     }
 );
 
-export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testSet: Array<{ name: string, result: string, format: string, allowFailInNode?: boolean, allowFailInBrowser?: boolean }>, halfSampleLabel?: string, fixturePath?: string) {
+// A fixture can still miss at one resolution while passing at the other.
+type AllowedFailure = boolean | { halfSample: boolean };
+
+interface DecoderFixture {
+    name: string;
+    result: string;
+    format: string;
+    allowFailInNode?: AllowedFailure;
+    allowFailInBrowser?: AllowedFailure;
+}
+
+export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testSet: DecoderFixture[], halfSampleLabel?: string, fixturePath?: string) {
     const testLabel = halfSampleLabel ? `${name} (${halfSampleLabel})` : name;
     const actualFixturePath = fixturePath || name;
 
@@ -32,7 +43,8 @@ export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testS
             }
             // Use the flags on the test item as the authoritative source
             const isBrowser = typeof window !== 'undefined';
-            const shouldAllowFail = isBrowser ? sample.allowFailInBrowser : sample.allowFailInNode;
+            const allowed = isBrowser ? sample.allowFailInBrowser : sample.allowFailInNode;
+            const shouldAllowFail = typeof allowed === 'object' ? allowed.halfSample === config.locator?.halfSample : allowed;
             const testFn = shouldAllowFail ? it.allowFail : it;
             testFn(`decodes ${sample.name}`, async function() {
                 this.timeout(20000); // need to set a long timeout because laptops sometimes lag like hell in tests when they go low power
@@ -59,7 +71,7 @@ export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testS
 export function runDecoderTestBothHalfSample(
     name: string,
     configGenerator: (halfSample: boolean) => QuaggaJSConfigObject,
-    testSet: Array<{ name: string, result: string, format: string, allowFailInNode?: boolean, allowFailInBrowser?: boolean }>,
+    testSet: DecoderFixture[],
     fixturePath?: string
 ) {
     describe(`Decoder ${name} (both halfSample configurations)`, () => {

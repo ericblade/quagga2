@@ -1,13 +1,18 @@
 import { determineOtsuThreshold } from '../common/cv_utils';
+import type { QuaggaJSScanlineFunction, QuaggaJSScanlineProcessor } from '../../type-definitions/quagga';
 
-function applyThreshold(line, threshold) {
+type Samples = Parameters<QuaggaJSScanlineFunction>[0];
+
+// Process a private sample buffer in place to avoid allocating another array per pass.
+/* eslint-disable no-param-reassign */
+function applyThreshold(line: number[], threshold: number) {
     for (let i = 0; i < line.length; i++) {
         line[i] = line[i] > threshold ? 0 : 1;
     }
     return { line, threshold };
 }
 
-export function midpoint(offset = 0) {
+export function midpoint(offset = 0): QuaggaJSScanlineFunction {
     if (!Number.isFinite(offset) || Math.abs(offset) > 255) {
         throw new TypeError('midpoint offset must be a number between -255 and 255');
     }
@@ -17,7 +22,7 @@ export function midpoint(offset = 0) {
     };
 }
 
-export function otsu({ line }) {
+export function otsu({ line }: Samples) {
     return applyThreshold(line, determineOtsuThreshold({ data: line }));
 }
 
@@ -29,7 +34,7 @@ const Slope = {
 };
 
 // Follow local brightness changes between successive peaks and valleys.
-export function adaptive({ line, min, max }) {
+export function adaptive({ line, min, max }: Samples) {
     let slope;
     let slope2;
     const center = min + (max - min) / 2;
@@ -78,9 +83,9 @@ export function adaptive({ line, min, max }) {
     // iterate over extrema and convert to binary based on avg between minmax
     for (i = 1; i < extrema.length - 1; i++) {
         if (extrema[i + 1].val > extrema[i].val) {
-            threshold = (extrema[i].val + ((extrema[i + 1].val - extrema[i].val) / 3) * 2) | 0;
+            threshold = Math.trunc(extrema[i].val + ((extrema[i + 1].val - extrema[i].val) / 3) * 2);
         } else {
-            threshold = (extrema[i + 1].val + ((extrema[i].val - extrema[i + 1].val) / 3)) | 0;
+            threshold = Math.trunc(extrema[i + 1].val + ((extrema[i].val - extrema[i + 1].val) / 3));
         }
 
         for (j = extrema[i].pos; j < extrema[i + 1].pos; j++) {
@@ -94,27 +99,30 @@ export function adaptive({ line, min, max }) {
     };
 }
 
+/* eslint-enable no-param-reassign */
+
 export const ScanlineProcessors = { adaptive, midpoint, otsu };
 
-const namedProcessors = new Map([
+const namedProcessors = new Map<string, QuaggaJSScanlineFunction[]>([
     ['adaptive', [adaptive]],
     ['midpoint', [0, 48, 64, -24, 16].map(midpoint)],
     ['otsu', [otsu]],
 ]);
 
-/** @param {Array<string|Function>} [entries] */
-export function resolveScanlineProcessors(entries = ['adaptive', 'midpoint']) {
+export function resolveScanlineProcessors(entries: QuaggaJSScanlineProcessor[] = ['adaptive', 'midpoint']) {
     if (!Array.isArray(entries)) {
         throw new TypeError('decoder.scanlineProcessors must be an array');
     }
-    const processors = [];
-    for (const entry of entries) {
-        if (namedProcessors.has(entry)) {
-            processors.push(...namedProcessors.get(entry));
-        } else if (typeof entry === 'function' && entry !== midpoint) {
+    const processors: QuaggaJSScanlineFunction[] = [];
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        const named = typeof entry === 'string' && namedProcessors.get(entry);
+        if (named) {
+            processors.push(...named);
+        } else if (typeof entry === 'function' && !Object.is(entry, midpoint)) {
             processors.push(entry);
         } else {
-            throw new TypeError('Expected adaptive, midpoint, otsu or a scan-line function. Call midpoint(offset) first.');
+            throw new TypeError(`Invalid decoder.scanlineProcessors[${i}]. Use a name or function, e.g. midpoint(0).`);
         }
     }
     return processors;

@@ -44,9 +44,10 @@ import I2of5Reader from '../reader/i2of5_reader';
 import PharmacodeReader from '../reader/pharmacode_reader';
 import UPCEReader from '../reader/upc_e_reader';
 import UPCReader from '../reader/upc_reader';
+import clipScanline from './clip_scanline';
 import Bresenham from './bresenham';
 import { resolveScanlineProcessors } from './scanline_processors';
-import { resolveScanlineExtensions } from './scanline_extensions';
+import resolveScanlineExtensions from './scanline_extensions';
 
 const READERS = {
     code_128_reader: Code128Reader,
@@ -212,36 +213,6 @@ export default {
             }
         }
 
-        /**
-         * extend the line on both ends
-         * @param {Array} line
-         * @param {Number} angle
-         */
-        function getExtendedLine(line, angle, ext) {
-            function extendLine(amount) {
-                const extension = {
-                    y: amount * Math.sin(angle),
-                    x: amount * Math.cos(angle),
-                };
-                /* eslint-disable no-param-reassign */
-                line[0].y -= extension.y;
-                line[0].x -= extension.x;
-                line[1].y += extension.y;
-                line[1].x += extension.x;
-                /* eslint-enable no-param-reassign */
-            }
-
-            // check if inside image
-            extendLine(ext);
-            while (ext > 1 && (!inputImageWrapper.inImageWithBorder(line[0])
-                    || !inputImageWrapper.inImageWithBorder(line[1]))) {
-                // eslint-disable-next-line no-param-reassign
-                ext -= Math.ceil(ext / 2);
-                extendLine(-ext);
-            }
-            return line;
-        }
-
         function getLine(box) {
             return [{
                 x: (box[1][0] - box[0][0]) / 2 + box[0][0],
@@ -280,31 +251,19 @@ export default {
             const stepX = -dy / scale;
             const stepY = dx / scale;
             const { size } = inputImageWrapper;
-            // Full-frame scans can extend past both edges. Clip the template
-            // before shifting it and account for the removed leading samples.
-            let template = line;
-            let expectedStart = result.start;
-            if (dy === 0 || dx === 0) {
-                const axis = dy === 0 ? 'x' : 'y';
-                const first = Math.min(line[0][axis], line[1][axis]);
-                expectedStart += Math.min(0, Math.trunc(first));
-                template = line.map((point) => ({
-                    ...point,
-                    [axis]: Math.max(0, Math.min(size[axis] - 1, point[axis])),
-                }));
-            }
             let matches = 0;
             for (const offset of [-1, 1, -2, 2, -3, 3]) {
-                const adjacent = template.map(({ x, y }) => ({
+                const adjacent = line.map(({ x, y }) => ({
                     x: x + offset * stepX,
                     y: y + offset * stepY,
                 }));
-                if (adjacent.some(({ x, y }) => x < 0 || x >= size.x || y < 0 || y >= size.y)) {
+                // Reject a neighbor that would lose samples at the edge.
+                if (!clipScanline(adjacent, size, true)) {
                     continue;
                 }
                 const samples = scanlineProcessor(sampleLine(adjacent));
                 const neighbor = reader.decodePattern(samples.line);
-                if (neighbor && neighbor.start === expectedStart && neighbor.code === result.code
+                if (neighbor && neighbor.start === result.start && neighbor.code === result.code
                     && neighbor.direction === result.direction) {
                     matches++;
                     if (matches >= requiredMatches) {
@@ -368,49 +327,46 @@ export default {
             };
         }
 
-        /**
-         * This method slices the given area apart and tries to detect a barcode-pattern
-         * for each slice. It returns the decoded barcode, or null if nothing was found
-         * @param {Array} box
-         * @param {Array} line
-         * @param {Number} lineAngle
-         * @param {Object} pass Current scan-line pass
-         */
-        function tryDecodeBruteForce(box, line, lineAngle, pass) {
-            const sideLength = Math.sqrt(Math.pow(box[1][0] - box[0][0], 2) + Math.pow((box[1][1] - box[0][1]), 2));
-            let i;
-            const { slices } = pass;
-            let result = null;
-            let dir;
-            let extension;
-            const xdir = Math.sin(lineAngle);
-            const ydir = Math.cos(lineAngle);
-
-            for (i = 1; i < slices && result === null; i++) {
-                // move line perpendicular to angle
-                // eslint-disable-next-line no-mixed-operators
-                dir = sideLength / slices * i * (i % 2 === 0 ? -1 : 1);
-                extension = {
-                    y: dir * xdir,
-                    x: dir * ydir,
-                };
-                /* eslint-disable no-param-reassign */
-                line[0].y += extension.x;
-                line[0].x -= extension.y;
-                line[1].y += extension.x;
-                line[1].x -= extension.y;
-                /* eslint-enable no-param-reassign */
-
-                result = tryDecode(line, pass);
+        // Derive each parallel line from the same center, then clip it independently.
+        function scanBox(box, center, pass) {
+            const dx = center[1].x - center[0].x;
+            const dy = center[1].y - center[0].y;
+            const length = Math.hypot(dx, dy);
+            if (!length) {
+                return null;
             }
-            return result;
-        }
+            const scale = Math.floor(length * pass.extension) / length;
+            const extended = [
+                { x: center[0].x - dx * scale, y: center[0].y - dy * scale },
+                { x: center[1].x + dx * scale, y: center[1].y + dy * scale },
+            ];
+            const spacing = Math.hypot(box[1][0] - box[0][0], box[1][1] - box[0][1]) / pass.slices;
+            const sin = dy / length;
+            const cos = dx / length;
+            function atOffset(offset) {
+                const shifted = extended.map(({ x, y }) => ({
+                    x: x - offset * sin,
+                    y: y + offset * cos,
+                }));
+                return clipScanline(shifted, inputImageWrapper.size);
+            }
 
-        function getLineLength(line) {
-            return Math.sqrt(
-                Math.pow(Math.abs(line[1].y - line[0].y), 2)
-                + Math.pow(Math.abs(line[1].x - line[0].x), 2),
-            );
+            for (let i = 0; i < pass.slices; i++) {
+                const offset = Math.ceil(i / 2) * spacing * (i % 2 ? 1 : -1);
+                let line = atOffset(offset);
+                // With an even count the last slice can land exactly at height
+                // or width. Try the opposite edge, which hasn't been sampled.
+                if (!line && i % 2 && i === pass.slices - 1) {
+                    line = atOffset(-offset);
+                }
+                if (line) {
+                    const result = tryDecode(line, pass);
+                    if (result) {
+                        return { ...result, line, angle: Math.atan2(dy, dx) };
+                    }
+                }
+            }
+            return null;
         }
 
         /**
@@ -440,9 +396,7 @@ export default {
          * @returns {Object} the result {codeResult, line, angle, pattern, threshold}
          */
         function decodeFromBoundingBox(box, pass) {
-            let line;
             const ctx = _canvas.ctx.overlay;
-            let result;
 
             if (typeof ENV !== 'undefined' && ENV.development) {
                 if (config.debug.drawBoundingBox && ctx) {
@@ -450,31 +404,20 @@ export default {
                 }
             }
 
-            line = getLine(box);
-            const lineLength = getLineLength(line);
-            const lineAngle = Math.atan2(line[1].y - line[0].y, line[1].x - line[0].x);
-            line = getExtendedLine(line, lineAngle, Math.floor(lineLength * pass.extension));
-            if (line === null) {
+            const result = scanBox(box, getLine(box), pass);
+            if (!result) {
                 return null;
             }
+            const { line } = result;
 
-            result = tryDecode(line, pass);
-            if (result === null) {
-                result = tryDecodeBruteForce(box, line, lineAngle, pass);
-            }
-
-            if (result === null) {
-                return null;
-            }
-
-            if (typeof ENV !== 'undefined' && ENV.development && result && config.debug.drawScanline && ctx) {
+            if (typeof ENV !== 'undefined' && ENV.development && config.debug.drawScanline && ctx) {
                 ImageDebug.drawPath(line, { x: 'x', y: 'y' }, ctx, { color: 'red', lineWidth: 3 });
             }
 
             return {
                 codeResult: result.codeResult,
                 line,
-                angle: lineAngle,
+                angle: result.angle,
                 pattern: result.barcodeLine.line,
                 threshold: result.barcodeLine.threshold,
             };

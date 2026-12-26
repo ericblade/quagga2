@@ -608,11 +608,14 @@ decoder: {
 
 - **`extension`** is a number from 0 to 1. It specifies the fraction of the
   original line length to add **at each end**. For a 100-pixel line, `0.10`
-  adds 10 pixels at each end where the image boundaries allow.
+  adds 10 pixels at each end where the image boundaries allow. Quagga clips
+  each scan line to the image, including rotated lines. A full-width horizontal
+  scan already covers the whole row, so a larger extension cannot add pixels.
 - **`slices`** is an optional positive integer. It limits how many lines
   each processor tries per box for that entry. Quagga starts at the center
   and alternates between the two sides. Use `1` for the center line alone.
-  Increasing the count places the lines closer together. A reader may
+  Increasing the count places the lines closer together. Quagga skips lines
+  outside the image. A reader may
   sample additional lines to confirm a result, as Pharmacode does.
 
 You can mix numbers and objects. A number supplies only the extension.

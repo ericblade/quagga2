@@ -3,7 +3,7 @@ import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
 import ImageWrapper from './common/image_wrapper';
 import BarcodeDecoder from './decoder/barcode_decoder';
 import { ScanlineProcessors, resolveScanlineProcessors } from './decoder/scanline_processors';
-import { resolveScanlineExtensions } from './decoder/scanline_extensions';
+import resolveScanlineExtensions from './decoder/scanline_extensions';
 import * as Readers from './reader/index';
 import Events from './common/events';
 import CameraAccess from './input/camera_access';

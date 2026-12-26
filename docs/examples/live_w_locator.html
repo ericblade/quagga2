@@ -30,7 +30,7 @@
             <fieldset class="input-group">
                 <button class="stop">Stop</button>
             </fieldset>
-            <fieldset class="reader-config-group">
+            <fieldset class="reader-config-group" disabled>
                 <label>
                     <span>Barcode-Type</span>
                     <select name="decoder_readers">
@@ -69,6 +69,17 @@
                         <option value="dense">10%, 35%, 40% (16/16/16)</option>
                         <option value="sparse">10%, 35%, 40% (8/8/8)</option>
                         <option value="single">10% only (16 lines)</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Scan limit (scans/sec)</span>
+                    <select name="frequency">
+                        <option>1</option>
+                        <option>5</option>
+                        <option selected>10</option>
+                        <option>15</option>
+                        <option>30</option>
+                        <option>60</option>
                     </select>
                 </label>
                 <label>

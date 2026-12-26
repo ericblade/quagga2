@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import Quagga from '../../src/quagga';
 import BarcodeDecoder from '../../src/decoder/barcode_decoder';
 import ImageWrapper from '../../src/common/image_wrapper';
-import { resolveScanlineExtensions } from '../../src/decoder/scanline_extensions';
+import resolveScanlineExtensions from '../../src/decoder/scanline_extensions';
 import type { QuaggaJSConfigObject, QuaggaJSScanlineExtension } from '../../type-definitions/quagga';
 import { generateConfig, runDecoderTest } from './helpers';
 
