@@ -180,6 +180,10 @@ function parseGS1(code) {
 
 For full GS1 parsing, consider using a dedicated library like [gs1-barcode-parser](https://www.npmjs.com/package/gs1-barcode-parser) after decoding with Quagga2.
 
+## Accented Characters in Code 128 {#code-128-fnc4}
+
+Code 128 can also hold the upper half of ISO 8859-1 (`é`, `ü`, `ñ`, `ß` and so on). The barcode marks these characters with FNC4 (Function Code 4). The `code_128_reader` applies FNC4 and returns the real characters, so a barcode made from `München` gives `München`. FNC4 itself is not part of the result.
+
 ## EAN Extensions {#ean-extensions}
 
 ### EAN-2 and EAN-5 Supplements {#ean-supplements}

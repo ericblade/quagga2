@@ -28,6 +28,11 @@ describe('Code 128 Decoder Tests', () => {
         // and image-014 needs size: 1600, patchSize: 'large'
         { 'name': 'image-013.jpg', 'result': '', format: 'code_128', allowFailInNode: true, allowFailInBrowser: true },
         { 'name': 'image-014.jpg', 'result': '', format: 'code_128', allowFailInNode: true, allowFailInBrowser: true },
+        // accented characters are encoded with FNC4, these images are generated with Zint
+        { 'name': 'image-015.png', 'result': 'München', format: 'code_128' },
+        { 'name': 'image-016.png', 'result': 'Größe', format: 'code_128' },
+        { 'name': 'image-017.png', 'result': 'Montréal', format: 'code_128' },
+        { 'name': 'image-018.png', 'result': 'ÀÉÎÕÜàéîõü', format: 'code_128' },
     ];
     runDecoderTestBothHalfSample('code_128', (halfSample) => generateConfig({
         inputStream: {
