@@ -1,4 +1,4 @@
-import { runDecoderTestBothHalfSample, generateConfig } from '../helpers';
+import { runDecoderTest, runDecoderTestBothHalfSample, generateConfig } from '../helpers';
 
 describe('EAN Decoder Tests', () => {
     const eanTestSet = [
@@ -14,4 +14,23 @@ describe('EAN Decoder Tests', () => {
         { 'name': 'image-010.jpg', 'result': '9002244845578', format: 'ean_13' },
     ];
     runDecoderTestBothHalfSample('ean', (halfSample) => generateConfig({ locator: { halfSample } }), eanTestSet);
+
+    describe('Small barcode on a tall puzzle box (#562)', () => {
+        const sample = { name: 'issue-562.png', result: '4005555007753', format: 'ean_13' };
+        const settings = [
+            { size: 2600, patchSize: 'small', halfSample: false, thresholding: 'global' },
+            { size: 2600, patchSize: 'x-small', halfSample: true, thresholding: 'patch' },
+            { size: 3200, patchSize: 'x-small', halfSample: false, thresholding: 'global' },
+        ] as const;
+
+        settings.forEach(({ size, patchSize, halfSample, thresholding }) => {
+            const config = generateConfig({
+                locate: true,
+                inputStream: { size },
+                locator: { patchSize, halfSample, thresholding },
+            });
+            const label = `size: ${size}, patchSize: ${patchSize}, halfSample: ${halfSample}, thresholding: ${thresholding}`;
+            runDecoderTest('ean', config, [sample], label);
+        });
+    });
 });
