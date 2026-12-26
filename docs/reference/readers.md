@@ -105,14 +105,16 @@ Be careful when enabling multiple related formats together.
 The `code_39_vin_reader` reads a Code 39 barcode only if it holds a 17-character Vehicle Identification Number (VIN):
 
 - The letters `I`, `O` and `Q` are not allowed in a VIN. A code with one of them inside the 17 characters is not returned.
-- A code with anything else around the VIN, even a space, is not returned.
-- A barcode can have an extra `I` in front of the VIN, for example on imported vehicles. The reader accepts it, but **does not return it**.
+- The reader accepts an optional `I` before the VIN. It rejects any other extra characters, including spaces.
 - The check digit is not checked.
 
-Use the `code_39_reader` and parse the result yourself if:
+After a successful VIN scan, `result.codeResult.code` contains only the 17-character VIN. Check the first character in `decodedCodes` to see whether the barcode included the prefix.
 
-- You need to know whether the barcode starts with an `I`.
-- You scan vehicles made before 1981. Their VINs do not follow the 17-character standard.
+```js
+const hasPrefix = result.codeResult.decodedCodes[0] === 'I';
+```
+
+For vehicles made before 1981, use `code_39_reader` and parse the result yourself. Their VINs may have a different length.
 
 ## GS1-128 Barcodes {#gs1-128-barcodes}
 
