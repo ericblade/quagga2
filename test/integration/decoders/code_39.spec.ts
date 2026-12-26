@@ -5,7 +5,7 @@ describe('Code 39 Decoder Tests', () => {
         { 'name': 'image-001.jpg', 'result': 'B3% $DAD$', format: 'code_39' },
         { 'name': 'image-003.jpg', 'result': 'CODE39', format: 'code_39' },
         { 'name': 'image-004.jpg', 'result': 'QUAGGAJS', format: 'code_39' },
-        { 'name': 'image-005.jpg', 'result': 'CODE39', format: 'code_39', allowFailInNode: true, allowFailInBrowser: true },
+        { 'name': 'image-005.jpg', 'result': 'CODE39', format: 'code_39' },
         { 'name': 'image-006.jpg', 'result': '2/4-8/16-32', format: 'code_39' },
         { 'name': 'image-007.jpg', 'result': '2/4-8/16-32', format: 'code_39' },
         { 'name': 'image-008.jpg', 'result': 'CODE39', format: 'code_39' },

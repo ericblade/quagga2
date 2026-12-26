@@ -46,11 +46,36 @@ locator: {
 }
 ```
 
+### Try another scan-line processor {#try-another-scan-line-processor}
+
+If boxes cover the barcode but the text is wrong or missing, try a different
+[scan-line processor](../reference/configuration.md#decoder-scanline-processors).
+By default, midpoint runs only after a miss. To start with midpoint when
+adaptive returns an incorrect value, replace the list with `["midpoint"]`.
+
+```javascript
+decoder: {
+  readers: ["ean_reader"],
+  scanlineProcessors: ["midpoint"]
+}
+```
+
+If no boxes cover the barcode, adjust resolution and locator settings first.
+
+### Try a longer scan line
+
+If a box cuts off the ends of a barcode, the default
+[`decoder.scanlineExtensions`](../reference/configuration.md#decoder-scanline-extensions)
+setting tries 10% beyond each end of the box, then 35% and 40% if needed.
+Check that longer lines do not pick up nearby barcodes.
+
 ## Handling False Positives {#handling-false-positives}
 
 ### Validate Results {#validate-results}
 
-Check result confidence and format:
+Check the format and any constraints your application knows about. EAN and
+UPC readers already check the check digit. Several misread digits can still
+produce a valid checksum, so a product lookup can add useful evidence.
 
 ```javascript
 Quagga.onDetected(function(result) {
@@ -59,8 +84,8 @@ Quagga.onDetected(function(result) {
     return;  // Ignore unexpected formats
   }
   
-  // Validate checksum externally if needed
-  if (!validateBarcode(result.codeResult.code)) {
+  // Example application check against your own product catalog
+  if (!knownProductCodes.has(result.codeResult.code)) {
     return;
   }
   

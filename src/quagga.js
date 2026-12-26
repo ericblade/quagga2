@@ -2,6 +2,8 @@ import merge from 'lodash/merge';
 import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
 import ImageWrapper from './common/image_wrapper';
 import BarcodeDecoder from './decoder/barcode_decoder';
+import { ScanlineProcessors, resolveScanlineProcessors } from './decoder/scanline_processors';
+import { resolveScanlineExtensions } from './decoder/scanline_extensions';
 import * as Readers from './reader/index';
 import Events from './common/events';
 import CameraAccess from './input/camera_access';
@@ -30,6 +32,8 @@ const QuaggaJSStaticInterface = {
         const mergedConfig = merge({}, Config, config);
         try {
             BarcodeDecoder.validateReaders(mergedConfig.decoder.readers);
+            resolveScanlineProcessors(mergedConfig.decoder.scanlineProcessors);
+            resolveScanlineExtensions(mergedConfig.decoder.scanlineExtensions);
         } catch (err) {
             cb(err);
             return promise;
@@ -172,14 +176,19 @@ const QuaggaJSStaticInterface = {
                     // Sync the decodeSingle instance's canvas to the global _context so Quagga.canvas works
                     _context.canvasContainer = quaggaInstance.context.canvasContainer;
 
-                    Events.once('processed', (result) => {
+                    const onProcessed = (result) => {
                         quaggaInstance.stop();
                         if (resultCallback) {
                             resultCallback.call(null, result);
                         }
                         resolve(result);
-                    }, true);
-                    quaggaInstance.start();
+                    };
+                    Events.once('processed', onProcessed, true);
+                    quaggaInstance.start()?.catch((error) => {
+                        Events.unsubscribe('processed', onProcessed);
+                        quaggaInstance.stop();
+                        reject(error);
+                    });
                 }, null, quaggaInstance);
             } catch (err) {
                 reject(err);
@@ -192,6 +201,7 @@ const QuaggaJSStaticInterface = {
         return QuaggaJSStaticInterface;
     },
     Readers,
+    ScanlineProcessors,
     CameraAccess,
     ImageDebug,
     ImageWrapper,
@@ -203,6 +213,7 @@ export default QuaggaJSStaticInterface;
 export {
     BarcodeDecoder,
     Readers,
+    ScanlineProcessors,
     CameraAccess,
     ImageDebug,
     ImageWrapper,

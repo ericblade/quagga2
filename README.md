@@ -598,26 +598,45 @@ scans per second, you will get approximately 8 scans per second.
 
 ### decoder
 
-QuaggaJS usually runs in a two-stage manner (`locate` is set to `true`) where,
-after the barcode is located, the decoding process starts. Decoding is the
-process of converting the bars into their true meaning. Most of the configuration
-options within the `decoder` are for debugging/visualization purposes only.
+When `locate` is `true`, QuaggaJS first locates regions that might contain a barcode.
+Scanline processors convert grayscale pixel values into binary patterns, which
+barcode readers then attempt to decode.
 
 ```javascript
 {
   readers: [
     'code_128_reader'
   ],
+  scanlineProcessors: ['adaptive', 'midpoint'],
+  scanlineExtensions: [0.10, 0.35, 0.40],
   debug: {
       drawBoundingBox: false,
       showFrequency: false,
       drawScanline: false,
       showPattern: false,
       printReaderInfo: false // logs reader registration and initialization to console
-  }
+  },
   multiple: false
 }
 ```
+
+[`decoder.scanlineProcessors`](docs/reference/configuration.md#decoder-scanline-processors)
+sets the order in which Quagga tries processors. If the readers find no code
+on the adaptive pass, Quagga retries the same regions with midpoint offsets
+`[0, 48, 64, -24, 16]` in order. It stops after the first successful pass.
+
+[`decoder.scanlineExtensions`](docs/reference/configuration.md#decoder-scanline-extensions)
+controls how far each scan line extends beyond the candidate box and how
+many lines to try. If every processor misses every box, Quagga tries the
+next length without repeating localization.
+
+Each list replaces its defaults in full. For the previous single pass, set
+`scanlineProcessors: ['adaptive']` and `scanlineExtensions: [0.10]`.
+Use `scanlineProcessors: []` to skip scan-line decoding. To try adaptive, then the
+unshifted midpoint, then a cutoff 48 grayscale levels higher, use
+`['adaptive', midpoint(), midpoint(48)]` with
+`const { midpoint } = Quagga.ScanlineProcessors`. You can also supply your own
+synchronous function that returns `{ line, threshold }` for each grayscale line.
 
 The most important property is `readers` which takes an array of types of
 barcodes which should be decoded during the session. Possible values are:

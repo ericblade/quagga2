@@ -14,6 +14,11 @@ Quagga.init({
 });
 ```
 
+The `readers` list controls which formats to try on each line.
+[`decoder.scanlineProcessors`](../reference/configuration.md#decoder-scanline-processors)
+controls how grayscale pixel values become the binary pattern that readers
+attempt to decode. Each pass keeps your reader order.
+
 ## Available Readers {#available-readers}
 
 | Reader | Format | Common Uses |

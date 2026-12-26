@@ -76,7 +76,7 @@ decoder: {
 - Readers are processed sequentially, not in parallel
 - Some readers may return false positives for other formats
 - Example: EAN-13 and UPC-A/UPC-E share similar patterns and can clash
-- The first successful decode is returned immediately
+- The first successful reader wins on each line. [Scan-line processors](configuration.md#decoder-scanline-processors) keep that order on every pass. A retry runs only if the previous pass found no code in any box.
 
 **Best practice**: List your most commonly expected barcode types first for best accuracy and performance.
 

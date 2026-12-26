@@ -26,6 +26,10 @@ export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testS
 
     describe(`Decoder ${testLabel}`, () => {
         testSet.forEach((sample) => {
+            if (!sample.result) {
+                throw new Error(`Missing expected barcode for ${actualFixturePath}/${sample.name}. `
+                    + 'Use runNoCodeTest for negative cases.');
+            }
             // Use the flags on the test item as the authoritative source
             const isBrowser = typeof window !== 'undefined';
             const shouldAllowFail = isBrowser ? sample.allowFailInBrowser : sample.allowFailInNode;

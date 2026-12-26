@@ -50,6 +50,28 @@
                     </select>
                 </label>
                 <label>
+                    <span>Scan-line processors</span>
+                    <select name="decoder_scanline-processors">
+                        <option value="default" selected>Adaptive → midpoint (default)</option>
+                        <option value="adaptive">Adaptive only</option>
+                        <option value="midpoint">Midpoint (5 offsets)</option>
+                        <option value="unshifted">Midpoint (offset 0 only)</option>
+                        <option value="reverse">Midpoint → adaptive</option>
+                        <option value="otsu">Otsu only</option>
+                        <option value="all">Adaptive → midpoint → Otsu</option>
+                        <option value="none">Skip scan-line decoding</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Scan-line extensions and slices</span>
+                    <select name="decoder_scanline-extensions">
+                        <option value="default" selected>10%, 35%, 40% (16/8/8)</option>
+                        <option value="dense">10%, 35%, 40% (16/16/16)</option>
+                        <option value="sparse">10%, 35%, 40% (8/8/8)</option>
+                        <option value="single">10% only (16 lines)</option>
+                    </select>
+                </label>
+                <label>
                     <span>Resolution (width)</span>
                     <select name="input-stream_constraints">
                         <option value="320x240">320px</option>
@@ -97,6 +119,7 @@
         <ul class="thumbnails"></ul>
         <ul class="collector"></ul>
       </div>
+      <p id="scan-stats"></p>
       <div id="interactive" class="viewport"></div>
     </section>
           <footer>

@@ -32,6 +32,7 @@ $(function() {
                 }
                 //Quagga.registerResultCollector(resultCollector);
                 App.attachListeners();
+                resetStats();
                 Quagga.start();
                 App.initCameraSelection();
                 App.checkCapabilities();
@@ -237,8 +238,15 @@ $(function() {
                 var setting = path.substring(9);
                 return self.applySetting(setting, value);
             }
-            // If switching cameras, replace constraints entirely with { deviceId: { exact } }
-            if (path === 'inputStream.constraints' && value && typeof value === 'object' && 'deviceId' in value && Object.keys(value).length === 1) {
+            if (path === 'decoder.scanlineProcessors' || path === 'decoder.scanlineExtensions') {
+                // Replace the whole list so shorter presets don't keep earlier retries.
+                var key = path.split('.')[1];
+                if (value === undefined) {
+                    delete self.state.decoder[key];
+                } else {
+                    self.state.decoder[key] = value;
+                }
+            } else if (path === 'inputStream.constraints' && value && typeof value === 'object' && 'deviceId' in value && Object.keys(value).length === 1) {
                 if (!self.state.inputStream) self.state.inputStream = {};
                 var dev = value.deviceId;
                 self.state.inputStream.constraints = { deviceId: (typeof dev === 'object' ? dev : { exact: dev }) };
@@ -294,6 +302,24 @@ $(function() {
                 }
             },
             decoder: {
+                scanlineProcessors: function(value) {
+                    switch (value) {
+                    case 'default': return undefined;
+                    case 'unshifted': return [Quagga.ScanlineProcessors.midpoint(0)];
+                    case 'reverse': return ['midpoint', 'adaptive'];
+                    case 'all': return ['adaptive', 'midpoint', 'otsu'];
+                    case 'none': return [];
+                    default: return [value];
+                    }
+                },
+                scanlineExtensions: function(value) {
+                    if (value === 'default') return undefined;
+                    if (value === 'single') return [0.1];
+                    var slices = value === 'dense' ? 16 : 8;
+                    return [0.10, 0.35, 0.40].map(function(extension) {
+                        return { extension: extension, slices: slices };
+                    });
+                },
                 readers: function(value) {
                     if (value === 'ean_extended') {
                         return [{
@@ -350,18 +376,23 @@ $(function() {
     console.log('[Startup] Calling initial App.reinit()');
     App.reinit();
 
-    var processedCount = 0;
+    var processedCount, detectedCount, startedAt, lastUpdate;
+    function resetStats() {
+        processedCount = detectedCount = 0;
+        startedAt = lastUpdate = performance.now();
+        $("#scan-stats").text("Measuring scans…");
+    }
+
     Quagga.onProcessed(function(result) {
         processedCount++;
-        /*
-        console.log('onProcessed #' + processedCount + ':', result ? {
-            hasBox: !!result.box,
-            boxLength: result.box ? result.box.length : 0,
-            hasBoxes: !!result.boxes,
-            boxesLength: result.boxes ? result.boxes.length : 0,
-            codeResult: !!result.codeResult
-        } : 'null result');
-*/
+        if (result && result.codeResult) detectedCount++;
+        var now = performance.now();
+        if (now - lastUpdate >= 1000) {
+            var rate = (1000 * processedCount / (now - startedAt)).toFixed(1);
+            $("#scan-stats").text(rate + " scans/sec (limit " + App.state.frequency +
+                ") · " + detectedCount + " of " + processedCount + " frames decoded");
+            lastUpdate = now;
+        }
         var drawingCtx = Quagga.canvas.ctx.overlay,
             drawingCanvas = Quagga.canvas.dom.overlay;
 

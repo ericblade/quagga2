@@ -10,8 +10,8 @@ describe('UPC-E Decoder Tests', () => {
         { 'name': 'image-006.jpg', 'result': '05096893', format: 'upc_e' },
         { 'name': 'image-007.jpg', 'result': '03897425', format: 'upc_e', allowFailInNode: true, allowFailInBrowser: true },
         { 'name': 'image-008.jpg', 'result': '01264904', format: 'upc_e', allowFailInNode: true, allowFailInBrowser: true },
-        { 'name': 'image-009.jpg', 'result': '01264904', format: 'upc_e', allowFailInNode: true, allowFailInBrowser: true },
-        { 'name': 'image-010.jpg', 'result': '01264904', format: 'upc_e', allowFailInNode: true, allowFailInBrowser: true },
+        { 'name': 'image-009.jpg', 'result': '01264904', format: 'upc_e' },
+        { 'name': 'image-010.jpg', 'result': '01264904', format: 'upc_e' },
     ];
     runDecoderTestBothHalfSample('upc_e', (halfSample) => generateConfig({
         locator: {

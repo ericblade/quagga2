@@ -5,10 +5,10 @@ describe('Code 39 VIN Decoder Tests', () => {
         { name: 'image-001.jpg', result: '2HGFG1B86BH501831', format: 'code_39_vin' },
         { name: 'image-002.jpg', result: 'JTDKB20U887718156', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true },
         { name: 'image-003.jpg', result: 'JM1BK32G071773697', format: 'code_39_vin' },
-        { name: 'image-004.jpg', result: 'WDBTK75G94T028954', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true },
+        { name: 'image-004.jpg', result: 'WDBTK75G94T028954', format: 'code_39_vin' },
         { name: 'image-005.jpg', result: '3VW2K7AJ9EM381173', format: 'code_39_vin' },
         { name: 'image-006.jpg', result: 'JM1BL1H4XA1335663', format: 'code_39_vin' },
-        { name: 'image-007.jpg', result: 'JHMGE8H42AS021233', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true },
+        { name: 'image-007.jpg', result: 'JHMGE8H42AS021233', format: 'code_39_vin' },
         { name: 'image-008.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true },
         { name: 'image-009.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true }, //yes, 8 and 9 are same barcodes, different images slightly
         { name: 'image-010.jpg', result: 'WMEEJ3BA4DK652562', format: 'code_39_vin', allowFailInNode: true, allowFailInBrowser: true }, // 10 also

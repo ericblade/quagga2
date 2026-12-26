@@ -527,6 +527,8 @@ Controls barcode detection and decoding behavior.
 ```javascript
 decoder: {
   readers: ["code_128_reader"],
+  scanlineProcessors: ["adaptive", "midpoint"],
+  scanlineExtensions: [0.10, 0.35, 0.40],
   debug: {
     drawBoundingBox: false,
     showFrequency: false,
@@ -585,6 +587,151 @@ readers: [
 ```
 
 **Important**: Readers are processed in the exact order specified. The first reader to successfully decode wins. List most common/expected formats first for better performance and accuracy. See [Reader Priority](readers.md#reader-priority-and-order) for details.
+
+### `decoder.scanlineExtensions` {#decoder-scanline-extensions}
+
+The decoder samples pixels along lines crossing each candidate box. You can
+control how far those lines extend beyond the box and how many lines to try.
+The same settings apply to live scanning and `decodeSingle`.
+
+The default `[0.10, 0.35, 0.40]` is equivalent to this configuration.
+
+```javascript
+decoder: {
+  scanlineExtensions: [
+    { extension: 0.10, slices: 16 },
+    { extension: 0.35, slices: 8 },
+    { extension: 0.40, slices: 8 }
+  ]
+}
+```
+
+- **`extension`** is a number from 0 to 1. It specifies the fraction of the
+  original line length to add **at each end**. For a 100-pixel line, `0.10`
+  adds 10 pixels at each end where the image boundaries allow.
+- **`slices`** is an optional positive integer. It limits how many lines
+  each processor tries per box for that entry. Quagga starts at the center
+  and alternates between the two sides. Use `1` for the center line alone.
+  Increasing the count places the lines closer together. A reader may
+  sample additional lines to confirm a result, as Pharmacode does.
+
+You can mix numbers and objects. A number supplies only the extension.
+When `slices` is omitted, the first entry gets 16 lines and later entries
+get 8, regardless of the extension value. For example, `[0.10, { extension:
+0.35, slices: 4 }]` tries up to 16 lines first and 4 on the retry.
+
+Quagga tries the next entry only if every processor misses every box.
+It reuses the boxes and starts again with the first processor. The first
+successful pass ends the search, even with `multiple: true`.
+
+A supplied list replaces the defaults. Use `[0.10]` for one length or
+`[0]` to stop at the box edges. An empty list (`[]`) or an invalid entry
+raises a `TypeError` during initialization, even if `scanlineProcessors` is empty.
+
+### `decoder.scanlineProcessors` {#decoder-scanline-processors}
+
+Scanline processors convert grayscale pixel values into binary patterns, which
+barcode readers then attempt to decode. This list sets the order in which
+Quagga tries processors. The default is `["adaptive", "midpoint"]`. A supplied
+list **replaces the entire default list** in the order given.
+Use `["adaptive"]` for one pass per extension.
+
+Set `scanlineProcessors: []` to locate candidate boxes without trying to
+read their scan lines. With `locate: true` and `multiple: false`, a frame
+with candidates returns `result.boxes` and no `codeResult`. This is useful
+for drawing an overlay. Leave `scanlineExtensions` at its default.
+
+```javascript
+const result = await Quagga.decodeSingle({
+  src: "label.jpg",
+  locate: true,
+  decoder: { scanlineProcessors: [] }
+});
+const boxes = result?.boxes ?? [];
+```
+
+With `multiple: true`, each candidate appears as an item with a `box` field.
+If localization finds no boxes, Quagga can still call readers that process
+the entire image directly.
+
+Pharmacode checks up to six neighboring lines using the same processor and
+offset. At least two must agree with the original line on the decoded value,
+start position and reading direction. This helps reject partial barcodes.
+
+Each entry is a built-in name or a synchronous function. Names work in JSON.
+Unknown names and invalid entries raise a `TypeError` before the camera or
+image stream starts.
+
+- `"adaptive"` adjusts the cutoff along the line to follow local
+  changes in brightness.
+- `"midpoint"` starts halfway between the darkest and lightest samples on
+  each line. Quagga adds the current offset to that midpoint and limits the
+  result to 0–255. Samples at or below the cutoff count as dark. Positive
+  offsets classify more samples as dark and negative offsets classify fewer.
+  The name `"midpoint"` expands to offsets `[0, 48, 64, -24, 16]`. Each offset gets its
+  own pass over the candidate boxes, in order, until a pass finds a code.
+- `"otsu"` counts how often each brightness occurs on the line and chooses
+  a cutoff that best separates the darker and lighter groups. It is opt-in.
+  Check for false positives on your target formats before enabling it.
+
+```javascript
+decoder: {
+  readers: ["ean_reader", "upc_reader"],
+  scanlineProcessors: ["adaptive", "midpoint", "otsu"]
+}
+```
+
+In this example, Quagga tries the readers in order on each line. If the
+adaptive pass finds no code in any box, it tries up to five midpoint passes,
+then Otsu if needed. Retries skip image preparation and localization.
+With `multiple: true`, a match in any box prevents another pass for the
+entire frame. The first successful pass wins, even if its value is incorrect.
+
+#### Using functions and factories
+
+`Quagga.ScanlineProcessors.adaptive` and `Quagga.ScanlineProcessors.otsu` are
+ready to use. Call `midpoint(offset)` to create one processor. The offset
+defaults to zero and must be a finite number from −255 to 255. For example,
+this list tries adaptive, the unshifted midpoint, then a cutoff 48 levels higher.
+
+```javascript
+const { adaptive, midpoint } = Quagga.ScanlineProcessors;
+const decoder = {
+  readers: ["code_39_vin_reader"],
+  scanlineProcessors: [adaptive, midpoint(), midpoint(48)]
+};
+```
+
+#### Writing a custom processor
+
+Quagga calls your function synchronously with one object, `{ line, min, max }`.
+`line` contains grayscale samples, and `min` and `max` are the lowest and highest
+brightness values on that line. Return an object whose `line` array contains one binary value per
+sample. Use `0` for a light sample (space) and `1` for a dark sample (bar).
+You can change the input array in place or return a new one.
+The optional `threshold` describes the cutoff you used. Readers may reverse
+the returned array, so avoid sharing it across calls.
+
+```javascript
+function fixedCutoff(threshold) {
+  return ({ line }) => ({
+    line: line.map(pixel => pixel <= threshold ? 1 : 0),
+    threshold
+  });
+}
+
+const decoder = {
+  readers: ["ean_reader"],
+  scanlineProcessors: ["adaptive", fixedCutoff(110), "otsu"]
+};
+```
+
+Choose offsets using representative photos. Check images that should produce
+no code too, since another pass can introduce false positives.
+
+This applies to scan-line readers in continuous scanning and `decodeSingle`.
+The separate [locator threshold](#locator-thresholding) controls the search
+for barcode regions.
 
 ### `decoder.debug` {#decoder-debug}
 
@@ -766,7 +913,8 @@ at least 40. These settings are fixed in this implementation.
 
 This option changes only the locator's binary image. The decoder samples the
 grayscale input along lines derived from the located boxes and binarizes those
-lines separately. Different boxes can change both correct and incorrect results
+lines separately using [scan-line processors](#decoder-scanline-processors).
+Different boxes can change both correct and incorrect results
 even though the readers are unchanged.
 
 The [thresholding comparison](../examples/locator_thresholding.html) shows the
