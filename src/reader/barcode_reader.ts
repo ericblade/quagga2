@@ -161,6 +161,9 @@ export abstract class BarcodeReader {
                 result.direction = BarcodeDirection.Reverse;
                 result.start = this._row.length - result.start;
                 result.end = this._row.length - result.end;
+            } else {
+                // The next reader shares this pattern and expects the original scan direction.
+                this._row.reverse();
             }
         } else {
             result.direction = BarcodeDirection.Forward;
