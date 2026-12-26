@@ -50,7 +50,7 @@ const WIDE_BAR_RATIO_TOLERANCE = 0.05; // Allow 5% deviation from the detected r
 class PharmacodeReader extends BarcodeReader {
     FORMAT = 'pharmacode';
 
-    static adjacentLineValidationMatches = 1;
+    static adjacentLineValidationMatches = 2;
 
     SINGLE_CODE_ERROR = 0.7;
 
@@ -62,7 +62,6 @@ class PharmacodeReader extends BarcodeReader {
 
     /**
      * Find the start of the barcode (first black bar after leading whitespace)
-     * Public so that barcode_decoder can use it for tilted barcode validation
      */
     public _findStart(): BarcodePosition | null {
         // Strategy: scan left→right; accept the first bar that:
