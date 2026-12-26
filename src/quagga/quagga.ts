@@ -110,7 +110,12 @@ export default class Quagga {
             return;
         }
         const { type: inputType, constraints } = this.context.config.inputStream;
-        const { video, inputStream } = setupInputStream(inputType, this.getViewPort(), InputStream);
+        const viewport = this.getViewPort();
+        if (inputType === 'LiveStream' && !viewport) {
+            callback(new Error('LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.'));
+            return;
+        }
+        const { video, inputStream } = setupInputStream(inputType, viewport, InputStream);
 
         if (inputType === 'LiveStream' && video) {
             CameraAccess.request(video, constraints)
