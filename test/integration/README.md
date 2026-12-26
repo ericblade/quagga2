@@ -109,7 +109,7 @@ Contrary to conventional wisdom, **upscaling images can significantly improve ba
 
 ```bash
 # Run all integration tests in Node
-npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
+npx ts-mocha -p test/tsconfig.json "test/integration/**/*.spec.ts"
 
 # Run all tests (including integration tests)
 npm run test:node
