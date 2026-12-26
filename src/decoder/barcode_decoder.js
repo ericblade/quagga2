@@ -197,7 +197,7 @@ export default {
 
         /**
          * extend the line on both ends
-         * @param {Array} line
+         * @param {Array<{ x: number, y: number }>} line
          * @param {Number} angle
          */
         function getExtendedLine(line, angle, ext) {
@@ -238,15 +238,17 @@ export default {
         /**
          * Validate that barcode position is stable across adjacent Y-scanlines.
          * Real barcodes have consistent start position; tilted barcodes shift left/right as Y changes.
-         * @param {Array} line The original scan line [p1, p2]
+         * @param {Array<{ x: number, y: number }>} line The original scan line [p1, p2]
          * @param {Object} result The successful decode result with .start position
          * @param {Object} reader The reader instance that succeeded
          * @param {Object} inputImageWrapper The full image data
          * @returns {boolean} true if barcode position is stable (≥1 adjacent Y-line matches)
          */
         function validateAdjacentYLines(line, result, reader, inputImageWrapper) {
-            // Extract original Y position and X start position
-            const originalY = Math.round(line[1].y);
+            // Bresenham truncates both endpoints. For a single raster row, rounding
+            // up here would let the first neighbor check sample that same row.
+            const endY = Math.trunc(line[1].y);
+            const originalY = Math.trunc(line[0].y) === endY ? endY : Math.round(line[1].y);
             const originalXStart = result.start;
             const constructorFn = reader.constructor;
             const requiredMatches = (constructorFn && constructorFn.adjacentLineValidationMatches) || 0;
@@ -312,7 +314,7 @@ export default {
          * Attempts to decode a barcode from a scan line.
          * Readers are tried in order (as specified in config.readers).
          * The first reader to return a non-null result wins.
-         * @param {Array} line The scan line to decode
+         * @param {Array<{ x: number, y: number }>} line The scan line to decode
          * @returns {Object|null} Decoded result or null if no reader succeeded
          */
         function tryDecode(line) {
@@ -368,7 +370,7 @@ export default {
          * This method slices the given area apart and tries to detect a barcode-pattern
          * for each slice. It returns the decoded barcode, or null if nothing was found
          * @param {Array} box
-         * @param {Array} line
+         * @param {Array<{ x: number, y: number }>} line
          * @param {Number} lineAngle
          */
         function tryDecodeBruteForce(box, line, lineAngle) {
