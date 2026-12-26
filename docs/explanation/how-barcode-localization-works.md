@@ -147,7 +147,8 @@ With the bounding box and orientation known, the decoder:
 3. Passes the pattern to the configured barcode readers
 4. Checks whether the widths of consecutive runs of 1s and 0s match a supported barcode format
 5. Validates checksums where supported
-6. Returns the decoded data
+6. Checks [nearby parallel lines](../reference/configuration.md#decoder-adjacent-line-checks) if the reader requires confirmation
+7. Returns the decoded data
 
 If no box yields a code, the decoder can try another brightness cutoff or
 processor on the same boxes. Changing processors cannot recover a region

@@ -16,6 +16,7 @@ export type BarcodeReaderType = string;
 export type BarcodeFormat = string;
 
 export interface BarcodeReaderConfig {
+    adjacentLineChecks?: number,
     normalizeBarSpaceWidth?: boolean,
     supplements?: Array<BarcodeReaderType>,
 }
@@ -79,7 +80,7 @@ export abstract class BarcodeReader {
     }
 
     // Reader-specific adjacent-line validation threshold (0 => disabled)
-    static adjacentLineValidationMatches = 0;
+    static defaultAdjacentLineChecks = 0;
 
     constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>) {
         this._row = [];

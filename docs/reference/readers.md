@@ -60,7 +60,7 @@ Quagga.init({
 
 ### Reader Priority and Order {#reader-priority-and-order}
 
-**Readers are processed in the exact order they appear in the `readers` array.** The first reader to successfully decode the barcode wins - subsequent readers are not tried.
+**Readers are processed in the exact order they appear in the `readers` array.** The first reader whose result passes any required [nearby line confirmation](configuration.md#decoder-adjacent-line-checks) wins.
 
 This allows you to prioritize certain formats over others when multiple formats might match the same barcode pattern:
 
@@ -339,10 +339,14 @@ The reader's `direction` field cannot tell you whether the package is upright.
 
 Pharmacode has no check digit. To help reject partial reads, the decoder
 checks up to three parallel lines on each side of the original scan line.
-Two must agree on the value, start position and reading direction. A backward
+By default, two must agree on the value, start position and reading direction. A backward
 scan can pass this check because all three lines can read the same reversed pattern.
 
 ## Validation {#validation}
+
+EAN-13, EAN-8, UPC-A and UPC-E require one additional matching scan line by
+default. Pharmacode requires two. You can [change this count](configuration.md#decoder-adjacent-line-checks)
+for all readers or for a single reader. Setting it to zero leaves check digit validation in place.
 
 Some barcode formats include check digits for validation:
 

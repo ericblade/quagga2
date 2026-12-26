@@ -24,6 +24,13 @@ function getFixturePath(folder: string, filename: string): string {
 }
 
 describe('Priority Behavior with Multiple Readers', () => {
+    it('rejects invalid confirmation counts before opening the input stream', async () => {
+        const decoder = { readers: [{ format: 'ean_reader', config: { adjacentLineChecks: 7 } }] };
+        const error = await Quagga.decodeSingle({ decoder, src: 'unused.jpg' }).catch(err => err);
+        expect(error).to.be.instanceOf(TypeError);
+        expect(error.message).to.include('readers[0].config.adjacentLineChecks');
+    });
+
     it('leaves the shared scan line in its original order after both directions fail', () => {
         const reader = new Quagga.Readers.EANReader();
         const pattern = [0, 0, 1, 0, 1, 1, 0];

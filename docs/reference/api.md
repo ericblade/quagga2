@@ -516,6 +516,11 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `box` | Array | Bounding box coordinates (4 corner points) |
 | `boxes` | Array | All candidate boxes found during localization. When `locate` is `false`, this contains a single box representing the actual adjusted scanning area (after patch alignment) |
 
+When [nearby line confirmation](configuration.md#decoder-adjacent-line-checks)
+is enabled, `line` and `pattern` describe the original accepted scan. Quagga
+does not include the confirming lines in the result. If confirmation fails,
+the next reader gets the original pattern in its initial order.
+
 `codeResult.code` is a JavaScript string, not a buffer. Its `.length` gives the
 decoded value's length in UTF-16 code units; no separate payload-length field is
 returned. NUL and other control characters are retained and counted: for

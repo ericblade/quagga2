@@ -33,8 +33,9 @@ See [How Barcode Localization Works](how-barcode-localization-works.md) for deta
 1. Sample grayscale pixels along a line crossing a candidate barcode.
 2. Use the current [scanline processor](../reference/configuration.md#decoder-scanline-processors) to convert the grayscale values into a binary pattern.
 3. Ask the configured readers to decode the pattern in order, including any format-specific checks.
-4. If the pass finds no code, try the next offset or processor on the same regions.
-5. If all processors miss, repeat the search with the next configured [scan-line extension](../reference/configuration.md#decoder-scanline-extensions).
+4. [Confirm the result on nearby lines](../reference/configuration.md#decoder-adjacent-line-checks) when enabled for the reader. If confirmation fails, try the next reader.
+5. If the pass finds no code, try the next offset or processor on the same regions.
+6. If all processors miss, repeat the search with the next configured [scan-line extension](../reference/configuration.md#decoder-scanline-extensions).
 
 ## Key Algorithms {#key-algorithms}
 

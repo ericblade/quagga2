@@ -38,6 +38,11 @@ uses adaptive thresholds first, then up to five midpoint passes for each
 Each entry's `slices` count applies per processor and box. An empty processor
 list skips scan-line readers. Image-level readers receive the image separately.
 
+For a reader that implements `decodePattern`, the decoder can [confirm the result on nearby lines](../reference/configuration.md#decoder-adjacent-line-checks).
+Set the reader class's static `defaultAdjacentLineChecks` to supply its default.
+The decoder setting overrides that default, and the individual reader config takes
+precedence over both. Whole-image calls to `decodeImage` skip this check.
+
 ### Example: Prioritizing External Readers {#prioritizing-external-readers}
 
 ```javascript

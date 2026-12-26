@@ -1,6 +1,7 @@
 import merge from 'lodash/merge';
 import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
 import ImageWrapper from './common/image_wrapper';
+import validateAdjacentLineSettings from './decoder/adjacent_line_validation';
 import BarcodeDecoder from './decoder/barcode_decoder';
 import { ScanlineProcessors, resolveScanlineProcessors } from './decoder/scanline_processors';
 import resolveScanlineExtensions from './decoder/scanline_extensions';
@@ -34,6 +35,7 @@ const QuaggaJSStaticInterface = {
             BarcodeDecoder.validateReaders(mergedConfig.decoder.readers);
             resolveScanlineProcessors(mergedConfig.decoder.scanlineProcessors);
             resolveScanlineExtensions(mergedConfig.decoder.scanlineExtensions);
+            validateAdjacentLineSettings(mergedConfig.decoder);
         } catch (err) {
             cb(err);
             return promise;

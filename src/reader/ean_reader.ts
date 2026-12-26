@@ -35,6 +35,9 @@ const CODE_FREQUENCY = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26];
 const AVG_CODE_ERROR = 0.48;
 
 class EANReader extends BarcodeReader {
+    // EAN-8, UPC-A and UPC-E inherit this default.
+    static defaultAdjacentLineChecks = 1;
+
     FORMAT = 'ean_13';
     SINGLE_CODE_ERROR = 0.70;
     STOP_PATTERN = [1, 1, 1]; // TODO: does this need to be in the class?

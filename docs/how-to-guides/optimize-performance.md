@@ -68,6 +68,10 @@ locator: {
 
 ## Reader Selection {#reader-selection}
 
+[Nearby line confirmation](../reference/configuration.md#decoder-adjacent-line-checks)
+adds work only after a reader finds a candidate. Each candidate can require up
+to six more calls to that reader. Quagga stops as soon as enough lines agree.
+
 Only enable the barcode formats you need:
 
 ```javascript

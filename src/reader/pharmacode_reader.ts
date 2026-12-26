@@ -50,7 +50,7 @@ const WIDE_BAR_RATIO_TOLERANCE = 0.05; // Allow 5% deviation from the detected r
 class PharmacodeReader extends BarcodeReader {
     FORMAT = 'pharmacode';
 
-    static adjacentLineValidationMatches = 2;
+    static defaultAdjacentLineChecks = 2;
 
     SINGLE_CODE_ERROR = 0.7;
 
