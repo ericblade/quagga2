@@ -180,6 +180,32 @@ describe('Barcode Locator', () => {
         });
     });
 
+    describe('locate', () => {
+        [
+            [480, 240, 288, 48],
+            [240, 480, 48, 288],
+        ].forEach(([width, height, left, top]) => {
+            it(`keeps the box tight after rotating vertical bars in a ${width}x${height} image`, () => {
+                // Six 24px patches per side, beyond the shorter image dimension.
+                const data = new Uint8Array(width * height).fill(255);
+                for (let y = top; y < top + 144; y++) {
+                    for (let x = left; x < left + 144; x++) {
+                        data[y * width + x] = x % 6 < 3 ? 0 : 255;
+                    }
+                }
+                const image = { size: { x: width, y: height }, data };
+                const config = merge({}, QuaggaConfig.locator, { patchSize: 'medium', halfSample: false });
+                BarcodeLocator.init(image, config);
+                const boxes = BarcodeLocator.locate() ?? [];
+                expect(boxes).to.have.lengthOf(1);
+                const xs = boxes[0].map((point: number[]) => Math.round(point[0]));
+                const ys = boxes[0].map((point: number[]) => Math.round(point[1]));
+                expect([Math.min(...xs), Math.max(...xs)]).to.deep.equal([left, left + 144]);
+                expect([Math.min(...ys), Math.max(...ys)]).to.deep.equal([top, top + 144]);
+            });
+        });
+    });
+
     describe('init', function() {
         // Test for issue #95: Invalid typed array length when using resolution 1920+
         // Fixed by commit 35614bc - dynamically calculates buffer size instead of fixed 64KB

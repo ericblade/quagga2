@@ -120,10 +120,11 @@ function boxFromPatches(patches) {
     let j;
     let patch;
     let transMat;
-    let minx = _binaryImageWrapper.size.x;
-    let miny = _binaryImageWrapper.size.y;
-    let maxx = -_binaryImageWrapper.size.x;
-    let maxy = -_binaryImageWrapper.size.y;
+    // Rotated patch coordinates can lie outside the original image bounds.
+    let minx = Infinity;
+    let miny = Infinity;
+    let maxx = -Infinity;
+    let maxy = -Infinity;
     let box;
     let scale;
 
