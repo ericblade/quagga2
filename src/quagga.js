@@ -15,6 +15,10 @@ const instance = new Quagga();
 const _context = instance.context;
 
 const QuaggaJSStaticInterface = {
+    /**
+     * @param {(err?: Error) => void} [cb]
+     * @param {ImageWrapper} [imageWrapper]
+     */
     init: function (config, cb, imageWrapper, quaggaInstance = instance) {
         let promise;
         if (!cb) {
@@ -22,9 +26,17 @@ const QuaggaJSStaticInterface = {
                 cb = (err) => { err ? reject(err) : resolve(); };
             });
         }
+        /** @type {import('../type-definitions/quagga').QuaggaJSConfigObject} */
+        const mergedConfig = merge({}, Config, config);
+        try {
+            BarcodeDecoder.validateReaders(mergedConfig.decoder.readers);
+        } catch (err) {
+            cb(err);
+            return promise;
+        }
         // Reset the initAborted flag when starting a new init
         quaggaInstance.context.initAborted = false;
-        quaggaInstance.context.config = merge({}, Config, config);
+        quaggaInstance.context.config = mergedConfig;
         // TODO #179: pending restructure in Issue #179, we are temp disabling workers
         if (quaggaInstance.context.config.numOfWorkers > 0) {
             quaggaInstance.context.config.numOfWorkers = 0;
@@ -152,7 +164,11 @@ const QuaggaJSStaticInterface = {
         }
         return new Promise((resolve, reject) => {
             try {
-                this.init(config, () => {
+                this.init(config, (err) => {
+                    if (err) {
+                        reject(err);
+                        return;
+                    }
                     // Sync the decodeSingle instance's canvas to the global _context so Quagga.canvas works
                     _context.canvasContainer = quaggaInstance.context.canvasContainer;
 
