@@ -109,7 +109,7 @@ export abstract class BarcodeReader {
             sum += counter[i];
             modulo += code[i];
         }
-        if (sum < modulo) {
+        if (sum < modulo - 1e-9) {
             return Number.MAX_VALUE;
         }
 

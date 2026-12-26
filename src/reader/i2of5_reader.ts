@@ -56,9 +56,7 @@ class I2of5Reader extends BarcodeReader {
             correction[0] = Math.max(Math.min(correction[0], correctionRatio), correctionRatioInverse);
             correction[1] = Math.max(Math.min(correction[1], correctionRatio), correctionRatioInverse);
             this.barSpaceRatio = correction;
-            for (let i = 0; i < counter.length; i++) {
-                counter[i] *= this.barSpaceRatio[i % 2];
-            }
+            return super._matchPattern(counter.map((value, i) => value * correction[i % 2]), code);
         }
         return super._matchPattern(counter, code);
     };
