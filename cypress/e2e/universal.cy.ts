@@ -20,3 +20,5 @@ import '../../src/reader/test/code_93_reader.spec.ts';
 import '../../src/reader/test/code_39_vin_reader.spec.ts';
 // Tests for QuaggaJSStaticInterface (init method)
 import '../../src/test/quagga.spec.ts';
+// Tests for preprocessing module
+import '../../src/preprocessing/test/preprocessor.spec.ts';
