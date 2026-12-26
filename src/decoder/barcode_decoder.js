@@ -236,76 +236,66 @@ export default {
         }
 
         /**
-         * Validate that barcode position is stable across adjacent Y-scanlines.
-         * Real barcodes have consistent start position; tilted barcodes shift left/right as Y changes.
-         * @param {Array} line The original scan line [p1, p2]
-         * @param {Object} result The successful decode result with .start position
-         * @param {Object} reader The reader instance that succeeded
-         * @param {Object} inputImageWrapper The full image data
-         * @returns {boolean} true if barcode position is stable (≥1 adjacent Y-line matches)
+         * Confirm a decode on parallel scan lines on either side of the original.
+         * A partial Pharmacode can share its first bar with the full symbol, so
+         * each match must agree on the value, start position and reading direction.
+         * Readers opt in with their static adjacentLineValidationMatches count.
+         *
+         * @param {Array} line Original scan line endpoints [p1, p2]
+         * @param {Object} result Successful decode from the original scan line
+         * @param {Object} reader Reader that produced the result
+         * @returns {boolean} True if validation is disabled or enough neighbors agree
          */
-        function validateAdjacentYLines(line, result, reader, inputImageWrapper) {
-            // Extract original Y position and X start position
-            const originalY = Math.round(line[1].y);
-            const originalXStart = result.start;
-            const constructorFn = reader.constructor;
-            const requiredMatches = (constructorFn && constructorFn.adjacentLineValidationMatches) || 0;
-
-            if (requiredMatches <= 0) {
+        function validateAdjacentLines(line, result, reader) {
+            const requiredMatches = reader.constructor.adjacentLineValidationMatches;
+            if (!requiredMatches) {
                 return true;
             }
-
-            let matchCount = 0;
-            let done = false;
-
-            // Check Y±1, Y±2, Y±3 to see if barcode appears at same X position
-            for (const yOffset of [1, 2, 3]) {
-                if (done) {
-                    break;
+            const dx = line[1].x - line[0].x;
+            const dy = line[1].y - line[0].y;
+            const scale = Math.max(Math.abs(dx), Math.abs(dy));
+            if (!scale) {
+                return false;
+            }
+            // Rotate the scan direction by 90 degrees. Advance one pixel on the
+            // dominant axis so diagonal offsets never round to the same line.
+            const stepX = -dy / scale;
+            const stepY = dx / scale;
+            const { size } = inputImageWrapper;
+            // Full-frame scans can extend past both edges. Clip the template
+            // before shifting it and account for the removed leading samples.
+            let template = line;
+            let expectedStart = result.start;
+            if (dy === 0 || dx === 0) {
+                const axis = dy === 0 ? 'x' : 'y';
+                const first = Math.min(line[0][axis], line[1][axis]);
+                expectedStart += Math.min(0, Math.trunc(first));
+                template = line.map((point) => ({
+                    ...point,
+                    [axis]: Math.max(0, Math.min(size[axis] - 1, point[axis])),
+                }));
+            }
+            let matches = 0;
+            for (const offset of [-1, 1, -2, 2, -3, 3]) {
+                const adjacent = template.map(({ x, y }) => ({
+                    x: x + offset * stepX,
+                    y: y + offset * stepY,
+                }));
+                if (adjacent.some(({ x, y }) => x < 0 || x >= size.x || y < 0 || y >= size.y)) {
+                    continue;
                 }
-                for (const direction of [-1, 1]) {
-                    if (done) {
-                        break;
-                    }
-                    const newY = originalY + (yOffset * direction);
-
-                    // Bounds check
-                    if (newY < 0 || newY >= inputImageWrapper.size.y) {
-                        continue;
-                    }
-
-                    // Create new line at adjusted Y, keeping same X range
-                    const newP1 = { x: line[0].x, y: newY };
-                    const newP2 = { x: line[1].x, y: newY };
-
-                    try {
-                        // Extract grayscale at new Y
-                        const newBarcodeLine = Bresenham.getBarcodeLine(inputImageWrapper, newP1, newP2);
-
-                        // Binarize
-                        Bresenham.toBinaryLine(newBarcodeLine);
-
-                        // Set the row for _findStart() to search in
-                        reader._row = newBarcodeLine.line;
-
-                        // Try to find barcode start at this Y
-                        const startFound = reader._findStart();
-
-                        if (startFound !== null && startFound.start === originalXStart) {
-                            matchCount++;
-                            if (matchCount >= requiredMatches) {
-                                done = true;
-                                break;
-                            }
-                        }
-                    } catch (e) {
-                        // Ignore errors, treat failures as "no match" so we can try again on the next line
+                const samples = Bresenham.getBarcodeLine(inputImageWrapper, adjacent[0], adjacent[1]);
+                Bresenham.toBinaryLine(samples);
+                const neighbor = reader.decodePattern(samples.line);
+                if (neighbor && neighbor.start === expectedStart && neighbor.code === result.code
+                    && neighbor.direction === result.direction) {
+                    matches++;
+                    if (matches >= requiredMatches) {
+                        return true;
                     }
                 }
             }
-
-            const isValid = matchCount >= requiredMatches;
-            return isValid;
+            return false;
         }
 
         /**
@@ -349,13 +339,9 @@ export default {
                 return null;
             }
 
-            // Validate that barcode position is stable across adjacent Y-scanlines
-            // This rejects tilted barcodes that only appear valid at one specific angle
-            // Only apply to PharmacodeReader (which explicitly made _findStart public for this validation)
-            if (successfulReaderIndex >= 0 && _barcodeReaders[successfulReaderIndex] instanceof PharmacodeReader) {
-                if (!validateAdjacentYLines(line, result, _barcodeReaders[successfulReaderIndex], inputImageWrapper)) {
-                    return null;
-                }
+            const reader = _barcodeReaders[successfulReaderIndex];
+            if (!validateAdjacentLines(line, result, reader)) {
+                return null;
             }
 
             return {

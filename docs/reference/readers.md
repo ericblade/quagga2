@@ -305,6 +305,23 @@ Different readers have different performance characteristics:
 - Multiple readers enabled simultaneously
 - Readers with supplements configured
 
+## Scanning Pharmacode reliably {#pharmacode-scan-lines}
+
+Automatic localization is unreliable for Pharmacode. Design your application
+to use `locate: false` and guide users to center the barcode in a designated
+area of the image or viewfinder. A horizontal scan line through that area
+should cross every bar, with clear space at both ends.
+
+**Warning: A backward scan can return a different valid value.** For example,
+the Pharmacode in `test/fixtures/pharmacode/image-005.jpg` reads as `64`
+upright and `95` when rotated 180°. Show users which way to hold the package.
+The reader's `direction` field cannot tell you whether the package is upright.
+
+Pharmacode has no check digit. To help reject partial reads, the decoder
+checks up to three parallel lines on each side of the original scan line.
+Two must agree on the value, start position and reading direction. A backward
+scan can pass this check because all three lines can read the same reversed pattern.
+
 ## Validation {#validation}
 
 Some barcode formats include check digits for validation:
