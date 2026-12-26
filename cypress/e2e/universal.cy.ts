@@ -17,5 +17,6 @@ import '../../src/common/test/image_wrapper.spec.ts';
 import '../../src/reader/test/codabar_reader.spec.ts';
 import '../../src/reader/test/code_128_reader.spec.ts';
 import '../../src/reader/test/code_93_reader.spec.ts';
+import '../../src/reader/test/code_39_vin_reader.spec.ts';
 // Tests for QuaggaJSStaticInterface (init method)
 import '../../src/test/quagga.spec.ts';
