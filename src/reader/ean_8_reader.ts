@@ -6,13 +6,27 @@ class EAN8Reader extends EANReader {
     protected _decodePayload(inCode: BarcodePosition, result: Array<number>, decodedCodes: Array<BarcodePosition>): BarcodeInfo | null {
         let code: BarcodeInfo | BarcodePosition | null = inCode;
 
+        // The first half has L patterns only. When the symbol is read backwards it has G patterns
+        // there, and each of them would be taken for the closest L digit.
+        let gCount = 0;
+
         for (let i = 0; i < 4; i++) {
-            code = this._decodeCode(code.end, CODE_G_START);
+            const start: number = code.end;
+            code = this._decodeCode(start);
+            if (code && (code as BarcodeInfo).code >= CODE_G_START) {
+                gCount++;
+                code = this._decodeCode(start, CODE_G_START);
+            }
             if (!code) {
                 return null;
             }
             result.push((code as BarcodeInfo).code);
             decodedCodes.push(code);
+        }
+
+        // One or two G matches can come from a blurry line, more mean the wrong direction.
+        if (gCount > 2) {
+            return null;
         }
 
         code = this._findPattern(MIDDLE_PATTERN, code.end, true, false);
