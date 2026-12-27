@@ -1,6 +1,6 @@
 import Quagga from '../../../src/quagga';
 import { expect } from 'chai';
-import { it } from '../helpers';
+import { it } from 'mocha';
 
 describe('EAN Supplement Format Tests', () => {
     // Test that verifies the supplement format is correctly returned as 'ean_2' or 'ean_5'

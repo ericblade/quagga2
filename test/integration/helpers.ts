@@ -1,34 +1,13 @@
 import Quagga from '../../src/quagga';
 import { QuaggaJSConfigObject } from '../../type-definitions/quagga';
 import { expect } from 'chai';
-import { it as mochaIt } from 'mocha';
+import { it } from 'mocha';
 
-// Export our own 'it' with allowFail support
-export const it = Object.assign(
-    mochaIt,
-    {
-        allowFail: (title: string, callback: Function) => {
-            mochaIt(title, function() {
-                return Promise.resolve().then(() => {
-                    return callback.apply(this, arguments);
-                }).catch((err) => {
-                    console.trace('* error during test', title, err);
-                    this.skip();
-                });
-            });
-        }
-    }
-);
-
-// A fixture can still miss at one resolution while passing at the other.
-type AllowedFailure = boolean | { halfSample: boolean };
-
-interface DecoderFixture {
+export interface DecoderFixture {
     name: string;
     result: string;
     format: string;
-    allowFailInNode?: AllowedFailure;
-    allowFailInBrowser?: AllowedFailure;
+    settings?: (halfSample: boolean) => Pick<QuaggaJSConfigObject, 'inputStream' | 'locator' | 'decoder'>;
 }
 
 export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testSet: DecoderFixture[], halfSampleLabel?: string, fixturePath?: string) {
@@ -41,22 +20,21 @@ export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testS
                 throw new Error(`Missing expected barcode for ${actualFixturePath}/${sample.name}. `
                     + 'Use runNoCodeTest for negative cases.');
             }
-            // Use the flags on the test item as the authoritative source
-            const isBrowser = typeof window !== 'undefined';
-            const allowed = isBrowser ? sample.allowFailInBrowser : sample.allowFailInNode;
-            const shouldAllowFail = typeof allowed === 'object' ? allowed.halfSample === config.locator?.halfSample : allowed;
-            const testFn = shouldAllowFail ? it.allowFail : it;
-            testFn(`decodes ${sample.name}`, async function() {
-                this.timeout(20000); // need to set a long timeout because laptops sometimes lag like hell in tests when they go low power
-                const thisConfig = {
+            it(`decodes ${sample.name}`, async function() {
+                this.timeout(20000);
+                const isBrowser = typeof window !== 'undefined';
+                const settings = sample.settings?.(config.locator?.halfSample ?? false);
+                const result = await Quagga.decodeSingle({
                     ...config,
+                    inputStream: { ...config.inputStream, ...settings?.inputStream },
+                    locator: { ...config.locator, ...settings?.locator },
+                    decoder: { ...config.decoder, ...settings?.decoder },
                     src: `${isBrowser ? '/' : ''}test/fixtures/${actualFixturePath}/${sample.name}`,
-                };
-                const result = await Quagga.decodeSingle(thisConfig);
+                });
 
-                // // console.warn(`* Expect result ${JSON.stringify(result)} to be an object`);
-                expect(result).to.be.an('Object');
-                expect(result.codeResult).to.be.an('Object');
+                const boxes = result?.boxes?.length ?? 0;
+                const reason = boxes ? `No decode from ${boxes} candidate ${boxes === 1 ? 'box' : 'boxes'}` : 'No candidate boxes';
+                expect(result?.codeResult, reason).to.be.an('object');
                 expect(result.codeResult.code).to.equal(sample.result);
                 expect(result.codeResult.format).to.equal(sample.format);
                 expect(Quagga.canvas).to.be.an('Object');

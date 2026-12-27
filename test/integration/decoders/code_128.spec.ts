@@ -29,10 +29,10 @@ describe('Code 128 Decoder Tests', () => {
         { 'name': 'image-008.jpg', 'result': '1020185021797280784055', format: 'code_128' },
         { 'name': 'image-009.jpg', 'result': '0001285112001000040801', format: 'code_128' },
         { 'name': 'image-010.jpg', 'result': '673023', format: 'code_128' },
-        // TODO: need to implement having different inputStream parameters to be able to
-        // read this one -- it works only with inputStream size set to 1600 presently, but
-        // other samples break at that high a size.
-        // { name: 'image-011.png', result: '33c64780-a9c0-e92a-820c-fae7011c11e2' },
+        {
+            name: 'image-011.png', result: '33c64780-a9c0-e92a-820c-fae7011c11e2', format: 'code_128',
+            settings: () => ({ inputStream: { size: 1600 } }),
+        },
         // GS1-128 barcodes from issue #390 - real-world food packaging barcodes
         { 'name': 'image-012.jpg', 'result': '01906641589574681121102531020003402152731515', format: 'code_128' },
         label013,
