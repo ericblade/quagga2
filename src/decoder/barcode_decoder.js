@@ -64,7 +64,22 @@ const READERS = {
     pharmacode_reader: PharmacodeReader,
 };
 
+/** @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers */
+function validateReaders(readers) {
+    readers.forEach((reader) => {
+        const names = typeof reader === 'string'
+            ? [reader]
+            : [reader?.format, ...(reader?.config?.supplements || [])];
+        names.forEach((name) => {
+            if (!Object.prototype.hasOwnProperty.call(READERS, name)) {
+                throw new Error(`Unknown barcode reader "${name}" in decoder.readers`);
+            }
+        });
+    });
+}
+
 export default {
+    validateReaders,
     /**
      * Registers an external/custom barcode reader.
      * Once registered, the reader can be used in config.readers array.
@@ -495,7 +510,9 @@ export default {
                 }
                 READERS[name] = reader;
             },
+            /** @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers */
             setReaders(readers) {
+                validateReaders(readers);
                 // eslint-disable-next-line no-param-reassign
                 config.readers = readers;
                 _barcodeReaders.length = 0;

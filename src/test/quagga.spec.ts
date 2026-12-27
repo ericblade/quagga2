@@ -2,6 +2,7 @@
 import { expect } from 'chai';
 import { describe, it, afterEach } from 'mocha';
 import sinon from 'sinon';
+import BarcodeDecoder from '../decoder/barcode_decoder';
 import QuaggaJSStaticInterface from '../quagga';
 
 const mockQuaggaInstance = {
@@ -22,6 +23,48 @@ describe('src/quagga.js', () => {
     );
 
     describe('init', () => {
+        it('reports an unknown reader before starting the input stream', () => {
+            const errors: Error[] = [];
+            const callback = (err: Error) => errors.push(err);
+            const initInputStream = sinon.spy();
+            const previousConfig = { inputStream: { type: 'LiveStream' } };
+            const context = { config: previousConfig, initAborted: true };
+            const instance = { ...mockQuaggaInstance, context, initInputStream };
+            const config = {
+                inputStream: { type: 'ImageStream' },
+                decoder: { readers: ['ean_reader', 'missing_reader'] },
+            };
+            // @ts-expect-error Partial Quagga instance for testing the input boundary.
+            const result = QuaggaJSStaticInterface.init(config, callback, null, instance);
+            expect(result).to.equal(undefined);
+            expect(initInputStream.called).to.equal(false);
+            expect(errors).to.have.lengthOf(1);
+            expect(errors[0]).to.be.instanceOf(Error);
+            expect(errors[0].message).to.include('missing_reader');
+            expect(context.config).to.equal(previousConfig);
+            expect(context.initAborted).to.equal(true);
+        });
+
+        it('rejects an unknown supplement by name', async () => {
+            const reader = { format: 'ean_reader', config: { supplements: ['missing_supplement'] } };
+            const config = { decoder: { readers: [reader] }, src: '' };
+            let error: unknown;
+            try {
+                await QuaggaJSStaticInterface.decodeSingle(config);
+            } catch (err) {
+                error = err;
+            }
+            expect(error).to.be.instanceOf(Error);
+            expect((error as Error).message).to.include('missing_supplement');
+        });
+
+        it('keeps the previous configuration when replacing readers fails', () => {
+            const config = { readers: ['ean_reader'], debug: {} };
+            const decoder = BarcodeDecoder.create(config, null);
+            expect(() => decoder.setReaders(['missing_reader'])).to.throw('missing_reader');
+            expect(config.readers).to.deep.equal(['ean_reader']);
+        });
+
         it('returns undefined when callback provided', (done) => {
             // @ts-expect-error
             const ret = QuaggaJSStaticInterface.init({ }, done, null, mockQuaggaInstance);
@@ -99,9 +142,9 @@ describe('src/quagga.js', () => {
         it('start(config, callback) returns undefined and calls callback', (done) => {
             // Stub init to immediately call its callback with no error
             const initStub = sinon.stub(QuaggaJSStaticInterface, 'init');
-            initStub.callsFake((_config: unknown, cb: (err?: Error) => void) => {
+            initStub.callsFake((_config: unknown, cb?: (err?: Error) => void) => {
                 // Simulate successful init by calling callback with no error
-                cb();
+                cb?.();
                 return undefined;
             });
 
