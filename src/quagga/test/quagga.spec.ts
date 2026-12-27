@@ -126,6 +126,19 @@ describe('src/quagga/quagga.ts', () => {
         });
     });
 
+    describe('initInputStream', () => {
+        it('reports a missing LiveStream viewport through the init callback', () => {
+            const quagga = new Quagga();
+            quagga.context.config = { inputStream: { type: 'LiveStream', target: '#missing' } };
+            quagga.getViewPort = () => null;
+            const errors: Array<Error | undefined> = [];
+            quagga.initInputStream((err) => errors.push(err));
+            expect(errors).to.have.lengthOf(1);
+            expect(errors[0]).to.be.instanceOf(Error);
+            expect(errors[0]?.message).to.include('inputStream.target');
+        });
+    });
+
     describe('canRecord', () => {
         let quagga: Quagga;
 
