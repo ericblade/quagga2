@@ -68,6 +68,60 @@ Quagga.onDetected(function(result) {
 });
 ```
 
+### Use pattern errors to check a read {#check-pattern-errors}
+
+For EAN-8, you can check how well each of the eight digits matched its
+expected bar and space widths. The mean describes the whole set of digits.
+The maximum highlights a single poor match that the mean might hide.
+
+```javascript
+function ean8Errors(codeResult) {
+  if (codeResult?.format !== 'ean_8') return null;
+
+  const errors = (codeResult.decodedCodes ?? [])
+    .filter(part => Number.isInteger(part?.code) && Number.isFinite(part?.error))
+    .map(part => part.error);
+
+  // Skip guard patterns, keep exact matches (error === 0), and require all digits.
+  if (errors.length !== 8) return null;
+  return {
+    mean: errors.reduce((sum, error) => sum + error, 0) / errors.length,
+    max: Math.max(...errors)
+  };
+}
+
+Quagga.onDetected(result => {
+  const scores = ean8Errors(result.codeResult);
+  if (!scores) return;
+  console.log(result.codeResult.code, scores);
+
+  // Illustrative limit for this example. Measure your own before deploying.
+  if (scores.mean > 0.10) return; // Wait for another detection.
+  processBarcode(result.codeResult.code);
+});
+```
+
+For example, two Node scans of `test/fixtures/ean_8/image-005.jpg` at
+[commit 569bceb](https://github.com/ericblade/quagga2/commit/569bceb) with
+`locator.halfSample: true` produced these results. Both passed the checksum.
+Reader changes can affect which value a later version returns.
+
+| Input size | Patch size | Decoded value | Mean error | Maximum error |
+|---|---|---|---:|---:|
+| 800 | medium | `90162602` (correct) | 0.051 | 0.065 |
+| 640 | large | `04070429` (incorrect) | 0.169 | 0.202 |
+
+The example limit separates these two reads. To choose a limit for your app,
+log scores for known labels under typical lighting, distances and camera
+conditions. Compare the wrong reads you would accept with the correct reads
+you would discard, then check your limit on a separate set of labels.
+A low error alone cannot guarantee the right code.
+
+This example waits for another frame if scores are missing. For other formats,
+check [which readers report pattern errors](../reference/api.md#pattern-error)
+before applying a filter. If scores are unavailable, consider confirming
+the code across frames instead.
+
 ### Require Multiple Reads {#require-multiple-reads}
 
 Confirm detection across multiple frames:

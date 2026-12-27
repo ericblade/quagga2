@@ -431,43 +431,45 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 ### Complete Result Structure {#result-structure}
 
 ```javascript
+// Code 128 image-002.jpg, rounded and abbreviated
 {
   codeResult: {
-    code: "FANAVF1461710",       // The decoded barcode string
+    code: "FANAVF14617104",      // The decoded barcode string
     format: "code_128",           // Barcode format
-    start: 355,                   // Start position
-    end: 26,                      // End position
+    start: 473,                   // Start position
+    end: 66,                      // End position
     codeset: 100,                 // Code 128 specific
     startInfo: {
-      error: 1.0,
+      error: 0.0718,
       code: 104,
-      start: 21,
-      end: 41
+      start: 61,
+      end: 86
     },
     decodedCodes: [               // Individual code segments
-      { code: 104, start: 21, end: 41 },
+      { code: 104, start: 61, end: 86 },
+      { error: 0.0305, code: 38, start: 86, end: 110 },
       // ... more segments
-      { error: 0.88, code: 106, start: 328, end: 350 }
+      { error: 0.1384, code: 106, start: 442, end: 468 }
     ],
     endInfo: {
-      error: 0.88,
+      error: 0.1384,
       code: 106,
-      start: 328,
-      end: 350
+      start: 442,
+      end: 468
     },
     direction: -1                 // Scan direction
   },
   line: [                         // Scan line coordinates
-    { x: 25.97, y: 360.56 },
-    { x: 401.92, y: 70.88 }
+    { x: 2.30, y: 482.61 },
+    { x: 536.19, y: 60.79 }
   ],
-  angle: -0.657,                  // Rotation angle in radians
-  pattern: [0, 0, 1, 1, ...],     // Bar pattern (0=space, 1=bar)
+  angle: -0.669,                  // Rotation angle in radians
+  pattern: [1, 1, 1, /* ... */ 0],     // Binary pattern (0=light/space, 1=dark/bar)
   box: [                          // Primary bounding box (4 corners)
-    [77.41, 410.93],              // Top-left
-    [0.05, 310.54],               // Top-right
-    [360.16, 33.06],              // Bottom-right
-    [437.51, 133.45]              // Bottom-left
+    [89.24, 502.32],
+    [3.24, 393.47],
+    [449.25, 41.09],
+    [535.25, 149.93]
   ],
   boxes: [                        // All detected boxes
     [/* box 1 */],
@@ -487,6 +489,8 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `codeResult.start` | Number | Start position in pattern |
 | `codeResult.end` | Number | End position in pattern |
 | `codeResult.direction` | Number | Scan direction (1 or -1) |
+| `codeResult.decodedCodes` | Array | Optional reader-specific details, such as decoded characters or matched patterns. |
+| `codeResult.decodedCodes[i].error` | Number | Optional [pattern error](#pattern-error) for one match. Lower values mean a closer fit. |
 | `codeResult.supplement` | Object | (Optional) Supplement barcode data for EAN-13/UPC-A with EAN-2 or EAN-5 extensions |
 | `codeResult.supplement.code` | String | The decoded supplement value (2 or 5 digits) |
 | `codeResult.supplement.format` | String | Supplement format: "ean_2" or "ean_5" |
@@ -529,6 +533,35 @@ scan pattern, not payload lengths.
 > ```
 >
 > See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md) for complete examples.
+
+### Pattern error in decodedCodes {#pattern-error}
+
+Some readers compare the measured widths of bars and spaces with a set of
+known patterns. The `error` on a matched pattern tells you how closely those
+widths fit. A score of `0.05` does **not** mean a 5% chance of a wrong read.
+Quagga does not return an overall confidence percentage.
+
+For example, an EAN digit spans seven equal units called modules. If the
+digit spans 21 pixels, the reader expects three pixels per module. For a
+pattern with widths `2, 2, 2, 1`, the expected pixel widths are `6, 6, 6, 3`.
+If the measured widths are `5, 7, 6, 3`, the first two elements are each
+off by one sixth. The shared pattern matcher adds the absolute relative
+differences and divides by the number of modules, giving
+`(1/6 + 1/6 + 0 + 0) / 7 ≈ 0.048`. Readers also apply their own matching
+limits before returning a result.
+
+| Reader | What to look for |
+|---|---|
+| EAN and UPC | Digit entries have numeric `code` and `error` fields. Guard patterns can have an `error` without a `code`. EAN-13 derives the first digit from the encoding of the next six, so it has no separate match score. |
+| Code 128 | Entries represent symbols, including control, checksum and stop symbols. Some entries omit `error`. One symbol can represent two digits. |
+| Standard and Interleaved 2 of 5 | Matched digits carry width errors. Start and stop patterns can appear too. |
+| Code 39, Code 93 and Codabar | Entries are characters without numeric match scores. |
+| Pharmacode | The reader currently sets `error` to zero for each bar. These values cannot distinguish good reads from bad ones. |
+
+Use `codeResult.code` for the decoded text. The entries in `decodedCodes`
+can include extra patterns or omit characters derived by the reader. See
+[using pattern errors to check a read](../how-to-guides/handle-difficult-barcodes.md#check-pattern-errors)
+for an EAN-8 example.
 
 ### Checking for Successful Detection {#checking-detection}
 

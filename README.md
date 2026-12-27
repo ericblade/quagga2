@@ -389,67 +389,50 @@ number of encoded symbols or bytes. `start` and `end` are positions in the scan
 pattern, not payload lengths.
 
 ```javascript
+// Code 128 image-002.jpg, rounded and abbreviated
 {
   "codeResult": {
-    "code": "FANAVF1461710",  // the decoded code as a string
+    "code": "FANAVF14617104",  // the decoded code as a string
     "format": "code_128", // or code_39, codabar, ean_13, ean_8, upc_a, upc_e
-    "start": 355,
-    "end": 26,
+    "start": 473,
+    "end": 66,
     "codeset": 100,
     "startInfo": {
-      "error": 1.0000000000000002,
+      "error": 0.0718,
       "code": 104,
-      "start": 21,
-      "end": 41
+      "start": 61,
+      "end": 86
     },
     "decodedCodes": [{
       "code": 104,
-      "start": 21,
-      "end": 41
+      "start": 61,
+      "end": 86
     },
+    { "error": 0.0305, "code": 38, "start": 86, "end": 110 },
     // stripped for brevity
     {
-      "error": 0.8888888888888893,
+      "error": 0.1384,
       "code": 106,
-      "start": 328,
-      "end": 350
+      "start": 442,
+      "end": 468
     }],
     "endInfo": {
-      "error": 0.8888888888888893,
+      "error": 0.1384,
       "code": 106,
-      "start": 328,
-      "end": 350
+      "start": 442,
+      "end": 468
     },
     "direction": -1
   },
-  "line": [{
-    "x": 25.97278706156836,
-    "y": 360.5616435369468
-  }, {
-    "x": 401.9220519377024,
-    "y": 70.87524989906444
-  }],
-  "angle": -0.6565217179979483,
-  "pattern": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, /* ... */ 1],
+  "line": [{ "x": 2.30, "y": 482.61 }, { "x": 536.19, "y": 60.79 }],
+  "angle": -0.669,
+  "pattern": [1, 1, 1, /* ... */ 0],
   "box": [
-    [77.4074243622672, 410.9288668804402],
-    [0.050203235235130705, 310.53619724086366],
-    [360.15706727788256, 33.05711026051813],
-    [437.5142884049146, 133.44977990009465]
+    [89.24, 502.32], [3.24, 393.47], [449.25, 41.09], [535.25, 149.93]
   ],
   "boxes": [
-    [
-      [77.4074243622672, 410.9288668804402],
-      [0.050203235235130705, 310.53619724086366],
-      [360.15706727788256, 33.05711026051813],
-      [437.5142884049146, 133.44977990009465]
-    ],
-    [
-      [248.90769330706507, 415.2041489551161],
-      [198.9532321622869, 352.62160512937635],
-      [339.546160777576, 240.3979259789976],
-      [389.5006219223542, 302.98046980473737]
-    ]
+    [[89.24, 502.32], [3.24, 393.47], [449.25, 41.09], [535.25, 149.93]],
+    [[338.37, 579.58], [255.33, 437.91], [391.86, 357.88], [474.90, 499.54]]
   ]
 }
 ```
@@ -875,7 +858,12 @@ To find out more about this feature [read on](https://www.oberhofer.co/mediastre
 
 ### Handling false positives
 
-Most readers provide an error object that describes the confidence of the reader in it's accuracy.  There are strategies you can implement in your application to improve what your application accepts as acceptable input from the barcode scanner, [in this thread](https://github.com/serratus/quaggaJS/issues/237).
+Some readers report a pattern-matching `error` on entries in
+`result.codeResult.decodedCodes`. Lower values mean the measured bar and space
+widths fit the chosen pattern more closely. Even a close match can give the
+wrong code. See [which readers provide scores](https://ericblade.github.io/quagga2/reference/api.html#pattern-error)
+and [how to check them in your application](https://ericblade.github.io/quagga2/how-to-guides/handle-difficult-barcodes.html#check-pattern-errors).
+The [community discussion](https://github.com/serratus/quaggaJS/issues/237) covers additional strategies.
 
 If you choose to explore check-digit validation, you might find [barcode-validator](https://github.com/ericblade/barcode-validator) a useful library.
 

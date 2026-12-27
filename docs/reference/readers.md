@@ -356,7 +356,8 @@ For additional validation in your application, consider using [barcode-validator
 
 - [Configuration Reference](configuration.md) - Complete config options
 - [API Documentation](api.md) - How to use Quagga2 methods
-- [Tips & Tricks](../how-to-guides/tips-and-tricks.md) - Handling false positives
+- [Pattern errors by reader](api.md#pattern-error) explains what `decodedCodes` contains.
+- [Handling false positives](../how-to-guides/handle-difficult-barcodes.md#handling-false-positives) covers validation, error scores and repeated reads.
 
 ---
 
