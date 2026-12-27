@@ -6,10 +6,7 @@ describe('EAN-8 Decoder Tests', () => {
         { 'name': 'image-002.jpg', 'result': '42191605', format: 'ean_8' },
         { 'name': 'image-003.jpg', 'result': '90311208', format: 'ean_8' },
         { 'name': 'image-004.jpg', 'result': '24057257', format: 'ean_8' },
-        {
-            name: 'image-005.jpg', result: '90162602', format: 'ean_8',
-            settings: halfSample => halfSample ? { inputStream: { size: 800 }, locator: { patchSize: 'medium' } } : {},
-        },
+        { 'name': 'image-005.jpg', 'result': '90162602', format: 'ean_8' },
         { 'name': 'image-006.jpg', 'result': '24036153', format: 'ean_8' },
         {
             name: 'image-007.jpg', result: '42176817', format: 'ean_8',

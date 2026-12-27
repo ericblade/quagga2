@@ -368,7 +368,11 @@ for custom functions and named built-ins.
 Returns a promise for the processing result. Invalid processor settings reject
 the promise before scanning starts.
 
-**Important - Default Scaling**: `decodeSingle` has a built-in default of `inputStream.size: 800`. This means images are **automatically scaled to 800px** on their longest side (both larger images scaled down AND smaller images scaled up). The result's `box`, `boxes`, and `line` coordinates are returned in this scaled coordinate space, not the original image dimensions. To use the original image dimensions without scaling, set `inputStream.size` to `0`.
+By default, `decodeSingle()` scales the longest side of an image to 800 pixels.
+Set [`inputStream.size`](configuration.md#inputstream-size) to `0` to keep the
+original scale in Node and the browser. Quagga can still crop the scan area to
+align it with the locator's patch grid. The `box`, `boxes` and `line` coordinates
+use the processed canvas scale.
 
 **Example**:
 

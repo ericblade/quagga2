@@ -408,7 +408,16 @@ area: {
 
 **Description**: Scales the input image so that the longest side (width or height) equals this value, maintaining aspect ratio.
 
-**Important**: When using `decodeSingle()`, the default is `size: 800`. This means images are **automatically scaled to 800px** on their longest side (both larger and smaller images are scaled to match this value) unless you explicitly specify a different value. When using `init()`, no default scaling is applied - original dimensions are used unless you specify a size. The `box`, `boxes`, and `line` coordinates in the result are returned in the **scaled coordinate space**, not the original image dimensions. To use the original image size without any scaling, set `inputStream.size` to `0`. See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md) for details on handling scaled coordinates.
+For still images, `decodeSingle()` scales the longest side to 800 pixels by
+default, even if the original image is smaller. Set `inputStream.size: 0` to
+skip resizing in Node and the browser. This keeps the original pixel scale.
+The scan area can still be smaller because of `inputStream.area` or alignment
+to the locator's patch grid. The separate `locator.halfSample` option still
+controls the resolution used for locating barcodes.
+
+With `init()`, images keep their original scale unless you specify a size.
+See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md)
+for how the processed canvas scale affects `box`, `boxes` and `line`.
 
 **Note on Scaling**: This parameter scales images both up and down. While upscaling typically introduces interpolation artifacts, testing has shown that moderate upscaling can actually **improve** barcode detection accuracy, even with `halfSample:false`. The benefits include:
 
