@@ -110,7 +110,13 @@ export default class Quagga {
             return;
         }
         const { type: inputType, constraints } = this.context.config.inputStream;
-        const viewport = this.getViewPort();
+        let viewport: Element | null;
+        try {
+            viewport = this.getViewPort();
+        } catch (err) {
+            callback(err as Error);
+            return;
+        }
         if (inputType === 'LiveStream' && !viewport) {
             callback(new Error('LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.'));
             return;
