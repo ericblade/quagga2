@@ -109,6 +109,8 @@ export abstract class BarcodeReader {
             sum += counter[i];
             modulo += code[i];
         }
+        // Normalized widths can sum to 8.999999999999998 for a 9-module pattern.
+        // Allow for floating-point rounding before rejecting an undersized pattern.
         if (sum < modulo - 1e-9) {
             return Number.MAX_VALUE;
         }
