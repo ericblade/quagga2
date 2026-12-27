@@ -1,8 +1,10 @@
-import { describe, it, afterEach, beforeEach } from 'mocha';
 import { expect } from 'chai';
+import {
+    afterEach, beforeEach, describe, it,
+} from 'mocha';
 import sinon, { SinonStub } from 'sinon';
-import Quagga from '../../../quagga';
 import CameraAccess from '../../../input/camera_access';
+import Quagga from '../../../quagga';
 
 describe('Quagga.init LiveStream target (browser)', () => {
     let request: SinonStub;
@@ -19,7 +21,7 @@ describe('Quagga.init LiveStream target (browser)', () => {
     [
         {
             target: '#quagga-missing-target',
-            checkError(error: Error) {
+            checkError: (error: Error) => {
                 expect(error.message).to.equal(
                     'LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.',
                 );
@@ -27,7 +29,7 @@ describe('Quagga.init LiveStream target (browser)', () => {
         },
         {
             target: '[',
-            checkError(error: Error) {
+            checkError: (error: Error) => {
                 expect(error.name).to.equal('SyntaxError');
             },
         },
@@ -35,10 +37,11 @@ describe('Quagga.init LiveStream target (browser)', () => {
         const config = { inputStream: { type: 'LiveStream' as const, target } };
 
         it(`calls back once for "${target}" without requesting the camera`, () => {
-            const callback = sinon.spy();
-            Quagga.init(config, callback);
+            const callback = sinon.spy(checkError);
+            const result = Quagga.init(config, callback);
+            expect(result).to.equal(undefined);
             expect(callback.callCount).to.equal(1);
-            checkError(callback.firstCall.args[0]);
+            expect(callback.threw()).to.equal(false);
             expect(request.callCount).to.equal(0);
         });
 
