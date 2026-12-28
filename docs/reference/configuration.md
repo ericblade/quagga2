@@ -157,6 +157,7 @@ inputStream: {
     bottom: "0%"
   },
   singleChannel: false,
+  halfSample: false,  // Browser only, affects both localization and decoding
   debug: {
     showImageDetails: false
   }
@@ -390,6 +391,41 @@ area: {
 
 > **Note**: When `locate: false`, the actual adjusted scanning area dimensions (after patch alignment) are available in `result.boxes[0]` within callbacks like `onProcessed`. These dimensions may differ slightly from percentage-based calculations due to rounding to patch size multiples. See [Result Properties](#result-properties) in the API reference for details.
 
+### `inputStream.halfSample` {#inputstream-halfsample}
+
+**Browser only.** Defaults to `false`. Set this to `true` to average each
+2×2 block of canvas pixels into one grayscale pixel before locating and
+decoding barcodes. This reduces the number of pixels in the decoder image
+by a factor of four. Narrow bars or spaces can disappear, so check your
+smallest barcodes before enabling it. Node ignores this option.
+
+```javascript
+const result = await Quagga.decodeSingle({
+  src: 'label.jpg',
+  inputStream: { size: 1280, halfSample: true },
+  locator: { halfSample: false },
+  decoder: { readers: ['ean_reader'] }
+});
+```
+
+The browser applies `inputStream.size` and `inputStream.area` first. Only
+complete 2×2 blocks are read. Alignment to the locator's patch grid can
+trim additional pixels. The displayed canvas keeps its size. Returned
+boxes and scan lines already use canvas coordinates.
+
+The two sampling options are independent. For a 1280×960 canvas before
+cropping or patch alignment, the working dimensions are
+
+| `inputStream.halfSample` | `locator.halfSample` | Locator | Decoder |
+| --- | --- | --- | --- |
+| false | false | 1280×960 | 1280×960 |
+| false | true | 640×480 | 1280×960 |
+| true | false | 640×480 | 640×480 |
+| true | true | 320×240 | 640×480 |
+
+To reduce only the work of finding barcodes, use
+[`locator.halfSample`](#locator-halfsample) and leave input sampling off.
+
 ### `inputStream.singleChannel` {#inputstream-singlechannel}
 
 **Type**: `boolean`
@@ -414,7 +450,8 @@ area: {
 
 For still images, `decodeSingle()` scales the longest side to 800 pixels by
 default, even if the original image is smaller. Set `inputStream.size: 0` to
-skip resizing in Node and the browser. This keeps the original pixel scale.
+skip this resize in Node and the browser. In the browser,
+`inputStream.halfSample` can still reduce the decoder resolution.
 The scan area can still be smaller because of `inputStream.area` or alignment
 to the locator's patch grid. The separate `locator.halfSample` option still
 controls the resolution used for locating barcodes.
@@ -865,7 +902,9 @@ locator: {
 
 **Default**: `true`
 
-**Description**: When `true`, operates on image scaled to half width/height (quarter pixel count).
+When `true`, the locator uses half the decoder image's width and height.
+The decoder retains its input resolution. See the
+[comparison of the two sampling options](#inputstream-halfsample).
 
 **Benefits of `true`** (recommended):
 

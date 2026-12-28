@@ -33,6 +33,8 @@ FrameGrabber.create = function (inputStream, canvas) {
     const _videoSize = imageRef(inputStream.getRealWidth(), inputStream.getRealHeight());
     const _canvasSize = inputStream.getCanvasSize();
     const _size = imageRef(inputStream.getWidth(), inputStream.getHeight());
+    const scale = inputStream.sampleScale ?? 1;
+    const sourceSize = { x: _size.x * scale, y: _size.y * scale };
     const topRight = inputStream.getTopRight();
     const _sx = topRight.x;
     const _sy = topRight.y;
@@ -103,7 +105,6 @@ FrameGrabber.create = function (inputStream, canvas) {
      * IMPORTANT: The image is ALWAYS drawn to the visible canvas for overlays and display.
      */
     _that.grab = function () {
-        const doHalfSample = _streamConfig.halfSample;
         const frame = inputStream.getFrame();
         let drawable = frame;
         let drawAngle = 0;
@@ -135,10 +136,10 @@ FrameGrabber.create = function (inputStream, canvas) {
                 _ctx.drawImage(drawable, 0, 0, _canvasSize.x, _canvasSize.y);
             }
 
-            if (doHalfSample) {
-                // Half-sample path: use existing optimized approach
-                const ctxData = _ctx.getImageData(_sx, _sy, _size.x, _size.y).data;
-                grayAndHalfSampleFromCanvasData(ctxData, _size, _data);
+            if (scale === 2) {
+                // Read a complete 2x2 block for each pixel in the decoder buffer.
+                const ctxData = _ctx.getImageData(_sx, _sy, sourceSize.x, sourceSize.y).data;
+                grayAndHalfSampleFromCanvasData(ctxData, sourceSize, _data, _streamConfig.singleChannel);
             } else {
                 // Non-half-sample: use improved bilinear interpolation for better accuracy
                 // Process at original size, then scale grayscale data

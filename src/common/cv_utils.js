@@ -508,37 +508,22 @@ export function grayArrayFromContext(ctx, size, offset, array) {
     computeGray(ctxData, array);
 }
 
-export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray) {
-    let topRowIdx = 0;
-    let bottomRowIdx = size.x;
-    const endIdx = Math.floor(canvasData.length / 4);
-    const outWidth = size.x / 2;
-    let outImgIdx = 0;
-    const inWidth = size.x;
-    let i;
+export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, singleChannel = false) {
+    function gray(offset) {
+        if (canvasData[offset + 3] === 0) return 255;
+        if (singleChannel) return canvasData[offset];
+        return 0.299 * canvasData[offset] + 0.587 * canvasData[offset + 1] + 0.114 * canvasData[offset + 2];
+    }
 
-    while (bottomRowIdx < endIdx) {
-        for (i = 0; i < outWidth; i++) {
+    const stride = size.x * 4;
+    let out = 0;
+    for (let y = 0; y + 1 < size.y; y += 2) {
+        for (let x = 0; x + 1 < size.x; x += 2) {
+            const top = y * stride + x * 4;
+            const bottom = top + stride;
             // eslint-disable-next-line no-param-reassign
-            outArray[outImgIdx] = (
-                (0.299 * canvasData[topRowIdx * 4 + 0]
-                 + 0.587 * canvasData[topRowIdx * 4 + 1]
-                 + 0.114 * canvasData[topRowIdx * 4 + 2])
-                + (0.299 * canvasData[(topRowIdx + 1) * 4 + 0]
-                 + 0.587 * canvasData[(topRowIdx + 1) * 4 + 1]
-                 + 0.114 * canvasData[(topRowIdx + 1) * 4 + 2])
-                + (0.299 * canvasData[(bottomRowIdx) * 4 + 0]
-                 + 0.587 * canvasData[(bottomRowIdx) * 4 + 1]
-                 + 0.114 * canvasData[(bottomRowIdx) * 4 + 2])
-                + (0.299 * canvasData[(bottomRowIdx + 1) * 4 + 0]
-                 + 0.587 * canvasData[(bottomRowIdx + 1) * 4 + 1]
-                 + 0.114 * canvasData[(bottomRowIdx + 1) * 4 + 2])) / 4;
-            outImgIdx++;
-            topRowIdx += 2;
-            bottomRowIdx += 2;
+            outArray[out++] = (gray(top) + gray(top + 4) + gray(bottom) + gray(bottom + 4)) / 4;
         }
-        topRowIdx += inWidth;
-        bottomRowIdx += inWidth;
     }
 }
 

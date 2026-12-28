@@ -10,6 +10,8 @@ export interface InputStream {
     addEventListener(event: string, f: (args?: any) => void, bool?: boolean): void;
     clearEventHandlers(): void;
     ended(): boolean;
+    /** Canvas pixels per decoder pixel along each axis. Defaults to one. */
+    readonly sampleScale?: 1 | 2;
     getCanvasSize(): XYSize;
     getConfig(): any;
     getFrame(): any;

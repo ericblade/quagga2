@@ -637,6 +637,11 @@ export default {
             height = area.sh;
         }
 
+        // Crop in canvas coordinates, then align the decoder image to the patch grid.
+        // Locator half-sampling only affects the grid, not the decoder resolution.
+        const scale = inputStream.sampleScale ?? 1;
+        width = Math.floor(width / scale);
+        height = Math.floor(height / scale);
         const size = {
             x: Math.floor(width * thisHalfSample),
             y: Math.floor(height * thisHalfSample),
