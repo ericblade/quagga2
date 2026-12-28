@@ -107,6 +107,12 @@ describe('Quagga.drawScannerArea', () => {
         expect(mockCtx.lineWidth).to.equal(3);
     });
 
+    it('draws half-sampled bounds at canvas scale with an unscaled crop offset', () => {
+        quagga.context.inputStream = { sampleScale: 2, getTopRight: () => ({ x: 5, y: 7 }) };
+        quagga.drawScannerArea();
+        expect(mockCtx.lastFillArgs).to.deep.equal([41, 27, 360, 160]);
+    });
+
     it('defaults border width when only color is provided', () => {
         (quagga.context.config as any).inputStream.area = { borderColor: '#0f0' };
         quagga.drawScannerArea();

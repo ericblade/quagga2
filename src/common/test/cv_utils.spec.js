@@ -1219,7 +1219,17 @@ describe('CV Utils', () => {
             grayAndHalfSampleFromCanvasData(canvasData, size, outArray);
             expect(outArray).to.be.an.instanceof(Uint8Array);
             expect(outArray.length).to.equal(2);
-            expect(outArray[0]).to.be.within(0, 255);
+            expect(Array.from(outArray)).to.deep.equal([125, 225]);
+        });
+
+        it('averages RGB brightness and treats transparent pixels as white', () => {
+            const pixels = new Uint8Array([
+                255, 0, 0, 255, 0, 255, 0, 255,
+                0, 0, 255, 255, 0, 0, 0, 0,
+            ]);
+            const out = new Uint8Array(1);
+            grayAndHalfSampleFromCanvasData(pixels, { x: 2, y: 2 }, out);
+            expect(out[0]).to.equal(127);
         });
     });
 

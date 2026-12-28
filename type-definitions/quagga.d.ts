@@ -946,6 +946,8 @@ export interface QuaggaJSConfigObject {
         mime?: string;
 
         singleChannel?: boolean;
+        /** Browser only. Average 2x2 canvas pixels before localization and decoding. Defaults to false. */
+        halfSample?: boolean;
         size?: number;
         sequence?: boolean;
 

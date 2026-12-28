@@ -163,7 +163,8 @@ export default class Quagga {
         const xOffset = topRight.x;
         const yOffset = topRight.y;
 
-        if (xOffset === 0 && yOffset === 0) {
+        const scale = this.context.inputStream.sampleScale ?? 1;
+        if (scale === 1 && xOffset === 0 && yOffset === 0) {
             return;
         }
 
@@ -173,11 +174,11 @@ export default class Quagga {
         }
 
         if (result.line && result.line.length === 2) {
-            moveLine(result.line, xOffset, yOffset);
+            moveLine(result.line, xOffset, yOffset, scale);
         }
 
         if (result.box && !transformedBoxes.has(result.box)) {
-            moveBox(result.box, xOffset, yOffset);
+            moveBox(result.box, xOffset, yOffset, scale);
             transformedBoxes.add(result.box);
         }
 
@@ -185,7 +186,7 @@ export default class Quagga {
             for (let i = 0; i < result.boxes.length; i++) {
                 // Skip if this box has already been transformed (either as result.box or through barcodes)
                 if (!transformedBoxes.has(result.boxes[i])) {
-                    moveBox(result.boxes[i], xOffset, yOffset);
+                    moveBox(result.boxes[i], xOffset, yOffset, scale);
                     transformedBoxes.add(result.boxes[i]);
                 }
             }
@@ -204,7 +205,9 @@ export default class Quagga {
         } else if (result.codeResult) {
             this.context.resultCollector.addResult(
                 imageData,
-                this.context.inputStream.getCanvasSize(),
+                this.context.inputStream.sampleScale === 2
+                    ? this.context.framegrabber.getSize()
+                    : this.context.inputStream.getCanvasSize(),
                 result.codeResult,
             );
         }
@@ -372,10 +375,11 @@ export default class Quagga {
         const topRight = box[3];
 
         // Add the offset to position correctly on canvas
-        const x = topLeft[0] + offsetX;
-        const y = topLeft[1] + offsetY;
-        const width = topRight[0] - topLeft[0];
-        const height = bottomLeft[1] - topLeft[1];
+        const scale = this.context.inputStream.sampleScale ?? 1;
+        const x = topLeft[0] * scale + offsetX;
+        const y = topLeft[1] * scale + offsetY;
+        const width = (topRight[0] - topLeft[0]) * scale;
+        const height = (bottomLeft[1] - topLeft[1]) * scale;
         const styleChanged = !this._cachedStyleValues
             || this._cachedStyleValues.borderColor !== area.borderColor
             || this._cachedStyleValues.borderWidth !== area.borderWidth

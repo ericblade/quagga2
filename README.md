@@ -553,6 +553,10 @@ time.
 
 The `inputStream` property defines the sources of images/videos within QuaggaJS.
 
+In the browser, [`inputStream.halfSample`](docs/reference/configuration.md#inputstream-halfsample)
+averages each 2×2 block into one pixel for both localization and decoding.
+It defaults to `false`. Use `locator.halfSample` alone to keep full detail for decoding.
+
 ```javascript
 {
   name: "Live",

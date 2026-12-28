@@ -17,6 +17,15 @@ describe('src/quagga/quagga.ts', () => {
             } as any;
         });
 
+        it('scales a shared half-sampled box once before adding the canvas offset', () => {
+            quagga.context.inputStream.sampleScale = 2;
+            const box: Box = [[1, 2], [1, 12], [21, 12], [21, 2]];
+            const line = [{ x: 1, y: 7 }, { x: 21, y: 7 }];
+            quagga.transformResult({ boxes: [box], barcodes: [{ box, line }] });
+            expect(box).to.deep.equal([[102, 54], [102, 74], [142, 74], [142, 54]]);
+            expect(line).to.deep.equal([{ x: 102, y: 64 }, { x: 142, y: 64 }]);
+        });
+
         it('should transform result.box when present', () => {
             const result = {
                 box: [[0, 0], [320, 0], [320, 240], [0, 240]] as Box,

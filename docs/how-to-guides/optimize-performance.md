@@ -48,7 +48,9 @@ inputStream: {
 
 ### Half Sampling {#half-sampling}
 
-Keep `halfSample: true` (default) for faster localization:
+Use `locator.halfSample` to reduce localization work while keeping decode detail.
+The browser's separate [`inputStream.halfSample`](../reference/configuration.md#inputstream-halfsample)
+also reduces decoder resolution and can make small barcodes unreadable.
 
 ```javascript
 locator: {

@@ -7,7 +7,7 @@ import { InputStreamFactory, InputStream, EventHandlerList } from './input_strea
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(video): InputStream {
         console.debug('**** InputStreamBrowser createVideoStream');
-        let _config: { size: number; type: string } | null = null;
+        let _config: { halfSample?: boolean; size: number; type: string } | null = null;
         const _eventNames = ['canrecord', 'ended'];
         const _eventHandlers: EventHandlerList = {};
         let _calculatedWidth: number;
@@ -62,6 +62,10 @@ const inputStreamFactory: InputStreamFactory = {
 
             ended() {
                 return video.ended;
+            },
+
+            get sampleScale() {
+                return _config?.halfSample ? 2 : 1;
             },
 
             getConfig() {
@@ -163,7 +167,7 @@ const inputStreamFactory: InputStreamFactory = {
     },
     createImageStream(): InputStream {
         // console.warn('**** InputStreamBrowser createImageStream');
-        let _config: { size: number; sequence: any } | null = null;
+        let _config: { halfSample?: boolean; size: number; sequence: any } | null = null;
 
         let width = 0;
         let height = 0;
@@ -303,6 +307,10 @@ const inputStreamFactory: InputStreamFactory = {
             },
 
             setAttribute() {},
+
+            get sampleScale() {
+                return _config?.halfSample ? 2 : 1;
+            },
 
             getConfig() {
                 return _config;
