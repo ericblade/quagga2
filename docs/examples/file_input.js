@@ -125,6 +125,7 @@ $(function() {
             },
             locator: {
                 patchSize: "medium",
+                refineOnMiss: false,
                 halfSample: true
             },
             decoder: {

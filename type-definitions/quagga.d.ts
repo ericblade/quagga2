@@ -1073,6 +1073,13 @@ export interface QuaggaJSConfigObject {
         patchSize?: string;
 
         /**
+         * Retry changed locator boxes once if no barcode decoded in this frame.
+         * Requires locate: true. Adds work on missed scans.
+         * @default false
+         */
+        refineOnMiss?: boolean;
+
+        /**
          * @default "global"
          * One Otsu threshold for the whole image ("global") or one per patch ("patch").
          */

@@ -877,6 +877,7 @@ locator: {
   halfSample: true,
   patchSize: "medium",
   thresholding: "global",
+  refineOnMiss: false,
   debug: {
     showCanvas: false,
     showPatches: false,
@@ -968,6 +969,39 @@ locator: {
   halfSample: true
 }
 ```
+
+### `locator.refineOnMiss` {#locator-refine-on-miss}
+
+**Type** Boolean. **Default** `false`. Requires `locate: true`.
+
+Enable this when Quagga draws a box around both the barcode and nearby
+printing but cannot read the code. The option works with still images and
+live streams in the browser, and with images in Node.
+
+```js
+Quagga.decodeSingle({
+  src: "label.jpg",
+  locate: true,
+  locator: { refineOnMiss: true },
+  decoder: { readers: ["code_128_reader"] }
+}, result => console.log(result?.codeResult?.code));
+```
+
+Quagga keeps track of which patches formed each box. It tries the usual
+scan lines first. If **every** box fails to decode, it checks the grayscale
+pixels in those patches for parallel edges. When enough patches agree,
+Quagga fits a new box around them. The decoder gets one more pass over
+changed boxes using the same readers, scan-line settings and image.
+
+- With no boxes, there is nothing to refine. With `locate: false`, the option has no effect.
+- Any successful first read ends the search, even with `decoder.multiple: true`.
+  A wrong value accepted by a reader also counts as a success.
+- Only successful retries replace their original boxes in the
+  [result](api.md). Other boxes keep their positions and order.
+  A retry does not generate an extra `onProcessed` event.
+
+See [how the locator selects patches](../explanation/how-barcode-localization-works.md#refining-a-missed-box)
+and [the cost of retries](../how-to-guides/optimize-performance.md#locator-configuration).
 
 ### `locator.thresholding` {#locator-thresholding}
 

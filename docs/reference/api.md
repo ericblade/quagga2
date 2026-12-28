@@ -528,6 +528,11 @@ example, `"A\u0000B".length` is 3. The length is not necessarily the number
 of encoded barcode symbols or bytes. `start` and `end` are positions in the
 scan pattern, not payload lengths.
 
+With [`locator.refineOnMiss`](configuration.md#locator-refine-on-miss),
+`boxes` includes the refined outline for each successful retry. In multiple
+mode, `barcodes[i].box` and `boxes[i]` still describe the same candidate.
+A failed retry leaves the original outline in place.
+
 > **Note: `boxes` with `locate: false`**
 >
 > When `locate` is `false` and an `inputStream.area` is configured, `result.boxes` contains a single box representing the actual scanning area dimensions. This box reflects the adjusted dimensions after patch alignment (which can differ slightly from the percentage-based area due to rounding to patch size multiples). Use these coordinates if you need to know the exact scanning rectangle:

@@ -68,6 +68,14 @@ locator: {
 }
 ```
 
+[`locator.refineOnMiss`](../reference/configuration.md#locator-refine-on-miss)
+defaults to `false`. Enabling it retains patch references until the first
+decode finishes. Only frames with boxes and no read pay for the edge checks.
+Each changed box can incur another round of scan lines, extensions, processors
+and readers. On a live camera, measure processing time with a clear label
+and with a label that stays in view but repeatedly fails to decode. The
+latter can trigger the extra work on every scan.
+
 ## Reader Selection {#reader-selection}
 
 [Nearby line confirmation](../reference/configuration.md#decoder-adjacent-line-checks)

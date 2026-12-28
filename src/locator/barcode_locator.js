@@ -11,6 +11,7 @@ import {
     halfSample,
     computeImageArea,
 } from '../common/cv_utils';
+import { supportsAngle, spansBarcode } from './refine';
 import axialMean from '../common/axial_mean';
 import ArrayHelper from '../common/array_helper';
 import ImageDebug from '../common/image_debug';
@@ -325,7 +326,7 @@ function findPatches() {
 }
 
 /**
- * Finds those connected areas which contain at least 6 patches
+ * Finds those connected areas which contain at least 5 patches
  * and returns them ordered DESC by the number of contained patches
  * @param {Number} maxLabel
  */
@@ -362,7 +363,7 @@ function findBiggestConnectedAreas(maxLabel) {
 /**
  *
  */
-function findBoxes(topLabels, maxLabel) {
+function findBoxes(topLabels, maxLabel, groups) {
     let i;
     let j;
     let sum;
@@ -385,6 +386,7 @@ function findBoxes(topLabels, maxLabel) {
         box = boxFromPatches(patches);
         if (box) {
             boxes.push(box);
+            if (groups) groups.push(patches.slice());
 
             // draw patch-labels if requested
             if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showRemainingPatchLabels) {
@@ -593,7 +595,8 @@ export default {
         initCanvas();
     },
 
-    locate() {
+    /** @param {import('./refine').LocatorPatch[][]} [groups] Patches for an optional retry, in box order. */
+    locate(groups) {
         if (_config.halfSample) {
             halfSample(_inputImageWrapper, _currentImageWrapper);
         }
@@ -617,8 +620,42 @@ export default {
             return null;
         }
 
-        const boxes = findBoxes(topLabels, maxLabel);
+        const boxes = findBoxes(topLabels, maxLabel, groups);
         return boxes;
+    },
+
+    // Reuse the original patch membership only after every box missed.
+    refine(boxes, groups, image) {
+        if (image !== _inputImageWrapper) return [];
+        const scale = _config.halfSample ? 2 : 1;
+        const size = _patchSize.x;
+        /** @type {Array<{index: number, box: number[][]}>} */
+        const candidates = [];
+        groups.forEach((group, index) => {
+            const keep = group.filter((patch) => supportsAngle(image, patch, size, scale));
+            if (keep.length < 5 || keep.length * 2 < group.length) return;
+
+            // The original frame already passed the 5% test. Apply the usual
+            // connectivity and minimum component size within this box.
+            const [largest] = findBiggestConnectedAreas(rasterizeAngularSimilarity(keep));
+            if (!largest || largest.val * 2 <= keep.length || largest.val * 2 < group.length) return;
+            const core = keep.filter((patch) => _patchLabelGrid.data[patch.index] === largest.label);
+            const original = boxes[index];
+            if (!spansBarcode(original, core, size, scale)) return;
+
+            // boxFromPatches rotates its input corners in place. Rebuild the
+            // original patch squares before fitting a second time.
+            const box = boxFromPatches(core.map(({ rad, pos: { x, y } }) => ({
+                rad,
+                pos: { x, y },
+                box: [[x, y], [x + size, y], [x + size, y + size], [x, y + size]],
+            })));
+            // Ignore floating-point noise well below one pixel.
+            if (box.some(([x, y], i) => Math.hypot(x - original[i][0], y - original[i][1]) > 1e-5)) {
+                candidates.push({ index, box });
+            }
+        });
+        return candidates;
     },
 
     checkImageConstraints(inputStream, config) {

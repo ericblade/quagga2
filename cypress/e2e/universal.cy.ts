@@ -10,6 +10,7 @@ import '../../src/decoder/test/adjacent_lines.spec.js';
 import '../../src/decoder/test/clip_scanline.spec.ts';
 import '../../src/decoder/test/scanline_processors.spec.ts';
 import '../../src/locator/test/barcode_locator.spec.ts';
+import '../../src/locator/test/refine.spec.ts';
 import '../../src/locator/test/skeletonizer.spec.ts';
 import '../../src/quagga/test/transform.spec.ts';
 // Tests for Exception class (toJSON serialization)
