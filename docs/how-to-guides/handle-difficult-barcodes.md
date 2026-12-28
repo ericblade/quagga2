@@ -72,6 +72,21 @@ If a box cuts off the ends of a barcode, the default
 setting tries 10% beyond each end of the box, then 35% and 40% if needed.
 Check that longer lines do not pick up nearby barcodes.
 
+### When the box includes nearby text {#refining-a-label}
+
+Look at the outline in the [file input example](../examples/file_input.html).
+If the box includes text above or below the bars, the scan lines may cross
+the text or run at the wrong angle. Enable **Locate** and **Refine on miss**
+and click **Rerun** with the same file. Compare the outline and the decoded
+value. You can also toggle **Refine on miss** in the
+[live camera](../examples/live_w_locator.html),
+[static images](../examples/static_images.html) and
+[thresholding comparison](../examples/locator_thresholding.html) examples.
+
+Use [`locator.refineOnMiss: true`](../reference/configuration.md#locator-refine-on-miss)
+to enable the same retry in your app. If no box appears, try changing
+`locator.patchSize` or `locator.halfSample` first. Refinement needs an existing box.
+
 ## Handling False Positives {#handling-false-positives}
 
 ### Validate Results {#validate-results}

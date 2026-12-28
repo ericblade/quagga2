@@ -9,6 +9,19 @@ describe('Example Pages E2E', () => {
             cy.visit('http://localhost:8080/file_input.html');
         });
 
+        it('opts into locator refinement and disables it again on Rerun', () => {
+            cy.window().then((win: any) => {
+                cy.stub(win.Quagga, 'decodeSingle').as('decode');
+            });
+            const toggle = 'input[name="locator_refine-on-miss"]';
+            cy.get(toggle).should('not.be.checked').check();
+            cy.get('input[type=file]').selectFile(fixture);
+            cy.get('@decode').its('lastCall.args.0.locator.refineOnMiss').should('eq', true);
+            cy.get(toggle).uncheck();
+            cy.contains('button', 'Rerun').click();
+            cy.get('@decode').its('lastCall.args.0.locator.refineOnMiss').should('eq', false);
+        });
+
         it('uses the selected presets on upload and replaces or removes them on Rerun', () => {
             cy.window().then((win: any) => {
                 cy.stub(win.Quagga, 'decodeSingle').as('decode');
@@ -100,6 +113,14 @@ describe('Example Pages E2E', () => {
 
         it('should have Quagga available on window', () => {
             cy.window().its('Quagga').should('exist');
+        });
+
+        it('passes the refinement setting when restarting the camera', () => {
+            cy.window().then((win: any) => {
+                cy.spy(win.Quagga, 'init').as('initCamera');
+            });
+            cy.get('input[name="locator_refine-on-miss"]').should('not.be.checked').check();
+            cy.get('@initCamera').its('lastCall.args.0.locator.refineOnMiss').should('eq', true);
         });
 
         it('should toggle locate checkbox', () => {

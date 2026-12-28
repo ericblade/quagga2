@@ -308,6 +308,7 @@ $(function() {
             },
             locator: {
                 patchSize: "medium",
+                refineOnMiss: false,
                 halfSample: true
             },
             frequency: 10,

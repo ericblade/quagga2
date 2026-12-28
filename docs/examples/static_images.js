@@ -100,6 +100,7 @@ $(function() {
             App.init();
         },
         inputMapper: {
+            locator: { refineOnMiss: Boolean },
             decoder: {
                 readers: function(value) {
                     if (value === 'ean_extended') {
@@ -125,6 +126,7 @@ $(function() {
             }
         },
         state: {
+            locator: { refineOnMiss: false },
             inputStream: {
                 src: "fixtures/code_128/"
             },

@@ -24,6 +24,7 @@ const NodeConfig: QuaggaJSConfigObject = {
     },
     locator: {
         halfSample: true,
+        refineOnMiss: false,
         patchSize: 'medium', // x-small, small, medium, large, x-large
         thresholding: 'global', // global, patch
     },

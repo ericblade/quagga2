@@ -745,14 +745,16 @@ It controls the behavior of the localization-process and needs to be adjusted
 for each specific use-case. The default settings are simply a combination of
 values which worked best during development.
 
-The `halfSample`, `patchSize`, and `thresholding` properties control localization;
-the `debug` options are only needed for development and debugging.
+The `halfSample`, `patchSize`, and `thresholding` properties control the initial search.
+[`refineOnMiss`](docs/reference/configuration.md#locator-refine-on-miss) lets Quagga retry changed boxes once when all boxes fail to decode.
+The `debug` options are only needed for development and debugging.
 
 ```javascript
 {
   halfSample: true,
   patchSize: "medium", // x-small, small, medium, large, x-large
   thresholding: "global", // global, patch
+  refineOnMiss: false,
   debug: {
     showCanvas: false,
     showPatches: false,

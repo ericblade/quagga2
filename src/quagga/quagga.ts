@@ -15,6 +15,7 @@ import _initCanvas from './initCanvas';
 import * as QWorkers from './qworker';
 import setupInputStream from './setupInputStream';
 import { moveLine, moveBox } from './transform';
+import type { LocatorPatch } from '../locator/refine';
 
 export default class Quagga {
     context: QuaggaContext = new QuaggaContext();
@@ -146,8 +147,8 @@ export default class Quagga {
         this.context.inputStream = inputStream;
     }
 
-    getBoundingBoxes(): Array<Array<Array<number>>> | null {
-        return this.context.config?.locate ? BarcodeLocator.locate()
+    getBoundingBoxes(groups?: LocatorPatch[][]): Array<Array<Array<number>>> | null {
+        return this.context.config?.locate ? BarcodeLocator.locate(groups)
             : [[
                 vec2.clone(this.context.boxSize[0]),
                 vec2.clone(this.context.boxSize[1]),
@@ -243,10 +244,39 @@ export default class Quagga {
         }
     }
 
+    private async decodeBoxes(boxes: number[][][], groups?: LocatorPatch[][]) {
+        const { decoder, inputImageWrapper } = this.context;
+        const first = (await decoder.decodeFromBoundingBoxes(boxes)) || {};
+        if (!groups?.length || this.hasCodeResult(first)) return first;
+
+        const candidates = BarcodeLocator.refine(boxes, groups, inputImageWrapper);
+        if (!candidates.length) return first;
+
+        const retry = await decoder.decodeFromBoundingBoxes(candidates.map(({ box }) => box));
+        if (!this.hasCodeResult(retry)) return first;
+
+        // The decoder returns the same box objects it received. Replace only
+        // successful boxes, keeping the original indices in multiple mode.
+        if (!retry.barcodes) {
+            const match = candidates.find(({ box }) => box === retry.box);
+            if (match) boxes[match.index] = match.box;
+            return retry;
+        }
+        candidates.forEach(({ index, box }, i) => {
+            if (retry.barcodes[i].codeResult) {
+                first.barcodes[index] = retry.barcodes[i];
+                boxes[index] = box;
+            }
+        });
+        return first;
+    }
+
     async locateAndDecode(): Promise<void> {
-        const boxes = this.getBoundingBoxes();
+        const { config } = this.context;
+        const groups: LocatorPatch[][] | undefined = config?.locate && config.locator?.refineOnMiss ? [] : undefined;
+        const boxes = this.getBoundingBoxes(groups);
         if (boxes) {
-            const decodeResult = (await this.context.decoder.decodeFromBoundingBoxes(boxes)) || {};
+            const decodeResult = await this.decodeBoxes(boxes, groups);
             decodeResult.boxes = boxes;
             this.publishResult(decodeResult, this.context.inputImageWrapper?.data);
         } else {
