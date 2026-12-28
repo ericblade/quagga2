@@ -1,5 +1,6 @@
 import BarcodeReader, { BarcodeReaderConfig, BarcodeInfo, BarcodePosition, Barcode } from './barcode_reader';
 import merge from 'lodash/merge';
+import type { AdjacentLineOptions } from '../../type-definitions/quagga';
 
 // const CODE_L_START = 0;
 const CODE_G_START = 10;
@@ -35,6 +36,12 @@ const CODE_FREQUENCY = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26];
 const AVG_CODE_ERROR = 0.48;
 
 class EANReader extends BarcodeReader {
+    // EAN-8, UPC-A and UPC-E inherit this default.
+    static defaultAdjacentLineChecks = 1;
+
+    // On angled scans, rounding can shift the first guard bar by one sample.
+    static readonly adjacentLineOptions: AdjacentLineOptions = { spacing: 'euclidean', startTolerance: 1 };
+
     FORMAT = 'ean_13';
     SINGLE_CODE_ERROR = 0.70;
     STOP_PATTERN = [1, 1, 1]; // TODO: does this need to be in the class?

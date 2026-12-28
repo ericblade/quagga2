@@ -553,6 +553,38 @@ decoder: {
 }
 ```
 
+### `decoder.adjacentLineChecks` {#decoder-adjacent-line-checks}
+
+After a reader decodes a scan line, Quagga can ask that same reader to confirm
+the result on nearby parallel lines in the same image. Set an integer from
+`0` to `6`. The original line does not count. For example, `1` requires two
+reads in total. Use `0` to accept a single read.
+
+Quagga uses the first setting supplied in this order, including an explicit `0`:
+
+1. `config.adjacentLineChecks` on the individual reader
+2. `decoder.adjacentLineChecks` for all scan-line readers
+3. The reader's default
+
+| Reader | Default number of additional matches |
+| --- | --- |
+| EAN-13, EAN-8, UPC-A, UPC-E | 1 |
+| Pharmacode | 2 |
+| Other built-in readers | 0 |
+
+Quagga checks up to three lines on each side, starting with the closest pair.
+Matches can come from either side. The decoded value (including any supplement),
+reading direction and start position must agree. EAN and UPC allow a one-sample
+difference in the start position to account for pixel rounding on angled lines.
+
+Quagga stops once enough lines agree. If too few agree, it tries the next reader.
+Higher counts can reject partial reads, but can also miss short or damaged
+barcodes and barcodes near the image edge. Readers that decode a whole image
+through `decodeImage` skip this check.
+
+See [Configure Barcode Readers](../how-to-guides/configure-readers.md#confirm-nearby-lines)
+for an example with different settings for each reader.
+
 ### `decoder.readers` {#decoder-readers}
 
 **Type**: `Array<string | object>`
@@ -599,7 +631,7 @@ readers: [
 ]
 ```
 
-**Important**: Readers are processed in the exact order specified. The first reader to successfully decode wins. List most common/expected formats first for better performance and accuracy. See [Reader Priority](readers.md#reader-priority-and-order) for details.
+**Important**: Readers are processed in the exact order specified. The first reader whose result passes any required confirmation wins. List most common/expected formats first for better performance and accuracy. See [Reader Priority](readers.md#reader-priority-and-order) for details.
 
 ### `decoder.scanlineExtensions` {#decoder-scanline-extensions}
 
@@ -670,9 +702,9 @@ With `multiple: true`, each candidate appears as an item with a `box` field.
 If localization finds no boxes, Quagga can still call readers that process
 the entire image directly.
 
-Pharmacode checks up to six neighboring lines using the same processor and
-offset. At least two must agree with the original line on the decoded value,
-start position and reading direction. This helps reject partial barcodes.
+When a reader requires [confirmation on nearby lines](#decoder-adjacent-line-checks),
+Quagga uses the same processor and offset for the original line and its neighbors.
+By default, EAN and UPC require one additional match and Pharmacode requires two.
 
 Each entry is a built-in name or a synchronous function. Names work in JSON.
 Unknown names and invalid entries raise a `TypeError` before the camera or

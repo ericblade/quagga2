@@ -118,7 +118,17 @@ export type BarcodeReaderType = string;
  */
 export type BarcodeReaderConstructor = new (config?: BarcodeReaderConfig, supplements?: Array<Readers.BarcodeReader>) => Readers.BarcodeReader;
 
+/** Geometry for a reader class that confirms reads on parallel lines. */
+export interface AdjacentLineOptions {
+    /** Move one pixel on the dominant axis (default) or one pixel in Euclidean distance. */
+    readonly spacing?: 'dominantAxis' | 'euclidean';
+    /** Allowed difference in start position after clipping, in samples. Defaults to zero. */
+    readonly startTolerance?: 0 | 1;
+}
+
 export interface BarcodeReaderConfig {
+    /** Override the decoder count for this reader. Zero disables confirmation. */
+    adjacentLineChecks?: number;
     normalizeBarSpaceWidth?: boolean,
     supplements?: Array<BarcodeReaderType>,
 }
@@ -195,7 +205,8 @@ export declare module Readers {
             StartNotFoundException: string;
         };
 
-        static adjacentLineValidationMatches: number;
+        static defaultAdjacentLineChecks: number;
+        static readonly adjacentLineOptions: AdjacentLineOptions;
 
         constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>);
 
@@ -999,6 +1010,13 @@ export interface QuaggaJSConfigObject {
         scanlineProcessors?: QuaggaJSScanlineProcessor[];
 
         /**
+         * Number of additional parallel lines that must agree (integer from 0 to 6).
+         * Reader config overrides this value. Defaults to 1 for EAN and UPC,
+         * 2 for Pharmacode and 0 for other built-in readers.
+         */
+        adjacentLineChecks?: number;
+
+        /**
          * @default [ "code_128_reader" ]
          */
         readers?: (QuaggaJSReaderConfig | QuaggaJSCodeReader)[];
@@ -1128,9 +1146,7 @@ export interface QuaggaJSConfigObject {
 }
 
 export interface QuaggaJSReaderConfig {
-    config: {
-        supplements: string[];
-    };
+    config: BarcodeReaderConfig;
     format: string;
 }
 

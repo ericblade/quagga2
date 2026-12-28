@@ -7,7 +7,7 @@
  *
  * READER ORDER GUARANTEE:
  * Readers are processed in the exact order they are specified in the `readers`
- * config array. The first reader to successfully decode the barcode wins.
+ * config array. The first result that passes any required confirmation wins.
  *
  * Example:
  *   readers: ['ean_reader', 'upc_e_reader', 'code_128_reader']
@@ -16,7 +16,7 @@
  *   1. ean_reader attempts to decode
  *   2. If ean_reader returns null, upc_e_reader attempts to decode
  *   3. If upc_e_reader returns null, code_128_reader attempts to decode
- *   4. First non-null result is returned
+ *   4. First confirmed result is returned
  *
  * EXTERNAL READERS:
  * External readers must be registered via registerReader() before use.
@@ -29,6 +29,8 @@
  */
 
 import ImageDebug from '../common/image_debug';
+import { BarcodeDirection } from '../reader/barcode_reader';
+import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
 import TwoOfFiveReader from '../reader/2of5_reader';
 import CodabarReader from '../reader/codabar_reader';
 import Code128Reader from '../reader/code_128_reader';
@@ -114,10 +116,10 @@ export default {
                 overlay: null,
             },
         };
-        const _barcodeReaders = [];
+        let _barcodeReaders = [];
 
         initCanvas();
-        initReaders();
+        initReaders(config.readers);
         initConfig();
 
         function initCanvas() {
@@ -157,16 +159,19 @@ export default {
          * Initializes barcode readers from config.readers array.
          * Readers are instantiated and stored in the order they appear in config,
          * which determines their decoding priority (first in array = highest priority).
+         * @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers
          */
-        function initReaders() {
-            config.readers.forEach((readerConfig) => {
+        function initReaders(readers) {
+            validateReaders(readers);
+            validateAdjacentLineSettings({ ...config, readers });
+            const nextReaders = readers.map((readerConfig) => {
                 let reader;
                 let configuration = {};
                 let supplements = [];
 
                 if (typeof readerConfig === 'object') {
                     reader = readerConfig.format;
-                    configuration = readerConfig.config;
+                    configuration = readerConfig.config ?? {};
                 } else if (typeof readerConfig === 'string') {
                     reader = readerConfig;
                 }
@@ -178,18 +183,24 @@ export default {
                         .supplements.map((supplement) => new READERS[supplement]());
                 }
                 try {
-                    const readerObj = new READERS[reader](configuration, supplements);
-                    _barcodeReaders.push(readerObj);
+                    const Reader = READERS[reader];
+                    const requiredMatches = configuration.adjacentLineChecks
+                        ?? config.adjacentLineChecks
+                        ?? Reader.defaultAdjacentLineChecks
+                        ?? 0;
+                    return { reader: new Reader(configuration, supplements), requiredMatches };
                 } catch (err) {
                     console.error('* Error constructing reader ', reader, err);
                     throw err;
                 }
             });
             if (typeof ENV !== 'undefined' && ENV.development && config.debug?.printReaderInfo) {
-                console.log(`Registered Readers: ${_barcodeReaders
-                    .map((reader) => JSON.stringify({ format: reader.FORMAT, config: reader.config }))
+                console.log(`Registered Readers: ${nextReaders
+                    .map(({ reader, requiredMatches }) => JSON.stringify({ format: reader.FORMAT, config: reader.config, requiredMatches }))
                     .join(', ')}`);
             }
+            // Keep the current readers until every replacement has initialized.
+            _barcodeReaders = nextReaders;
         }
 
         function initConfig() {
@@ -227,64 +238,35 @@ export default {
          * Confirm a decode on parallel scan lines on either side of the original.
          * A partial Pharmacode can share its first bar with the full symbol, so
          * each match must agree on the value, start position and reading direction.
-         * Readers opt in with their static adjacentLineValidationMatches count.
          *
          * @param {Array} line Original scan line endpoints [p1, p2]
          * @param {Object} result Successful decode from the original scan line
-         * @param {Object} reader Reader that produced the result
+         * @param {Object} entry Reader and its resolved confirmation count
          * @param {Function} scanlineProcessor Processor used for the original line
          * @returns {boolean} True if validation is disabled or enough neighbors agree
          */
-        function validateAdjacentLines(line, result, reader, scanlineProcessor) {
-            const requiredMatches = reader.constructor.adjacentLineValidationMatches;
+        function validateAdjacentLines(line, result, entry, scanlineProcessor) {
+            const { reader, requiredMatches } = entry;
             if (!requiredMatches) {
                 return true;
             }
-            const dx = line[1].x - line[0].x;
-            const dy = line[1].y - line[0].y;
-            const scale = Math.max(Math.abs(dx), Math.abs(dy));
-            if (!scale) {
-                return false;
-            }
-            // Rotate the scan direction by 90 degrees. Advance one pixel on the
-            // dominant axis so diagonal offsets never round to the same line.
-            const stepX = -dy / scale;
-            const stepY = dx / scale;
-            const { size } = inputImageWrapper;
-            let matches = 0;
-            for (const offset of [-1, 1, -2, 2, -3, 3]) {
-                const adjacent = line.map(({ x, y }) => ({
-                    x: x + offset * stepX,
-                    y: y + offset * stepY,
-                }));
-                // Reject a neighbor that would lose samples at the edge.
-                if (!clipScanline(adjacent, size, true)) {
-                    continue;
-                }
+            const decodeNeighbor = (adjacent) => {
                 const samples = scanlineProcessor(sampleLine(adjacent));
-                const neighbor = reader.decodePattern(samples.line);
-                if (neighbor && neighbor.start === result.start && neighbor.code === result.code
-                    && neighbor.direction === result.direction) {
-                    matches++;
-                    if (matches >= requiredMatches) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+                return reader.decodePattern(samples.line);
+            };
+            return confirmAdjacentLines(line, inputImageWrapper.size, result, requiredMatches,
+                decodeNeighbor, reader.constructor.adjacentLineOptions);
         }
 
         /**
          * Attempts to decode a barcode from a scan line.
          * Readers are tried in order (as specified in config.readers).
-         * The first reader to return a non-null result wins.
+         * The first reader whose result passes confirmation wins.
          * @param {Array} line The scan line to decode
          * @param {Object} pass Processor and optional grayscale samples for this pass
          * @returns {Object|null} Decoded result or null if no reader succeeded
          */
         function tryDecode(line, pass) {
-            let result = null;
-            let i;
             const samples = pass.sample(line);
 
             if (typeof ENV !== 'undefined' && ENV.development && config.debug.showFrequency) {
@@ -300,31 +282,26 @@ export default {
                 Bresenham.debug.printPattern(barcodeLine.line, _canvas.dom.pattern);
             }
 
-            // Iterate readers in order - first successful decode wins
-            let successfulReaderIndex = -1;
-            for (i = 0; i < _barcodeReaders.length && result === null; i++) {
+            for (const entry of _barcodeReaders) {
+                const { reader } = entry;
                 // Provide image context to readers that want it (e.g., pharmacode PGM dumps)
-                if (typeof _barcodeReaders[i].setImageWrapper === 'function') {
-                    _barcodeReaders[i].setImageWrapper(inputImageWrapper);
+                if (typeof reader.setImageWrapper === 'function') {
+                    reader.setImageWrapper(inputImageWrapper);
                 }
-                result = _barcodeReaders[i].decodePattern(barcodeLine.line);
-                if (result !== null) {
-                    successfulReaderIndex = i;
+                const result = reader.decodePattern(barcodeLine.line);
+                if (!result) {
+                    continue;
+                }
+                if (validateAdjacentLines(line, result, entry, pass.processor)) {
+                    return { codeResult: result, barcodeLine };
+                }
+                // decodePattern restores the row when both directions fail (#755).
+                // Here the reverse read succeeded, but its neighbors rejected it.
+                if (result.direction === BarcodeDirection.Reverse) {
+                    barcodeLine.line.reverse();
                 }
             }
-            if (result === null) {
-                return null;
-            }
-
-            const reader = _barcodeReaders[successfulReaderIndex];
-            if (!validateAdjacentLines(line, result, reader, pass.processor)) {
-                return null;
-            }
-
-            return {
-                codeResult: result,
-                barcodeLine,
-            };
+            return null;
         }
 
         // Derive each parallel line from the same center, then clip it independently.
@@ -378,7 +355,7 @@ export default {
         async function decodeFromImage(imageWrapper) {
             let result = null;
             // Iterate readers in order - first successful decode wins
-            for (const reader of _barcodeReaders) {
+            for (const { reader } of _barcodeReaders) {
                 if (reader.decodeImage) {
                     result = await reader.decodeImage(imageWrapper);
                     if (result) {
@@ -494,11 +471,9 @@ export default {
             },
             /** @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers */
             setReaders(readers) {
-                validateReaders(readers);
+                initReaders(readers);
                 // eslint-disable-next-line no-param-reassign
                 config.readers = readers;
-                _barcodeReaders.length = 0;
-                initReaders();
             },
         };
     },

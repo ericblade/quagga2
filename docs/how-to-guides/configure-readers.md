@@ -50,6 +50,29 @@ decoder: {
 }
 ```
 
+## Confirm reads on nearby lines {#confirm-nearby-lines}
+
+To require one additional matching line for most readers, but allow a single
+Code 128 read and require two additional matches for Pharmacode, use:
+
+```javascript
+decoder: {
+  adjacentLineChecks: 1,
+  readers: [
+    "ean_reader",
+    "code_39_reader",
+    { format: "code_128_reader", config: { adjacentLineChecks: 0 } },
+    { format: "pharmacode_reader", config: { adjacentLineChecks: 2 } }
+  ]
+}
+```
+
+Omit the decoder setting to keep each [reader's default](../reference/configuration.md#decoder-adjacent-line-checks).
+When you call `Quagga.setReaders()`, the decoder setting still applies to the
+new list. Include any individual overrides in the new reader entries.
+If a count is invalid or a replacement reader fails to initialize,
+`setReaders()` throws and keeps the previous readers active.
+
 ## EAN Supplements {#ean-supplements}
 
 To read EAN-2 or EAN-5 extension supplements:

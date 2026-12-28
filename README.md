@@ -679,7 +679,7 @@ the correct type (EAN-13 vs. UPC-A).
 #### Reader Priority and Order
 
 **Readers are processed in the exact order they appear in the `readers` array.**
-The first reader to successfully decode the barcode wins. This allows you to
+The first reader whose result passes any required [scan-line confirmation](docs/reference/configuration.md#decoder-adjacent-line-checks) wins. This allows you to
 prioritize certain formats over others when multiple formats might match the
 same barcode pattern.
 

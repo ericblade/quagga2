@@ -152,7 +152,11 @@ the code across frames instead.
 
 ### Require Multiple Reads {#require-multiple-reads}
 
-Confirm detection across multiple frames:
+For a single image, try [requiring matching reads on nearby lines](configure-readers.md#confirm-nearby-lines).
+This can reject a misread caused by a scratch across one scan line. A defect
+that affects several lines can still produce the same wrong value.
+
+For video, you can also confirm detection across multiple frames:
 
 ```javascript
 let lastCode = null;

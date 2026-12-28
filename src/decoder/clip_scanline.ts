@@ -5,7 +5,6 @@ interface Point { x: number; y: number }
 export default function clipScanline(
     line: [Point, Point],
     size: Point,
-    requireFullLine = false,
 ): [Point, Point] | null {
     const [a, b] = line;
     const dx = b.x - a.x;
@@ -27,7 +26,6 @@ export default function clipScanline(
     }
 
     if (!intersect(a.x, dx, maxX) || !intersect(a.y, dy, maxY)) return null;
-    if (requireFullLine && (start > 0 || end < 1)) return null;
     const point = (t: number) => ({
         x: Math.max(0, Math.min(maxX, a.x + dx * t)),
         y: Math.max(0, Math.min(maxY, a.y + dy * t)),
