@@ -250,9 +250,12 @@ export default {
             if (!requiredMatches) {
                 return true;
             }
-            const decodeNeighbor = (adjacent) => {
-                const samples = scanlineProcessor(sampleLine(adjacent));
-                return reader.decodePattern(samples.line);
+            const decodeNeighbor = (adjacent, reverseSamples) => {
+                const samples = sampleLine(adjacent);
+                if (reverseSamples) {
+                    samples.line.reverse();
+                }
+                return reader.decodePattern(scanlineProcessor(samples).line);
             };
             return confirmAdjacentLines(line, inputImageWrapper.size, result, requiredMatches,
                 decodeNeighbor, reader.constructor.adjacentLineOptions);

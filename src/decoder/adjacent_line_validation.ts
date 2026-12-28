@@ -1,3 +1,4 @@
+import { getScanAxis } from './bresenham';
 import type { AdjacentLineOptions, QuaggaJSConfigObject } from '../../type-definitions/quagga';
 import type { Barcode } from '../reader/barcode_reader';
 import clipScanline from './clip_scanline';
@@ -27,15 +28,15 @@ function samePixels(a: Line, b: Line): boolean {
         && Math.trunc(point.y) === Math.trunc(b[i].y));
 }
 
-// Bresenham samples in increasing order along the dominant axis, even when
-// the reader subsequently decodes the pattern in reverse.
-function firstSample(line: Line, axis: 'x' | 'y'): number {
-    return Math.trunc(Math.min(line[0][axis], line[1][axis]));
+// Bresenham starts at the smaller coordinate on the dominant pixel axis.
+function scanOrder([a, b]: Line) {
+    const axis = getScanAxis(Math.trunc(a.x), Math.trunc(a.y), Math.trunc(b.x), Math.trunc(b.y));
+    return { axis, first: a[axis] < b[axis] ? 0 : 1 } as const;
 }
 
 export function confirmAdjacentLines(
     line: Line, size: Point, result: Read, requiredMatches: number,
-    decode: (adjacent: Line) => Read | null,
+    decode: (adjacent: Line, reverseSamples: boolean) => Read | null,
     { spacing = 'dominantAxis', startTolerance = 0 }: AdjacentLineOptions = {},
 ): boolean {
     const dx = line[1].x - line[0].x;
@@ -48,7 +49,7 @@ export function confirmAdjacentLines(
     }
     const stepX = -dy / scale;
     const stepY = dx / scale;
-    const axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+    const { first } = scanOrder(line);
     const seen = [line];
     let matches = 0;
     for (const offset of [-1, 1, -2, 2, -3, 3]) {
@@ -61,11 +62,15 @@ export function confirmAdjacentLines(
             continue;
         }
         seen.push(adjacent);
-        const neighbor = decode(adjacent);
+        // Near a descending diagonal, rounding can switch axes and therefore
+        // which endpoint is sampled first. Align the samples before decoding.
+        const { axis, first: adjacentFirst } = scanOrder(adjacent);
+        const neighbor = decode(adjacent, adjacentFirst !== first);
         if (!neighbor || neighbor.code !== result.code || neighbor.direction !== result.direction) {
             continue;
         }
-        const removed = firstSample(adjacent, axis) - firstSample(shifted, axis);
+        // Account for clipping at the start of the aligned samples.
+        const removed = Math.abs(Math.trunc(adjacent[first][axis]) - Math.trunc(shifted[first][axis]));
         const expectedStart = removed ? result.start - removed : result.start;
         if (neighbor.start === expectedStart || (startTolerance && Math.abs(neighbor.start - expectedStart) <= startTolerance)) {
             matches++;

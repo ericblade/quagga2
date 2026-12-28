@@ -1,3 +1,4 @@
+/* eslint-env mocha */
 import { expect } from 'chai';
 import sinon from 'sinon';
 import ImageWrapper from '../../common/image_wrapper';
@@ -219,6 +220,34 @@ describe('Reader-requested neighboring scan lines', () => {
     it('accepts matches on the first and sixth neighbors despite four misses', () => {
         const result = decodeWithNeighbors([original, null, null, null, null, original]);
         expect(result.codeResult.code).to.equal(original.code);
+    });
+});
+
+describe('EAN-13 confirmation near a descending 45-degree diagonal', () => {
+    it('confirms the first read when pixel rounding switches the sampling axis', () => {
+        // EAN-13 0036000291452, with bars parallel to x = y.
+        const modules = [
+            '101', '0001101', '0111101', '0101111', '0001101', '0001101', '0001101',
+            '01010', '1101100', '1110100', '1100110', '1011100', '1001110', '1101100', '101',
+        ].join('');
+        const image = new ImageWrapper({ x: 500, y: 500 });
+        for (let y = 0; y < image.size.y; y++) {
+            for (let x = 0; x < image.size.x; x++) {
+                const index = Math.floor((x - y + 190) / 4);
+                image.data[y * image.size.x + x] = modules[index] === '1' ? 0 : 255;
+            }
+        }
+        // After extension and truncation the center is sampled along y
+        // and its first neighbor along x, starting at opposite ends of the code.
+        const box = [[123.44, 365.31], [139.44, 381.31], [373.52, 147.25], [357.52, 131.25]];
+        const decoder = BarcodeDecoder.create({ readers: ['ean_reader'], debug: {} }, image);
+        const reads = sinon.spy(EANReader.prototype, 'decodePattern');
+        try {
+            expect(decoder.decodeFromBoundingBox(box)).to.have.nested.property('codeResult.code', '0036000291452');
+            expect(reads.callCount).to.equal(2);
+        } finally {
+            reads.restore();
+        }
     });
 });
 
