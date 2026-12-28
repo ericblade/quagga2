@@ -10,8 +10,8 @@ import {
     imageRef,
     halfSample,
     computeImageArea,
-    axialMean,
 } from '../common/cv_utils';
+import axialMean from '../common/axial_mean';
 import ArrayHelper from '../common/array_helper';
 import ImageDebug from '../common/image_debug';
 import Rasterizer from './rasterizer';

@@ -2,6 +2,8 @@ window.ENV = { development: true, production: false, node: false };
 
 import '../../src/common/test/array_helper.spec.ts';
 import '../../src/common/test/area_overlay.spec.ts';
+import '../../src/common/test/axial_mean.spec.ts';
+import '../../src/common/test/cluster.spec.js';
 import '../../src/common/test/cv_utils.spec.js';
 import '../../src/common/test/events.spec.ts';
 import '../../src/decoder/test/adjacent_lines.spec.js';
