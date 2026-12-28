@@ -51,25 +51,11 @@
                 </label>
                 <label>
                     <span>Scan-line processors</span>
-                    <select name="decoder_scanline-processors">
-                        <option value="default" selected>Adaptive → midpoint (default)</option>
-                        <option value="adaptive">Adaptive only</option>
-                        <option value="midpoint">Midpoint (5 offsets)</option>
-                        <option value="unshifted">Midpoint (offset 0 only)</option>
-                        <option value="reverse">Midpoint → adaptive</option>
-                        <option value="otsu">Otsu only</option>
-                        <option value="all">Adaptive → midpoint → Otsu</option>
-                        <option value="none">Skip scan-line decoding</option>
-                    </select>
+                    <select name="decoder_scanline-processors"></select>
                 </label>
                 <label>
                     <span>Scan-line extensions and slices</span>
-                    <select name="decoder_scanline-extensions">
-                        <option value="default" selected>10%, 35%, 40% (16/8/8)</option>
-                        <option value="dense">10%, 35%, 40% (16/16/16)</option>
-                        <option value="sparse">10%, 35%, 40% (8/8/8)</option>
-                        <option value="single">10% only (16 lines)</option>
-                    </select>
+                    <select name="decoder_scanline-extensions"></select>
                 </label>
                 <label>
                     <span>Scan limit (scans/sec)</span>
@@ -145,6 +131,7 @@
     <script src="vendor/jquery-1.9.0.min.js" type="text/javascript"></script>
     <script src="//webrtc.github.io/adapter/adapter-latest.js" type="text/javascript"></script>
     <script src="dist/quagga.min.js" type="text/javascript"></script>
+    <script src="scanline_presets.js" type="text/javascript"></script>
     <script src="live_w_locator.js" type="text/javascript"></script>
   </body>
 </html>

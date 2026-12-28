@@ -76,7 +76,11 @@ $(function() {
                 value = self._accessByPath(self.inputMapper, path)(value);
             }
 
-            self._accessByPath(self.state, path, value);
+            if (path === 'decoder.scanlineProcessors' || path === 'decoder.scanlineExtensions') {
+                ScanlinePresets.set(self.state.decoder, path, value);
+            } else {
+                self._accessByPath(self.state, path, value);
+            }
 
             console.log(JSON.stringify(self.state));
             App.detachListeners();
