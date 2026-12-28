@@ -21,7 +21,7 @@ describe('Code 93 Decoder Tests', () => {
         { 'name': 'image-011.jpg', result: '11169', format: 'code_93' },
     ];
     runDecoderTestBothHalfSample('code_93', (halfSample) => generateConfig({
-        inputStream: { size: 800, singleChannel: false },
+        inputStream: { singleChannel: false },
         locator: {
             patchSize: 'large',
             halfSample,

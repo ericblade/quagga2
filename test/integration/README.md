@@ -32,6 +32,11 @@ at both resolutions. Each case calls `decodeSingle` once and checks the exact co
 format. A missing or incorrect result fails the test in both Node and the browser.
 Use `runNoCodeTest` for images where the reader should reject the pattern.
 
+Leave `inputStream.size` unset to exercise the `decodeSingle` default (800 pixels
+on the longest side). If a fixture fails, try `size: 0` to keep the original image
+dimensions before choosing a specific scale. Verify the chosen setting in both
+Node and the browser. Each test uses one size and never retries at another size.
+
 Start with the settings shared by the decoder's fixtures. If one image needs different
 settings, add a `settings` function to that fixture. It receives the current
 `locator.halfSample` value. Return only the fields to change in `inputStream`, `locator`
@@ -51,13 +56,18 @@ const fixtures: DecoderFixture[] = [
 
 ## Diagnosing a missed read
 
-- **No candidate boxes** means the locator returned no regions to scan. Check the
+When a fixture fails, `runDecoderTest` in [helpers.ts](helpers.ts) includes
+one of these messages in the assertion error if there is no `codeResult`:
+
+- `No candidate boxes` means the locator returned no regions to scan. Check the
   input size and locator patch size first.
-- **Candidate boxes without a code** means the decoder tried those regions. Verify
-  that they cover the full barcode at the right angle before changing processors.
+- `No decode from 2 candidate boxes` means Quagga found two regions but could
+  not read a code from either one. The number varies by image. Check that the
+  boxes cover the full barcode at the right angle before changing processors.
   With `locate: false`, Quagga supplies the scan area directly.
-- **Unexpected code or format** means a reader accepted a different result.
-  Check the printed value and any supplement against the fixture expectation.
+
+If a reader returned a different code or format, the assertion shows the
+actual and expected values. Check the printed digits and any supplement.
 
 Try changes on the affected image and rerun both environments. Node and the browser
 can sample pixels differently when resizing. Prefer shared settings where possible.

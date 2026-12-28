@@ -11,7 +11,6 @@ describe('EAN Supplement Format Tests', () => {
     
     const baseConfig = {
         inputStream: {
-            size: 800,
             singleChannel: false,
         },
         locator: {

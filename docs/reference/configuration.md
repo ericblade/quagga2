@@ -72,11 +72,15 @@ See [inputStream Configuration](#inputstream-configuration) below for complete d
 
 **Type**: `number` (optional)
 
-**Default**: unlimited (processes as fast as possible, limited by `requestAnimationFrame` which typically matches display refresh rate)
+**Default**: `60` scans per second for live camera input.
 
-**Description**: Maximum scans per second. Controls how often frames are processed.
+Quagga checks the time on each `requestAnimationFrame` callback and scans at
+most once per callback. The display refresh rate and processing time can limit
+throughput. A scan can also reuse a camera frame if the camera is slower.
 
-**Important**: `frequency` specifies a **maximum** rate, not an absolute rate. If the system cannot achieve the requested frequency due to CPU limitations, decoding complexity, or other factors, scans will occur as fast as the system allows. For example, if you set `frequency: 10` but your system can only process 8 scans per second, you will get approximately 8 scans per second.
+Omitting `frequency` or setting it to `0` selects 60. There is no dedicated
+unlimited setting. For benchmarks, choose a value at least as high as the
+display refresh rate. This setting has no effect on `decodeSingle()`.
 
 **Example**:
 

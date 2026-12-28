@@ -1,3 +1,5 @@
+// Bresenham samples grayscale pixels along a line. The decoder passes those
+// samples to a scan-line processor to classify each pixel as light or dark.
 const Bresenham = {};
 
 /**

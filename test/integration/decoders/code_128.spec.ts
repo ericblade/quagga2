@@ -31,11 +31,16 @@ describe('Code 128 Decoder Tests', () => {
         { 'name': 'image-010.jpg', 'result': '673023', format: 'code_128' },
         {
             name: 'image-011.png', result: '33c64780-a9c0-e92a-820c-fae7011c11e2', format: 'code_128',
-            settings: () => ({ inputStream: { size: 1600 } }),
+            settings: () => ({ inputStream: { size: 0 } }),
         },
         // GS1-128 barcodes from issue #390 - real-world food packaging barcodes
         { 'name': 'image-012.jpg', 'result': '01906641589574681121102531020003402152731515', format: 'code_128' },
         label013,
+        // Electron needs more detail with half sampling. The original image is 32 megapixels.
+        {
+            ...label014,
+            settings: (halfSample: boolean) => halfSample ? { inputStream: { size: 960 } } : {},
+        },
         // accented characters are encoded with FNC4, these images are generated with Zint
         { 'name': 'image-015.png', 'result': 'München', format: 'code_128' },
         { 'name': 'image-016.png', 'result': 'Größe', format: 'code_128' },
@@ -44,7 +49,6 @@ describe('Code 128 Decoder Tests', () => {
     ];
     runDecoderTestBothHalfSample('code_128', (halfSample) => generateConfig({
         inputStream: {
-            size: 800,
             singleChannel: false,
         },
         locator: {
@@ -55,15 +59,7 @@ describe('Code 128 Decoder Tests', () => {
         },
     }), code128TestSet);
 
-    // Electron needs more detail for label 014 when half-sampling at size 800.
-    runDecoderTestBothHalfSample('code_128', (halfSample) => generateConfig({
-        inputStream: { size: 960 },
-        locator: { halfSample },
-        decoder: { readers: ['code_128_reader'] },
-    }), [label014]);
-
     runDecoderTest('code_128', generateConfig({
-        inputStream: { size: 800 },
         locator: { halfSample: false },
         decoder: {
             readers: ['code_128_reader'],
@@ -72,7 +68,6 @@ describe('Code 128 Decoder Tests', () => {
     }), [label013, label014], 'GS1-128 labels with midpoint offset +16');
 
     runDecoderTest('code_128', generateConfig({
-        inputStream: { size: 800 },
         locator: { halfSample: true },
         decoder: { readers: ['code_128_reader'], scanlineProcessors: ['adaptive', 'midpoint'] },
     }), [

@@ -20,7 +20,7 @@ describe('2 of 5 Decoder Tests', () => {
         { 'name': 'image-010.jpg', 'result': '5776158811', format: '2of5' },
     ];
     runDecoderTestBothHalfSample('2of5', (halfSample) => generateConfig({
-        inputStream: { size: 800, singleChannel: false },
+        inputStream: { singleChannel: false },
         locator: {
             halfSample,
         },

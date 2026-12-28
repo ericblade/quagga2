@@ -63,9 +63,6 @@ describe('Pharmacode Decoder Tests', () => {
 
     runDecoderTestBothHalfSample('pharmacode set 2', (halfSample) => generateConfig({
         locate: false,
-        inputStream: {
-            size: 800,
-        },
         locator: {
             halfSample,
             patchSize: 'large',
@@ -79,7 +76,6 @@ describe('Pharmacode Decoder Tests', () => {
     runDecoderTestBothHalfSample('pharmacode area constrained', (halfSample) => generateConfig({
         locate: false,
         inputStream: {
-            size: 800,
             area: {
                 top: '50%',
             },
@@ -97,9 +93,6 @@ describe('Pharmacode Decoder Tests', () => {
     [true, false].forEach((halfSample) => {
         runNoCodeTest(`pharmacode SHOULD NOT DECODE halfSample:${halfSample}`, generateConfig({
             locate: false,
-            inputStream: {
-                size: 800,
-            },
             locator: {
                 halfSample,
                 patchSize: 'large',
@@ -114,7 +107,6 @@ describe('Pharmacode Decoder Tests', () => {
     for (const processor of ['midpoint', 'otsu'] as const) {
         runNoCodeTest(`pharmacode rejects partial patterns with ${processor}`, generateConfig({
             locate: false,
-            inputStream: { size: 800 },
             locator: { halfSample: false, patchSize: 'large' },
             decoder: { readers: ['pharmacode_reader'], scanlineProcessors: [processor] },
         }), [{ name: 'image-015.png', result: '', format: 'pharmacode' }], 'pharmacode');
@@ -124,9 +116,6 @@ describe('Pharmacode Decoder Tests', () => {
     [true, false].forEach((halfSample) => {
         runNoCodeTest(`pharmacode rejects i2of5 barcodes halfSample:${halfSample}`, generateConfig({
             locate: false,
-            inputStream: {
-                size: 800,
-            },
             locator: {
                 halfSample,
                 patchSize: 'large',

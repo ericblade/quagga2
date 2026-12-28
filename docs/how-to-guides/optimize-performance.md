@@ -112,13 +112,15 @@ to measure the effect of midpoint retries. Then try the longer extensions
 and compare the default slice counts with 8 or 16 lines at every length.
 Keep the labels, lighting and camera settings the same. Check decoded values
 as well as scan rate.
-The **Scan limit (scans/sec)** control sets the maximum frequency. If both
-configurations reach the default limit of 10, raise it to 30 or 60 to compare
-throughput. The camera, display refresh rate and device speed can also limit it.
+
+The live example starts at 10 scans per second. Set **Scan limit (scans/sec)**
+to 60 when benchmarking. If both configurations reach that limit, the
+display refresh rate or the scan limit may hide differences in processing time.
 
 ## Processing Frequency {#processing-frequency}
 
-Limit scan rate to reduce CPU usage:
+Quagga defaults to [60 scans per second](../reference/configuration.md#frequency)
+for live camera input. Lower the rate to reduce CPU usage.
 
 ```javascript
 Quagga.init({

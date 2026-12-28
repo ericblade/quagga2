@@ -84,7 +84,6 @@ describe('Scan-line processor order', () => {
         const unused = sinon.spy(adaptive);
         const result = await Quagga.decodeSingle({
             src: prefix + 'test/fixtures/code_128/image-001.jpg',
-            inputStream: { size: 800 },
             decoder: {
                 readers: ['code_128_reader'],
                 scanlineProcessors: [(samples: Parameters<QuaggaJSScanlineFunction>[0]) => adaptive({ ...samples, line: samples.line.slice() }), unused],

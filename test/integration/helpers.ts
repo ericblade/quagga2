@@ -86,10 +86,7 @@ export function runNoCodeTest(name: string, config: QuaggaJSConfigObject, testSe
 
 export function generateConfig(configOverride: QuaggaJSConfigObject = {}) {
     const config: QuaggaJSConfigObject = {
-        inputStream: {
-            size: 640,
-            ...configOverride.inputStream,
-        },
+        inputStream: { ...configOverride.inputStream },
         locator: {
             patchSize: 'medium',
             halfSample: true,

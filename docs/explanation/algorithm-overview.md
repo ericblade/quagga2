@@ -42,7 +42,13 @@ See [How Barcode Localization Works](how-barcode-localization-works.md) for deta
 
 Otsu chooses a brightness cutoff by separating pixels into dark and light groups.
 The locator counts brightness levels across the image or within patches.
-The optional `"otsu"` decoder processor uses the same calculation on just one scan line at a time.
+The decoder normally tries adaptive and midpoint thresholds. You can also
+select `"otsu"` to choose one cutoff from the brightness of the pixels on
+each scan line. Changing the decoder processor leaves the locator unchanged.
+
+For example, on the Honda VIN fixture (`code_39_vin/image-007.jpg`) at the
+default 800-pixel size, Otsu reads the printed VIN in Node and the browser
+with either `halfSample` setting. Adaptive and midpoint both miss it at that size.
 
 ### Connected Component Labeling {#connected-component-labeling}
 

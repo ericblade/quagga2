@@ -3,6 +3,9 @@ import TestExternalCode128Reader from '../../src/reader/test_external_code_128_r
 import { runDecoderTestBothHalfSample, generateConfig } from './helpers';
 
 describe('External Reader Test, using test external code_128 reader', () => {
+    // NOTE: This test demonstrates the external reader plugin API.
+    // We intentionally reuse Code 128 fixtures to check that a reader registered
+    // through Quagga.registerReader decodes them just like the built-in reader.
     describe('works', () => {
         before(() => {
             Quagga.registerReader('external_code_128_reader', TestExternalCode128Reader);
@@ -24,12 +27,11 @@ describe('External Reader Test, using test external code_128 reader', () => {
             { 'name': 'image-010.jpg', 'result': '673023', format: 'code_128' },
             {
                 name: 'image-011.png', result: '33c64780-a9c0-e92a-820c-fae7011c11e2', format: 'code_128',
-                settings: () => ({ inputStream: { size: 1600 } }),
+                settings: () => ({ inputStream: { size: 0 } }),
             },
         ];
         runDecoderTestBothHalfSample('code_128_external', (halfSample) => generateConfig({
             inputStream: {
-                size: 800,
                 singleChannel: false,
             },
             locator: {

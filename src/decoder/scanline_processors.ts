@@ -33,6 +33,7 @@ const Slope = {
     },
 };
 
+// The original Bresenham.toBinaryLine algorithm is the first processor by default.
 // Follow local brightness changes between successive peaks and valleys.
 export function adaptive({ line, min, max }: Samples) {
     let slope;

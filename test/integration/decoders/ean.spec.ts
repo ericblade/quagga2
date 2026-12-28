@@ -34,7 +34,7 @@ describe('EAN Decoder Tests', () => {
         });
 
         // Both scan lines can produce checksum-valid misreads with adaptive thresholds.
-        for (const [size, thresholding] of [[1800, 'global'], [1819, 'patch']] as const) {
+        for (const [size, thresholding] of [[1800, 'global'], [0, 'patch']] as const) {
             runDecoderTest('ean', generateConfig({
                 locate: true,
                 inputStream: { size },
@@ -45,7 +45,7 @@ describe('EAN Decoder Tests', () => {
 
         runDecoderTest('ean', generateConfig({
             locate: true,
-            inputStream: { size: 1819 },
+            inputStream: { size: 0 },
             locator: { patchSize: 'x-small', halfSample: true, thresholding: 'patch' },
             decoder: { scanlineProcessors: ['otsu'] },
         }), [sample], 'Otsu on the original scan line');

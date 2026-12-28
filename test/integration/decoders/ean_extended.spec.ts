@@ -24,7 +24,6 @@ describe('EAN Extended Decoder Tests', () => {
     ];
     runDecoderTestBothHalfSample('ean_extended', (halfSample) => generateConfig({
         inputStream: {
-            size: 800,
             singleChannel: false,
         },
         locator: {

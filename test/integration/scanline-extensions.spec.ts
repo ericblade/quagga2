@@ -9,7 +9,7 @@ import { generateConfig, runDecoderTest } from './helpers';
 describe('Scan-line extensions', () => {
     const prefix = typeof window === 'undefined' ? '' : '/';
 
-    it('defaults to progressively longer lines with wider spacing on retries', () => {
+    it('defaults to scanning progressively longer lines with wider spacing on retries', () => {
         expect(resolveScanlineExtensions()).to.deep.equal([
             { extension: 0.10, slices: 16 },
             { extension: 0.35, slices: 8 },
