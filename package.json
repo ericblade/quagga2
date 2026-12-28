@@ -69,7 +69,7 @@
     "example": "docs/examples"
   },
   "scripts": {
-    "check-types": "tsc",
+    "check-types": "tsc && tsc -p test/tsconfig.json",
     "precoverage": "npx rimraf .nyc_output coverage",
     "coverage:node": "// DOES NOT WORK YET // npx cross-env NODE_ENV=test BUILD_ENV=development nyc --no-clean ts-mocha -p test/tsconfig.json src/**/test/node/*.spec.* src/**/test/*.spec.*",
     "coverage": "npm run cypress:run",

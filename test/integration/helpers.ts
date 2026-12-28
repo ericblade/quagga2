@@ -59,7 +59,7 @@ export function runDecoderTestBothHalfSample(
 }
 
 // run test that should not fail but no barcode is in the images
-export function runNoCodeTest(name: string, config: QuaggaJSConfigObject, testSet: Array<{ name: string, result: string, format: string }>, fixturePath?: string) {
+export function runNoCodeTest(name: string, config: QuaggaJSConfigObject, testSet: Array<{ name: string, result: string | null, format: string }>, fixturePath?: string) {
     const actualFixturePath = fixturePath || name;
     describe(`Not decoding ${name}`, () => {
         testSet.forEach((sample) => {
@@ -98,7 +98,6 @@ export function generateConfig(configOverride: QuaggaJSConfigObject = {}) {
             ...configOverride.decoder,
         },
         locate: configOverride.locate,
-        src: null,
     };
     return config;
 }
