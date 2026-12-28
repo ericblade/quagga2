@@ -76,6 +76,9 @@ npm run cypress:open:e2e
 # Choose a browser (if installed)
 npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress run --browser chrome --env BUILD_ENV=development --spec cypress/e2e/browser.cy.ts
 
+# Type-check the source and test projects without running the tests
+npm run check-types
+
 # Integration tests only (Node)
 npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
 

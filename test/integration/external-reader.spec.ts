@@ -7,8 +7,9 @@ describe('External Reader Test, using test external code_128 reader', () => {
     // We intentionally reuse Code 128 fixtures to check that a reader registered
     // through Quagga.registerReader decodes them just like the built-in reader.
     describe('works', () => {
+        const readerName = 'external_code_128_reader';
         before(() => {
-            Quagga.registerReader('external_code_128_reader', TestExternalCode128Reader);
+            Quagga.registerReader(readerName, TestExternalCode128Reader);
         });
         // Note: FNC1 characters are represented as ASCII 29 (Group Separator, \x1D or \u001d)
         // These are used in GS1-128 barcodes as field separators
@@ -38,7 +39,8 @@ describe('External Reader Test, using test external code_128 reader', () => {
                 halfSample,
             },
             decoder: {
-                readers: ['external_code_128_reader'],
+                // The object form accepts registered names outside the built-in reader union.
+                readers: [{ format: readerName, config: { supplements: [] } }],
             },
         }), externalCode128TestSet, 'code_128'); // Use code_128 fixture path
     });

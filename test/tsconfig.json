@@ -6,8 +6,7 @@
         "target": "ES2015",
         "module": "commonjs",
         "lib": [ "es2015", "esnext", "dom" ],
-        "types": [ "mocha", "chai", "sinon", "sinon-chai", "es6-promise" ],
-        "strictNullChecks": false,
+        "types": [ "mocha", "chai", "sinon", "sinon-chai", "node" ],
         "typeRoots": [
             "../node_modules/@types",
             "../type-definitions"

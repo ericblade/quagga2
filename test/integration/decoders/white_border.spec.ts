@@ -16,7 +16,7 @@ describe('Locator thresholding: patch (white border)', () => {
         { name: 'ean-003.jpg', result: '4006209700068', format: 'ean_13' },
         { name: 'ean-006.jpg', result: '4003626011159', format: 'ean_13' },
     ];
-    const config = (reader: string) => generateConfig({
+    const config = (reader: 'upc_reader' | 'ean_reader') => generateConfig({
         locator: { halfSample: true, thresholding: 'patch' },
         decoder: { readers: [reader] },
     });
