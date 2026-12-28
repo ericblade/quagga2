@@ -148,6 +148,38 @@ function getActiveTrack(): MediaStreamTrack | null {
     return tracks && tracks?.length ? tracks[0] : null;
 }
 
+// TypeScript's DOM declarations omit the image capture fields on video tracks.
+type CameraCapabilities = MediaTrackCapabilities & {
+    torch?: boolean | boolean[];
+    zoom?: MediaSettingsRange;
+};
+
+type CameraSettings = MediaTrackSettings & {
+    torch?: boolean;
+    zoom?: number;
+};
+
+function getCameraTrack(): MediaStreamTrack | null {
+    const track = getActiveTrack();
+    return track?.readyState === 'ended' ? null : track;
+}
+
+function getCapabilities(): CameraCapabilities | undefined {
+    return getCameraTrack()?.getCapabilities?.();
+}
+
+function getSettings(): CameraSettings | undefined {
+    return getCameraTrack()?.getSettings?.();
+}
+
+function getZoomRange() {
+    const range = getCapabilities()?.zoom;
+    const { min, max } = range ?? {};
+    return typeof min === 'number' && typeof max === 'number' && max > min
+        ? { ...range, min, max }
+        : null;
+}
+
 /**
  * Returns the active MediaStream, or null if no stream is active.
  * Use this when you need access to the full stream, for example to pass to WebRTC
@@ -191,6 +223,28 @@ const QuaggaJSCameraAccess: CameraAccessType = {
         return track ? track.label : '';
     },
     getActiveTrack,
+    hasTorch() {
+        const torch = getCapabilities()?.torch;
+        // Some browsers return a boolean. A list with only one state is fixed.
+        return torch === true || (Array.isArray(torch) && torch.includes(true) && torch.includes(false));
+    },
+    getTorch() {
+        return getSettings()?.torch ?? null;
+    },
+    hasZoom() {
+        return getZoomRange() !== null;
+    },
+    getZoomRange,
+    getZoom() {
+        return getSettings()?.zoom ?? null;
+    },
+    async setZoom(zoom) {
+        const track = getCameraTrack();
+        if (track) {
+            const constraint: MediaTrackConstraintSet & { zoom: number } = { zoom };
+            await track.applyConstraints({ advanced: [constraint] });
+        }
+    },
     async disableTorch() {
         const track = getActiveTrack();
         // TODO: should we acquire camera access even if there's no current camera open?

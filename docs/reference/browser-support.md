@@ -77,7 +77,7 @@ The above condition evaluates as follows:
 
 ### iOS Torch/Flash {#ios-torch-flash}
 
-Torch (flash) control via `CameraAccess.enableTorch()` and `CameraAccess.disableTorch()` does **not work** on iOS devices running version 16.4 and earlier. Support on later versions may vary.
+Torch (flash) control via `CameraAccess.enableTorch()` and `CameraAccess.disableTorch()` does **not work** on iOS devices running version 16.4 and earlier. Support on later versions may vary. See [torch and zoom support](../how-to-guides/camera-settings.md) for device checks and a Safari torch reporting issue.
 
 ### Safari Limitations {#safari-limitations}
 

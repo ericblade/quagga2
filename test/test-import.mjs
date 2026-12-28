@@ -14,7 +14,8 @@ describe('testing node import', () => {
         expect(CA).to.be.an('object').with.keys([
             'request', 'release', 'enumerateVideoDevices',
             'getActiveStream', 'getActiveStreamLabel', 'getActiveTrack', 'requestedVideoElement',
-            'enableTorch', 'disableTorch',
+            'enableTorch', 'disableTorch', 'hasTorch', 'getTorch',
+            'hasZoom', 'getZoomRange', 'getZoom', 'setZoom',
         ]);
     });
 });

@@ -10,10 +10,11 @@ The CameraAccess API allows you to:
 
 - Request and release camera access
 - Enumerate available video devices
-- Control camera torch (flash)
+- Control the camera torch and zoom
 - Get information about active video streams and tracks
 
-All methods return Promises for async operation handling.
+For a working example, see [Control the Camera Torch and Zoom](../how-to-guides/camera-settings.md).
+The capability checks and getters are synchronous. Changing the torch or zoom returns a promise.
 
 ## Methods {#methods}
 
@@ -206,13 +207,13 @@ Gets the MediaStreamTrack for the currently active video.
 ```javascript
 const track = Quagga.CameraAccess.getActiveTrack();
 
-console.log('Track state:', track.readyState);
-console.log('Track settings:', track.getSettings());
-console.log('Track capabilities:', track.getCapabilities());
-
-// Get current resolution
-const settings = track.getSettings();
-console.log(`Resolution: ${settings.width}x${settings.height}`);
+if (track) {
+  console.log('Track state:', track.readyState);
+  console.log('Track settings:', track.getSettings());
+  console.log('Track capabilities:', track.getCapabilities?.());
+  const settings = track.getSettings();
+  console.log(`Resolution: ${settings.width}x${settings.height}`);
+}
 ```
 
 **Use cases**:
@@ -222,29 +223,73 @@ console.log(`Resolution: ${settings.width}x${settings.height}`);
 - Apply additional constraints
 - Access camera capabilities (zoom, focus, etc.)
 
+### `CameraAccess.hasTorch()` {#cameraaccess-hastorch}
+
+Returns `true` if the active camera advertises a switchable torch. Returns
+`false` without a camera or if the torch is unavailable or fixed in one state.
+
+### `CameraAccess.getTorch()` {#cameraaccess-gettorch}
+
+Returns the reported torch state as `true` (on), `false` (off) or `null`
+(no active camera or no reported state). Check `hasTorch()` to decide
+whether to show a toggle.
+
+### `CameraAccess.hasZoom()` {#cameraaccess-haszoom}
+
+Returns `true` when the active camera exposes an adjustable zoom range.
+This is equivalent to `CameraAccess.getZoomRange() !== null`.
+
+### `CameraAccess.getZoomRange()` {#cameraaccess-getzoomrange}
+
+Returns an object with numeric `min` and `max` bounds and an optional `step`.
+Returns `null` if the track is missing, the browser omits either bound or
+the range is fixed. The browser supplies these values as a
+[MediaSettingsRange dictionary](https://www.w3.org/TR/image-capture/).
+
+### `CameraAccess.getZoom()` {#cameraaccess-getzoom}
+
+Returns the current zoom level as a number in the camera's units, or `null`
+when the camera or setting is unavailable. A fixed zoom level can still be
+reported when `hasZoom()` is false.
+
+### `CameraAccess.setZoom(zoom)` {#cameraaccess-setzoom}
+
+Requests a numeric zoom level using the active track's advanced constraints.
+Choose a value within the camera's range and follow its step when supplied.
+Quagga passes the value through unchanged.
+
+Returns `Promise<void>`. Without an active track it resolves immediately.
+If the browser rejects the request, the promise rejects with the browser's
+error. A browser can ignore a constraint, so use `getZoom()` to check the result.
+
+```javascript
+const camera = Quagga.CameraAccess;
+const range = camera.getZoomRange();
+if (range) {
+  await camera.setZoom(range.max);
+  console.log('Reported zoom', camera.getZoom());
+}
+```
+
 ### `CameraAccess.enableTorch()` {#cameraaccess-enabletorch}
 
 Turns on the camera torch (flash).
 
-**Returns**: `Promise<void>` - Resolves when torch is enabled, rejects on error.
+**Returns**: `Promise<void>` - Resolves after the request or immediately if there is no active track. Rejects if the camera request fails.
 
 **Example**:
 
 ```javascript
 try {
   await Quagga.CameraAccess.enableTorch();
-  console.log('Torch enabled');
+  console.log('Reported torch state:', Quagga.CameraAccess.getTorch());
 } catch (error) {
   console.error('Failed to enable torch:', error);
 }
 ```
 
-**Browser Support**:
-
-- ✅ Chrome (Android)
-- ✅ Chrome (Desktop with supported cameras)
-- ❌ Safari iOS 16.4 and earlier
-- ⚠️ Safari iOS later versions - may or may not work
+**Browser support** depends on the device, browser and selected camera.
+See [platform notes and capability checks](../how-to-guides/camera-settings.md).
 
 **Requirements**:
 
@@ -258,14 +303,14 @@ try {
 
 Turns off the camera torch (flash).
 
-**Returns**: `Promise<void>` - Resolves when torch is disabled, rejects on error.
+**Returns**: `Promise<void>` - Resolves after the request or immediately if there is no active track. Rejects if the camera request fails.
 
 **Example**:
 
 ```javascript
 try {
   await Quagga.CameraAccess.disableTorch();
-  console.log('Torch disabled');
+  console.log('Reported torch state:', Quagga.CameraAccess.getTorch());
 } catch (error) {
   console.error('Failed to disable torch:', error);
 }
@@ -304,45 +349,16 @@ await Quagga.CameraAccess.release();
 
 ## Torch Control in Live Scanning {#torch-control}
 
-For torch control during live scanning, you may want to provide a toggle button:
-
-```javascript
-let torchEnabled = false;
-
-document.querySelector('#torch-toggle').addEventListener('click', async () => {
-  try {
-    if (torchEnabled) {
-      await Quagga.CameraAccess.disableTorch();
-      torchEnabled = false;
-    } else {
-      await Quagga.CameraAccess.enableTorch();
-      torchEnabled = true;
-    }
-  } catch (error) {
-    console.error('Torch control failed:', error);
-    alert('Torch not available on this device');
-  }
-});
-```
+Use `enableTorch()` and `disableTorch()` while the track is active.
+Browsers can ignore unsupported constraints. See the
+[torch toggle example](../how-to-guides/camera-settings.md) for capability checks
+and how to read back the reported state.
 
 ## Advanced Camera Control {#advanced-camera-control}
 
-For advanced camera control (zoom, focus, etc.), use the MediaStreamTrack API:
-
-```javascript
-const track = Quagga.CameraAccess.getActiveTrack();
-const capabilities = track.getCapabilities();
-
-// Check if zoom is supported
-if (capabilities.zoom) {
-  console.log('Zoom range:', capabilities.zoom.min, '-', capabilities.zoom.max);
-
-  // Apply zoom
-  await track.applyConstraints({
-    advanced: [{ zoom: 2.0 }]
-  });
-}
-```
+Use `getZoomRange()`, `getZoom()` and `setZoom()` as shown in the
+[zoom slider example](../how-to-guides/camera-settings.md). For additional
+controls such as focus, access the track with `getActiveTrack()`.
 
 Read more: [MediaStreamTrack Capabilities](https://www.oberhofer.co/mediastreamtrack-and-its-capabilities)
 

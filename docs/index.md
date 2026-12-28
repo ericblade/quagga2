@@ -39,6 +39,7 @@ Step-by-step lessons to help you learn by doing. Perfect if you're just getting 
 Practical guides for accomplishing specific goals. Use these when you have a problem to solve.
 
 - [Configure Barcode Readers](how-to-guides/configure-readers.md) - Select which barcode types to scan
+- [Control the Camera Torch and Zoom](how-to-guides/camera-settings.md) - Check the active camera and add live controls
 - [Optimize Performance](how-to-guides/optimize-performance.md) - Improve speed and accuracy
 - [Handle Difficult Barcodes](how-to-guides/handle-difficult-barcodes.md) - Deal with poor lighting, rotation, etc.
 - [Use Debug Flags](how-to-guides/use-debug-flags.md) - Enable diagnostic output

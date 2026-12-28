@@ -12,6 +12,9 @@ This guide provides techniques for improving barcode detection in challenging co
 
 ## Improving Detection {#improving-detection}
 
+For live scanning, try the [camera torch and zoom controls](camera-settings.md)
+when the label is poorly lit or too small in the preview.
+
 ### Adjust Patch Size {#adjust-patch-size}
 
 For small or distant barcodes, use a smaller patch size:
