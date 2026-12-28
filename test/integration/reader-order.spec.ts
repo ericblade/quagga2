@@ -39,9 +39,6 @@ describe('Priority Behavior with Multiple Readers', () => {
         // This test uses an EAN-8 barcode image (8 digits)
         // When ean_8_reader is listed first, it should decode as ean_8
         const config = {
-            inputStream: {
-                size: 640,
-            },
             locator: {
                 patchSize: 'large',
                 halfSample: true,
@@ -71,9 +68,6 @@ describe('Priority Behavior with Multiple Readers', () => {
         // so it will return null and the decoder will try the next reader.
         // This test demonstrates that reader order affects fallback behavior.
         const config = {
-            inputStream: {
-                size: 640,
-            },
             locator: {
                 patchSize: 'large',
                 halfSample: true,

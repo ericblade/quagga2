@@ -1,46 +1,40 @@
 import Quagga from '../../src/quagga';
 import { QuaggaJSConfigObject } from '../../type-definitions/quagga';
 import { expect } from 'chai';
-import { it as mochaIt } from 'mocha';
+import { it } from 'mocha';
 
-// Export our own 'it' with allowFail support
-export const it = Object.assign(
-    mochaIt,
-    {
-        allowFail: (title: string, callback: Function) => {
-            mochaIt(title, function() {
-                return Promise.resolve().then(() => {
-                    return callback.apply(this, arguments);
-                }).catch((err) => {
-                    console.trace('* error during test', title, err);
-                    this.skip();
-                });
-            });
-        }
-    }
-);
+export interface DecoderFixture {
+    name: string;
+    result: string;
+    format: string;
+    settings?: (halfSample: boolean) => Pick<QuaggaJSConfigObject, 'inputStream' | 'locator' | 'decoder'>;
+}
 
-export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testSet: Array<{ name: string, result: string, format: string, allowFailInNode?: boolean, allowFailInBrowser?: boolean }>, halfSampleLabel?: string, fixturePath?: string) {
+export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testSet: DecoderFixture[], halfSampleLabel?: string, fixturePath?: string) {
     const testLabel = halfSampleLabel ? `${name} (${halfSampleLabel})` : name;
     const actualFixturePath = fixturePath || name;
 
     describe(`Decoder ${testLabel}`, () => {
         testSet.forEach((sample) => {
-            // Use the flags on the test item as the authoritative source
-            const isBrowser = typeof window !== 'undefined';
-            const shouldAllowFail = isBrowser ? sample.allowFailInBrowser : sample.allowFailInNode;
-            const testFn = shouldAllowFail ? it.allowFail : it;
-            testFn(`decodes ${sample.name}`, async function() {
-                this.timeout(20000); // need to set a long timeout because laptops sometimes lag like hell in tests when they go low power
-                const thisConfig = {
+            if (!sample.result) {
+                throw new Error(`Missing expected barcode for ${actualFixturePath}/${sample.name}. `
+                    + 'Use runNoCodeTest for negative cases.');
+            }
+            it(`decodes ${sample.name}`, async function() {
+                this.timeout(20000);
+                const isBrowser = typeof window !== 'undefined';
+                const settings = sample.settings?.(config.locator?.halfSample ?? false);
+                const result = await Quagga.decodeSingle({
                     ...config,
+                    inputStream: { ...config.inputStream, ...settings?.inputStream },
+                    locator: { ...config.locator, ...settings?.locator },
+                    decoder: { ...config.decoder, ...settings?.decoder },
                     src: `${isBrowser ? '/' : ''}test/fixtures/${actualFixturePath}/${sample.name}`,
-                };
-                const result = await Quagga.decodeSingle(thisConfig);
+                });
 
-                // // console.warn(`* Expect result ${JSON.stringify(result)} to be an object`);
-                expect(result).to.be.an('Object');
-                expect(result.codeResult).to.be.an('Object');
+                const boxes = result?.boxes?.length ?? 0;
+                const reason = boxes ? `No decode from ${boxes} candidate ${boxes === 1 ? 'box' : 'boxes'}` : 'No candidate boxes';
+                expect(result?.codeResult, reason).to.be.an('object');
                 expect(result.codeResult.code).to.equal(sample.result);
                 expect(result.codeResult.format).to.equal(sample.format);
                 expect(Quagga.canvas).to.be.an('Object');
@@ -55,7 +49,7 @@ export function runDecoderTest(name: string, config: QuaggaJSConfigObject, testS
 export function runDecoderTestBothHalfSample(
     name: string,
     configGenerator: (halfSample: boolean) => QuaggaJSConfigObject,
-    testSet: Array<{ name: string, result: string, format: string, allowFailInNode?: boolean, allowFailInBrowser?: boolean }>,
+    testSet: DecoderFixture[],
     fixturePath?: string
 ) {
     describe(`Decoder ${name} (both halfSample configurations)`, () => {
@@ -92,10 +86,7 @@ export function runNoCodeTest(name: string, config: QuaggaJSConfigObject, testSe
 
 export function generateConfig(configOverride: QuaggaJSConfigObject = {}) {
     const config: QuaggaJSConfigObject = {
-        inputStream: {
-            size: 640,
-            ...configOverride.inputStream,
-        },
+        inputStream: { ...configOverride.inputStream },
         locator: {
             patchSize: 'medium',
             halfSample: true,

@@ -30,16 +30,25 @@ See [How Barcode Localization Works](how-barcode-localization-works.md) for deta
 
 ### 3. Decoding {#decoding}
 
-1. **Scanline extraction**: Sample pixels along detected barcode
-2. **Pattern matching**: Match bar/space patterns to barcode format
-3. **Character decoding**: Convert patterns to characters
-4. **Checksum validation**: Verify barcode integrity
+1. Sample grayscale pixels along a line crossing a candidate barcode.
+2. Use the current [scanline processor](../reference/configuration.md#decoder-scanline-processors) to convert the grayscale values into a binary pattern.
+3. Ask the configured readers to decode the pattern in order, including any format-specific checks.
+4. If the pass finds no code, try the next offset or processor on the same regions.
+5. If all processors miss, repeat the search with the next configured [scan-line extension](../reference/configuration.md#decoder-scanline-extensions).
 
 ## Key Algorithms {#key-algorithms}
 
 ### Otsu's Method {#otsus-method}
 
-Automatic threshold selection for binarization. Adapts to varying lighting conditions by analyzing the image histogram.
+Otsu chooses a brightness cutoff by separating pixels into dark and light groups.
+The locator counts brightness levels across the image or within patches.
+The decoder normally tries adaptive and midpoint thresholds. You can also
+select `"otsu"` to choose one cutoff from the brightness of the pixels on
+each scan line. Changing the decoder processor leaves the locator unchanged.
+
+For example, on the Honda VIN fixture (`code_39_vin/image-007.jpg`) at the
+default 800-pixel size, Otsu reads the printed VIN in Node and the browser
+with either `halfSample` setting. Adaptive and midpoint both miss it at that size.
 
 ### Connected Component Labeling {#connected-component-labeling}
 

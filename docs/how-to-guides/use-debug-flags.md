@@ -462,6 +462,13 @@ Quagga.init({
 
 **What it shows**: Displays the pattern data extracted from the barcode
 
+To compare patterns, set [`decoder.scanlineProcessors`](../reference/configuration.md#decoder-scanline-processors)
+to one pass at a time. For example, `[Quagga.ScanlineProcessors.midpoint(48)]`
+isolates the +48 cutoff. To see only the center line, set
+[`decoder.scanlineExtensions`](../reference/configuration.md#decoder-scanline-extensions)
+to `[{ extension: 0.10, slices: 1 }]`. With retries enabled the overlay can
+change on each pass.
+
 **When to use**:
 
 - Analyze pattern recognition issues

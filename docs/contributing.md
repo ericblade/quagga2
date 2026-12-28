@@ -85,14 +85,11 @@ npx ts-mocha -p test/tsconfig.json test/integration/decoders/ean_8.spec.ts
 
 **Adding Integration Tests**:
 
-When adding new test cases to decoder integration tests, tests should pass in both Node and browser
-environments by default. If a test is known to fail in a specific environment, mark it explicitly with:
-
-- `allowFailInNode: true` - Test can fail in Node without failing CI
-- `allowFailInBrowser: true` - Test can fail in browser without failing CI
-- Both flags - Test can fail in both environments
-
-See `test/integration/README.md` for complete details on the test failure marking system.
+Each positive decoder fixture must return the expected code and format in Node and the browser.
+If an image needs a different input size, locator patch size, or scan-line processor, specify it on
+that fixture. Keep both `locator.halfSample` cases covered. See the
+[integration test guide](https://github.com/ericblade/quagga2/blob/master/test/integration/README.md)
+for examples and troubleshooting.
 
 **Notes**:
 

@@ -31,6 +31,13 @@ External readers follow the **same priority rules** as built-in readers:
 2. **Position determines priority**: The reader's position in the `readers` array determines when it attempts to decode
 3. **First success wins**: The first reader to return a valid result is used
 
+External scan-line readers can see the same region again after an unsuccessful
+pass. The default [processor list](../reference/configuration.md#decoder-scanline-processors)
+uses adaptive thresholds first, then up to five midpoint passes for each
+[scan-line length](../reference/configuration.md#decoder-scanline-extensions).
+Each entry's `slices` count applies per processor and box. An empty processor
+list skips scan-line readers. Image-level readers receive the image separately.
+
 ### Example: Prioritizing External Readers {#prioritizing-external-readers}
 
 ```javascript

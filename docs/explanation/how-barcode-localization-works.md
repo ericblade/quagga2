@@ -27,7 +27,9 @@ The first step is converting the color image to binary (black and white). Instea
 
 ![Binary Image](../assets/binary.png)
 
-Otsu's method analyzes the image histogram and automatically separates foreground (barcode) from background, even with uneven lighting.
+Otsu's method counts the pixels at each brightness and chooses a cutoff between
+dark and light groups. The [locator threshold](../reference/configuration.md#locator-thresholding)
+can cover the whole image or individual patches.
 
 ### Step 2: Slicing into a Grid {#step-2-slicing-grid}
 
@@ -140,12 +142,16 @@ The bounding box now precisely outlines the barcode, including its rotation and 
 
 With the bounding box and orientation known, the decoder:
 
-1. Samples pixel intensities along scan lines within the box
-2. Detects transitions from black to white (edges of bars)
-3. Calculates bar widths
-4. Matches patterns against the selected barcode format(s)
-5. Validates checksums
+1. Samples pixel intensities along scan lines that cross the box and can [extend past its edges](../reference/configuration.md#decoder-scanline-extensions)
+2. Uses a [scanline processor](../reference/configuration.md#decoder-scanline-processors) to convert the grayscale samples into a binary pattern
+3. Passes the pattern to the configured barcode readers
+4. Checks whether the widths of consecutive runs of 1s and 0s match a supported barcode format
+5. Validates checksums where supported
 6. Returns the decoded data
+
+If no box yields a code, the decoder can try another brightness cutoff or
+processor on the same boxes. Changing processors cannot recover a region
+the locator missed.
 
 ## Why This Approach? {#why-this-approach}
 

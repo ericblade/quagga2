@@ -76,9 +76,51 @@ decoder: {
 }
 ```
 
+## Scan-line retries {#scan-line-retries}
+
+By default, the decoder tries adaptive thresholds first. A miss with
+candidate boxes can trigger up to five midpoint passes over the same boxes.
+Quagga reuses the grayscale samples between midpoint passes. Each offset
+repeats reader checks without repeating localization. Measure
+frames with unreadable candidates on the target device, especially with
+many readers. Set [`decoder.scanlineProcessors`](../reference/configuration.md#decoder-scanline-processors)
+to `["adaptive"]` and [`decoder.scanlineExtensions`](../reference/configuration.md#decoder-scanline-extensions)
+to `[0.1]` to limit the search to one pass. Each additional extension can
+repeat all processor and reader attempts on new scan lines. With the default
+processors and extensions, a complete miss can try 16 lines × 6 passes per box
+at the first length and 8 lines × 6 passes at each of the next two lengths.
+
+To reduce work on retries while keeping the first search intact, set
+`slices` on the retry entries. For example, the following configuration
+limits each processor to 16 lines initially and 4 per retry.
+
+```javascript
+decoder: {
+  scanlineExtensions: [
+    0.10,
+    { extension: 0.35, slices: 4 },
+    { extension: 0.40, slices: 4 }
+  ]
+}
+```
+
+Fewer lines can miss a readable part of a damaged or partly covered barcode.
+In the [live camera example](../examples/live_w_locator.html), start with
+**Adaptive only** under **Scan-line processors** and **10% only (16 lines)**
+under **Scan-line extensions and slices**. Switch the processors to the default
+to measure the effect of midpoint retries. Then try the longer extensions
+and compare the default slice counts with 8 or 16 lines at every length.
+Keep the labels, lighting and camera settings the same. Check decoded values
+as well as scan rate.
+
+The live example starts at 10 scans per second. Set **Scan limit (scans/sec)**
+to 60 when benchmarking. If both configurations reach that limit, the
+display refresh rate or the scan limit may hide differences in processing time.
+
 ## Processing Frequency {#processing-frequency}
 
-Limit scan rate to reduce CPU usage:
+Quagga defaults to [60 scans per second](../reference/configuration.md#frequency)
+for live camera input. Lower the rate to reduce CPU usage.
 
 ```javascript
 Quagga.init({

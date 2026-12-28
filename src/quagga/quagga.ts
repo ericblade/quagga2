@@ -256,21 +256,21 @@ export default class Quagga {
         }
     }
 
-    update = (): void => {
+    update = (): Promise<void> | void => {
         if (this.context.onUIThread) {
             const workersUpdated = QWorkers.updateWorkers(this.context.framegrabber);
             if (!workersUpdated) {
                 this.context.framegrabber.attachData(this.context.inputImageWrapper?.data);
                 if (this.context.framegrabber.grab()) {
                     if (!workersUpdated) {
-                        this.locateAndDecode();
+                        return this.locateAndDecode();
                     }
                 }
             }
         } else {
             this.context.framegrabber.attachData(this.context.inputImageWrapper?.data);
             this.context.framegrabber.grab();
-            this.locateAndDecode();
+            return this.locateAndDecode();
         }
     };
 
@@ -297,11 +297,11 @@ export default class Quagga {
         newFrame(performance.now());
     }
 
-    start(): void {
+    start(): Promise<void> | void {
         if (this.context.onUIThread && this.context.config?.inputStream?.type === 'LiveStream') {
             this.startContinuousUpdate();
         } else {
-            this.update();
+            return this.update();
         }
     }
 

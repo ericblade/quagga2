@@ -30,7 +30,7 @@
             <fieldset class="input-group">
                 <button class="stop">Stop</button>
             </fieldset>
-            <fieldset class="reader-config-group">
+            <fieldset class="reader-config-group" disabled>
                 <label>
                     <span>Barcode-Type</span>
                     <select name="decoder_readers">
@@ -47,6 +47,39 @@
                         <option value="2of5">Standard 2 of 5</option>
                         <option value="code_93">Code 93</option>
                         <option value="pharmacode">Pharmacode</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Scan-line processors</span>
+                    <select name="decoder_scanline-processors">
+                        <option value="default" selected>Adaptive → midpoint (default)</option>
+                        <option value="adaptive">Adaptive only</option>
+                        <option value="midpoint">Midpoint (5 offsets)</option>
+                        <option value="unshifted">Midpoint (offset 0 only)</option>
+                        <option value="reverse">Midpoint → adaptive</option>
+                        <option value="otsu">Otsu only</option>
+                        <option value="all">Adaptive → midpoint → Otsu</option>
+                        <option value="none">Skip scan-line decoding</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Scan-line extensions and slices</span>
+                    <select name="decoder_scanline-extensions">
+                        <option value="default" selected>10%, 35%, 40% (16/8/8)</option>
+                        <option value="dense">10%, 35%, 40% (16/16/16)</option>
+                        <option value="sparse">10%, 35%, 40% (8/8/8)</option>
+                        <option value="single">10% only (16 lines)</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Scan limit (scans/sec)</span>
+                    <select name="frequency">
+                        <option>1</option>
+                        <option>5</option>
+                        <option selected>10</option>
+                        <option>15</option>
+                        <option>30</option>
+                        <option>60</option>
                     </select>
                 </label>
                 <label>
@@ -97,6 +130,7 @@
         <ul class="thumbnails"></ul>
         <ul class="collector"></ul>
       </div>
+      <p id="scan-stats"></p>
       <div id="interactive" class="viewport"></div>
     </section>
           <footer>

@@ -476,6 +476,7 @@ export declare module Readers {
 }
 
 export interface QuaggaJSStatic {
+    ScanlineProcessors: typeof ScanlineProcessors;
     /**
      * This method initializes the library for a given
      * configuration config (see below) and invokes the callback when Quagga is
@@ -819,6 +820,28 @@ export interface QuaggaJSResultObject_CodeResult {
 
 export type InputStreamType = 'VideoStream' | 'ImageStream' | 'LiveStream';
 
+export type QuaggaJSScanlineFunction = (samples: {
+    line: number[];
+    min: number;
+    max: number;
+}) => { line: number[]; threshold?: number };
+
+export type QuaggaJSScanlineProcessor = 'adaptive' | 'midpoint' | 'otsu' | QuaggaJSScanlineFunction;
+
+export type QuaggaJSScanlineExtension = number | {
+    /** Fraction of the original line length to add at each end, from 0 to 1. */
+    extension: number;
+    /** Maximum lines per box per processor, including the center. Defaults to 16 first, then 8. */
+    slices?: number;
+};
+
+export declare const ScanlineProcessors: {
+    adaptive: QuaggaJSScanlineFunction;
+    /** Create one pass with a brightness offset from -255 to 255, defaulting to 0. */
+    midpoint(offset?: number): QuaggaJSScanlineFunction;
+    otsu: QuaggaJSScanlineFunction;
+};
+
 export interface QuaggaJSConfigObject {
     /**
      * The image path to load from, or a data url
@@ -928,14 +951,9 @@ export interface QuaggaJSConfigObject {
     numOfWorkers?: number;
 
     /**
-     * This top-level property controls the scan-frequency of the video-stream.
-     * It’s optional and defines the maximum number of scans per second.
-     * This renders useful for cases where the scan-session is long-running and
-     * resources such as CPU power are of concern.
-     *
-     * Note: This specifies a maximum, not an absolute rate. If the system cannot
-     * achieve the requested frequency due to CPU limitations or other factors,
-     * scans will occur as fast as the system allows.
+     * Maximum scans per second for live camera input. Omitting frequency
+     * or setting it to 0 selects 60. Display refresh rate and processing
+     * time can limit the actual rate. Does not affect decodeSingle().
      */
     frequency?: number;
 
@@ -953,6 +971,21 @@ export interface QuaggaJSConfigObject {
     };
 
     decoder?: {
+        /**
+         * Ordered fractions to add at each end, optionally paired with a positive integer slice count.
+         * A non-empty list replaces the defaults. Try the next entry only if every processor misses all boxes.
+         * @default [0.10, 0.35, 0.40]
+         */
+        scanlineExtensions?: QuaggaJSScanlineExtension[];
+
+        /**
+         * Ordered scan-line processors. Retry the same boxes with the next
+         * processor only when the current pass finds no code in any box.
+         * A supplied list replaces the defaults for all readers. An empty list skips scan-line decoding.
+         * @default ['adaptive', 'midpoint']
+         */
+        scanlineProcessors?: QuaggaJSScanlineProcessor[];
+
         /**
          * @default [ "code_128_reader" ]
          */

@@ -48,8 +48,11 @@ Located in `src/locator/`, responsible for finding barcode regions in images:
 
 Located in `src/decoder/`, handles barcode decoding:
 
-- **barcode_decoder.ts**: Coordinates decoding process
-- **readers/**: Individual reader implementations
+- **barcode_decoder.js** coordinates reader order and retries across candidate boxes.
+- **bresenham.js** samples grayscale lines.
+- **scanline_processors.js** resolves names and functions and supplies the built-in [scan-line processors](../reference/configuration.md#decoder-scanline-processors).
+- **scanline_extensions.js** validates [scan-line lengths and slice counts](../reference/configuration.md#decoder-scanline-extensions) and fills in omitted counts before decoding.
+- **src/reader/** contains individual reader implementations.
   - Each reader extends `BarcodeReader` base class
   - Implements format-specific pattern matching
 
