@@ -1,5 +1,58 @@
 // E2E tests for example pages
 describe('Example Pages E2E', () => {
+    describe('file_input.html', () => {
+        const processors = 'select[name="decoder_scanline-processors"]';
+        const extensions = 'select[name="decoder_scanline-extensions"]';
+        const fixture = 'test/fixtures/code_128/image-015.png';
+
+        beforeEach(() => {
+            cy.visit('http://localhost:8080/file_input.html');
+        });
+
+        it('uses the selected presets on upload and replaces or removes them on Rerun', () => {
+            cy.window().then((win: any) => {
+                cy.stub(win.Quagga, 'decodeSingle').as('decode');
+            });
+            cy.get(processors).select('all');
+            cy.get(extensions).select('dense');
+            cy.get('input[type=file]').selectFile(fixture);
+            cy.get('@decode').then((decode: any) => {
+                const decoder = decode.lastCall.args[0].decoder;
+                expect(decoder.scanlineProcessors).to.deep.equal(['adaptive', 'midpoint', 'otsu']);
+                expect(decoder.scanlineExtensions).to.deep.equal(
+                    [0.10, 0.35, 0.40].map(extension => ({ extension, slices: 16 })),
+                );
+            });
+
+            cy.get(processors).select('none');
+            cy.get(extensions).select('single');
+            cy.contains('button', 'Rerun').click();
+            cy.get('@decode').should('have.been.calledTwice').then((decode: any) => {
+                const decoder = decode.lastCall.args[0].decoder;
+                expect(decoder.scanlineProcessors).to.deep.equal([]);
+                expect(decoder.scanlineExtensions).to.deep.equal([0.10]);
+            });
+
+            cy.get(processors).select('default');
+            cy.get(extensions).select('default');
+            cy.contains('button', 'Rerun').click();
+            cy.get('@decode').should('have.been.calledThrice').then((decode: any) => {
+                const decoder = decode.lastCall.args[0].decoder;
+                expect(decoder).not.to.have.property('scanlineProcessors');
+                expect(decoder).not.to.have.property('scanlineExtensions');
+            });
+        });
+
+        it('decodes a local image using the midpoint factory preset', () => {
+            // This horizontal barcode fits inside the demo's center scan area.
+            cy.get('input[name="locate"]').uncheck();
+            cy.get(processors).select('unshifted');
+            cy.get(extensions).select('sparse');
+            cy.get('input[type=file]').selectFile(fixture);
+            cy.get('#result_strip .code').should('have.text', 'München');
+        });
+    });
+
     describe('live_w_locator.html', () => {
         beforeEach(() => {
             cy.visit('http://localhost:8080/live_w_locator.html');

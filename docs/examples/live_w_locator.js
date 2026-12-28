@@ -236,13 +236,7 @@ $(function() {
                 return self.applySetting(setting, value);
             }
             if (path === 'decoder.scanlineProcessors' || path === 'decoder.scanlineExtensions') {
-                // Replace the whole list so shorter presets don't keep earlier retries.
-                var key = path.split('.')[1];
-                if (value === undefined) {
-                    delete self.state.decoder[key];
-                } else {
-                    self.state.decoder[key] = value;
-                }
+                ScanlinePresets.set(self.state.decoder, path, value);
             } else if (path === 'inputStream.constraints' && value && typeof value === 'object' && 'deviceId' in value && Object.keys(value).length === 1) {
                 if (!self.state.inputStream) self.state.inputStream = {};
                 var dev = value.deviceId;
@@ -299,24 +293,6 @@ $(function() {
                 }
             },
             decoder: {
-                scanlineProcessors: function(value) {
-                    switch (value) {
-                    case 'default': return undefined;
-                    case 'unshifted': return [Quagga.ScanlineProcessors.midpoint(0)];
-                    case 'reverse': return ['midpoint', 'adaptive'];
-                    case 'all': return ['adaptive', 'midpoint', 'otsu'];
-                    case 'none': return [];
-                    default: return [value];
-                    }
-                },
-                scanlineExtensions: function(value) {
-                    if (value === 'default') return undefined;
-                    if (value === 'single') return [0.1];
-                    var slices = value === 'dense' ? 16 : 8;
-                    return [0.10, 0.35, 0.40].map(function(extension) {
-                        return { extension: extension, slices: slices };
-                    });
-                },
                 readers: function(value) {
                     if (value === 'ean_extended') {
                         return [{

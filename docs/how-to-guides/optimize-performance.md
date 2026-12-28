@@ -105,13 +105,15 @@ decoder: {
 ```
 
 Fewer lines can miss a readable part of a damaged or partly covered barcode.
-In the [live camera example](../examples/live_w_locator.html), start with
+In the [live camera example](../examples/live_w_locator.html) or the
+[file input example](../examples/file_input.html), start with
 **Adaptive only** under **Scan-line processors** and **10% only (16 lines)**
 under **Scan-line extensions and slices**. Switch the processors to the default
 to measure the effect of midpoint retries. Then try the longer extensions
 and compare the default slice counts with 8 or 16 lines at every length.
-Keep the labels, lighting and camera settings the same. Check decoded values
-as well as scan rate.
+For file input, click **Rerun** to compare decoded values on the same image.
+For live scanning, keep the labels, lighting and camera settings the same
+and check decoded values as well as scan rate.
 
 The live example starts at 10 scans per second. Set **Scan limit (scans/sec)**
 to 60 when benchmarking. If both configurations reach that limit, the
