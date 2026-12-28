@@ -2,14 +2,19 @@
 // samples to a scan-line processor to classify each pixel as light or dark.
 const Bresenham = {};
 
+// Use integer pixel coordinates. A tie is sampled in increasing x order.
+export function getScanAxis(x0, y0, x1, y1) {
+    return Math.abs(y1 - y0) > Math.abs(x1 - x0) ? 'y' : 'x';
+}
+
 /**
  * Scans a line of the given image from point p1 to p2 and returns a result object containing
  * gray-scale values (0-255) of the underlying pixels in addition to the min
  * and max values.
- * @param {Object} imageWrapper
+ * @param {{ data: ArrayLike<number>, size: { x: number } }} imageWrapper
  * @param {Object} p1 The start point {x,y}
  * @param {Object} p2 The end point {x,y}
- * @returns {line, min, max}
+ * @returns {{line: number[], min: number, max: number}}
  */
 Bresenham.getBarcodeLine = function (imageWrapper, p1, p2) {
     /* eslint-disable no-bitwise */
@@ -18,11 +23,12 @@ Bresenham.getBarcodeLine = function (imageWrapper, p1, p2) {
     let x1 = p2.x | 0;
     let y1 = p2.y | 0;
     /* eslint-disable no-bitwise */
-    const steep = Math.abs(y1 - y0) > Math.abs(x1 - x0);
+    const steep = getScanAxis(x0, y0, x1, y1) === 'y';
     let error;
     let y;
     let tmp;
     let x;
+    /** @type {number[]} */
     const line = [];
     const imageData = imageWrapper.data;
     const width = imageWrapper.size.x;
