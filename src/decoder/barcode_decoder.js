@@ -250,11 +250,12 @@ export default {
             if (!requiredMatches) {
                 return true;
             }
-            const ean = reader instanceof EANReader;
-            return confirmAdjacentLines(line, inputImageWrapper.size, result, requiredMatches, ean, (adjacent) => {
+            const decodeNeighbor = (adjacent) => {
                 const samples = scanlineProcessor(sampleLine(adjacent));
                 return reader.decodePattern(samples.line);
-            });
+            };
+            return confirmAdjacentLines(line, inputImageWrapper.size, result, requiredMatches,
+                decodeNeighbor, reader.constructor.adjacentLineOptions);
         }
 
         /**

@@ -118,6 +118,14 @@ export type BarcodeReaderType = string;
  */
 export type BarcodeReaderConstructor = new (config?: BarcodeReaderConfig, supplements?: Array<Readers.BarcodeReader>) => Readers.BarcodeReader;
 
+/** Geometry for a reader class that confirms reads on parallel lines. */
+export interface AdjacentLineOptions {
+    /** Move one pixel on the dominant axis (default) or one pixel in Euclidean distance. */
+    readonly spacing?: 'dominantAxis' | 'euclidean';
+    /** Allowed difference in start position after clipping, in samples. Defaults to zero. */
+    readonly startTolerance?: 0 | 1;
+}
+
 export interface BarcodeReaderConfig {
     /** Override the decoder count for this reader. Zero disables confirmation. */
     adjacentLineChecks?: number;
@@ -198,6 +206,7 @@ export declare module Readers {
         };
 
         static defaultAdjacentLineChecks: number;
+        static readonly adjacentLineOptions: AdjacentLineOptions;
 
         constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>);
 

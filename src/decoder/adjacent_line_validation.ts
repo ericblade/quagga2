@@ -1,4 +1,4 @@
-import type { QuaggaJSConfigObject } from '../../type-definitions/quagga';
+import type { AdjacentLineOptions, QuaggaJSConfigObject } from '../../type-definitions/quagga';
 import type { Barcode } from '../reader/barcode_reader';
 import clipScanline from './clip_scanline';
 
@@ -35,13 +35,14 @@ function firstSample(line: Line, axis: 'x' | 'y'): number {
 
 export function confirmAdjacentLines(
     line: Line, size: Point, result: Read, requiredMatches: number,
-    ean: boolean, decode: (adjacent: Line) => Read | null,
+    decode: (adjacent: Line) => Read | null,
+    { spacing = 'dominantAxis', startTolerance = 0 }: AdjacentLineOptions = {},
 ): boolean {
     const dx = line[1].x - line[0].x;
     const dy = line[1].y - line[0].y;
-    // Sample EAN/UPC at one-pixel intervals along the perpendicular. Preserve
-    // Pharmacode's spacing of one full pixel along the dominant offset axis.
-    const scale = ean ? Math.hypot(dx, dy) : Math.max(Math.abs(dx), Math.abs(dy));
+    // Both steps are perpendicular. At 45 degrees the components have magnitude
+    // 1 / sqrt(2) for a unit-distance step, or 1 for a dominant-axis step.
+    const scale = spacing === 'euclidean' ? Math.hypot(dx, dy) : Math.max(Math.abs(dx), Math.abs(dy));
     if (!scale) {
         return false;
     }
@@ -66,8 +67,7 @@ export function confirmAdjacentLines(
         }
         const removed = firstSample(adjacent, axis) - firstSample(shifted, axis);
         const expectedStart = removed ? result.start - removed : result.start;
-        // Pixel rounding can move the EAN/UPC guard by one sample.
-        if (neighbor.start === expectedStart || (ean && Math.abs(neighbor.start - expectedStart) <= 1)) {
+        if (neighbor.start === expectedStart || (startTolerance && Math.abs(neighbor.start - expectedStart) <= startTolerance)) {
             matches++;
             if (matches >= requiredMatches) {
                 return true;

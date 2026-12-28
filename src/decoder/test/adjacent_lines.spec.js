@@ -46,6 +46,7 @@ describe('Reader-requested neighboring scan lines', () => {
     it('uses the built-in reader defaults', () => {
         for (const Reader of [EANReader, EAN8Reader, UPCReader, UPCEReader]) {
             expect(Reader.defaultAdjacentLineChecks).to.equal(1);
+            expect(Reader.adjacentLineOptions).to.deep.equal({ spacing: 'euclidean', startTolerance: 1 });
         }
         expect(PharmacodeReader.defaultAdjacentLineChecks).to.equal(2);
         expect(Code128Reader.defaultAdjacentLineChecks).to.equal(0);
@@ -113,21 +114,41 @@ describe('Reader-requested neighboring scan lines', () => {
         }
     });
 
-    it('allows a one-sample start difference only for EAN and UPC', () => {
-        const line = [{ x: 10, y: 20 }, { x: 90, y: 30 }];
-        const size = { x: 100, y: 40 };
-        const shifted = () => ({ ...original, start: original.start + 1 });
-        expect(confirmAdjacentLines(line, size, original, 1, false, shifted)).to.equal(false);
-        expect(confirmAdjacentLines(line, size, original, 1, true, shifted)).to.equal(true);
-        expect(confirmAdjacentLines(line, size, original, 1, true, () => ({ ...original, start: 7 }))).to.equal(false);
+    it('keeps diagonal spacing independent of the start tolerance', () => {
+        const line = [{ x: 10, y: 10 }, { x: 20, y: 20 }];
+        const size = { x: 32, y: 32 };
+        for (const [spacing, step] of [['dominantAxis', 1], ['euclidean', Math.SQRT1_2]]) {
+            const shifted = ([point]) => {
+                expect(Math.abs(point.x - 10)).to.be.closeTo(step, 1e-10);
+                expect(Math.abs(point.y - 10)).to.be.closeTo(step, 1e-10);
+                return { ...original, start: original.start + 1 };
+            };
+            const first = sinon.stub().onFirstCall().callsFake(shifted);
+            expect(confirmAdjacentLines(line, size, original, 1, first, { spacing })).to.equal(false);
+            const options = { spacing, startTolerance: 1 };
+            expect(confirmAdjacentLines(line, size, original, 1, shifted, options)).to.equal(true);
+            const tooFar = () => ({ ...original, start: original.start + 2 });
+            expect(confirmAdjacentLines(line, size, original, 1, tooFar, options)).to.equal(false);
+        }
+    });
+
+    it('lets a custom reader allow a one-sample shift without changing spacing', () => {
+        class TolerantReader extends ScriptedReader {
+            static adjacentLineOptions = { startTolerance: 1 };
+        }
+        BarcodeDecoder.registerReader('tolerant_test_reader', TolerantReader);
+        const entry = scripted([{ ...original, start: original.start - 1 }], 1);
+        expect(create([entry]).decodeFromBoundingBox(box)).to.equal(null);
+        const tolerant = { ...entry, format: 'tolerant_test_reader' };
+        expect(create([tolerant]).decodeFromBoundingBox(box).codeResult).to.equal(original);
     });
 
     it('accounts for leading samples lost when clipping either scan direction', () => {
         const line = [{ x: -2, y: 10 }, { x: 30, y: 10 }];
         const size = { x: 32, y: 20 };
         const clipped = () => ({ ...original, start: original.start - 2 });
-        expect(confirmAdjacentLines(line, size, original, 1, false, clipped)).to.equal(true);
-        expect(confirmAdjacentLines(line.reverse(), size, original, 1, false, clipped)).to.equal(true);
+        expect(confirmAdjacentLines(line, size, original, 1, clipped)).to.equal(true);
+        expect(confirmAdjacentLines(line.reverse(), size, original, 1, clipped)).to.equal(true);
     });
 
     it('never counts a diagonal that rounds to the original pixels or another neighbor', () => {
@@ -140,7 +161,7 @@ describe('Reader-requested neighboring scan lines', () => {
             sampled.add(key);
             return original;
         };
-        expect(confirmAdjacentLines(line, size, original, 6, true, decode)).to.equal(false);
+        expect(confirmAdjacentLines(line, size, original, 6, decode, { spacing: 'euclidean' })).to.equal(false);
         expect(sampled.size).to.be.greaterThan(1);
     });
 

@@ -43,6 +43,18 @@ Set the reader class's static `defaultAdjacentLineChecks` to supply its default.
 The decoder setting overrides that default, and the individual reader config takes
 precedence over both. Whole-image calls to `decodeImage` skip this check.
 
+A reader class can also define static `adjacentLineOptions`. These options
+are independent of the number of matches required.
+
+- `spacing` controls the distance between parallel lines. The default
+  `"dominantAxis"` moves one pixel along the axis with the larger shift.
+  `"euclidean"` moves one pixel in total, even on a diagonal.
+- `startTolerance` is the permitted difference in start position after clipping.
+  Use `0` for an exact match (the default) or `1` to allow a one-sample shift.
+
+EAN and UPC use `{ spacing: "euclidean", startTolerance: 1 }` to account for
+rounding at the first guard bar. Pharmacode uses the stricter defaults.
+
 ### Example: Prioritizing External Readers {#prioritizing-external-readers}
 
 ```javascript

@@ -2,7 +2,7 @@
 /* eslint-disable class-methods-use-this */
 // eslint-disable-next-line import/no-cycle
 import { ImageWrapper } from 'quagga';
-import { QuaggaJSResultObject } from '../../type-definitions/quagga';
+import { AdjacentLineOptions, QuaggaJSResultObject } from '../../type-definitions/quagga';
 import ArrayHelper from '../common/array_helper';
 
 // for some reason this throws a shadow error on itself?!
@@ -81,6 +81,8 @@ export abstract class BarcodeReader {
 
     // Reader-specific adjacent-line validation threshold (0 => disabled)
     static defaultAdjacentLineChecks = 0;
+
+    static readonly adjacentLineOptions: AdjacentLineOptions = {};
 
     constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>) {
         this._row = [];
