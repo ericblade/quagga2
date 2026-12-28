@@ -608,6 +608,18 @@ export interface QuaggaJSStatic {
  * Used for accessing information about the active stream track and available video devices.
  */
 export interface QuaggaJSCameraAccess {
+    /** Whether the active camera supports switching its torch on and off. */
+    hasTorch(): boolean;
+    /** Reported torch state, or null if unavailable. */
+    getTorch(): boolean | null;
+    /** Whether the active camera exposes an adjustable zoom range. */
+    hasZoom(): boolean;
+    /** Adjustable zoom bounds and optional step, or null if unavailable. */
+    getZoomRange(): (MediaSettingsRange & { min: number; max: number }) | null;
+    /** Current zoom reported by the camera, or null if unavailable. */
+    getZoom(): number | null;
+    /** Request a camera zoom level. Does nothing without an active track. */
+    setZoom(zoom: number): Promise<void>;
     disableTorch(): Promise<void>;
     enableTorch(): Promise<void>;
     /**

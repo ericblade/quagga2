@@ -224,9 +224,44 @@ describe('Example Pages E2E', () => {
             });
         });
 
+        it('uses the active camera range and Quagga torch controls', () => {
+            cy.window().then((win: any) => {
+                const camera = win.Quagga.CameraAccess;
+                const track = win.MediaStreamTrack.prototype;
+                cy.stub(track, 'getCapabilities').returns({
+                    zoom: { min: 1, max: 4, step: 0.25 },
+                    torch: [true, false],
+                });
+                const settings = { ...camera.getActiveTrack().getSettings(), zoom: 1.5, torch: false };
+                cy.stub(track, 'getSettings').returns(settings);
+                cy.stub(track, 'applyConstraints').callsFake(async (constraints: any) => {
+                    Object.assign(settings, constraints.advanced[0]);
+                }).as('applyCamera');
+                cy.spy(camera, 'setZoom').as('setZoom');
+                cy.spy(camera, 'enableTorch').as('enableTorch');
+                cy.spy(camera, 'disableTorch').as('disableTorch');
+            });
+            cy.get('input[name="locate"]').uncheck();
+            const slider = 'input[name="settings_zoom"]';
+            cy.get(slider).should('be.visible').and('have.value', '1.5');
+            cy.get(slider).should('have.attr', 'step', '0.25');
+            cy.get(slider).invoke('val', '2.25').trigger('change');
+            cy.get('@setZoom').should('have.been.calledWith', 2.25);
+            cy.get('@applyCamera').should('have.been.calledWith', { advanced: [{ zoom: 2.25 }] });
+            cy.get('input[name="settings_torch"]').check();
+            cy.get('@enableTorch').should('have.been.calledOnce');
+            cy.get('input[name="settings_torch"]').uncheck();
+            cy.get('@disableTorch').should('have.been.calledOnce');
+        });
+
         it('hides zoom and torch controls when unsupported', () => {
-            // Labels wrap the inputs and are set to display:none when capability missing
-            cy.get('label:has(select[name="settings_zoom"])').should('have.css', 'display', 'none');
+            cy.window().then((win: any) => {
+                cy.stub(win.MediaStreamTrack.prototype, 'getCapabilities').returns({}).as('capabilities');
+            });
+            // Reopen the camera with neither capability advertised.
+            cy.get('input[name="locate"]').uncheck();
+            cy.get('@capabilities').should('have.been.called');
+            cy.get('label:has(input[name="settings_zoom"])').should('have.css', 'display', 'none');
             cy.get('label:has(input[name="settings_torch"])').should('have.css', 'display', 'none');
         });
     });

@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { describe, it } from 'mocha';
+import { afterEach, describe, it } from 'mocha';
 import sinon from 'sinon';
 import * as MediaDevices from '../../../common/mediaDevices';
 import Exception from '../../../quagga/Exception';
@@ -72,6 +72,99 @@ describe('CameraAccess (node)', () => {
                 expect(parsed.message).to.include('iOS');
                 expect(parsed.code).to.equal(-1);
             }
+        });
+    });
+
+    describe('camera controls', () => {
+        const sandbox = sinon.createSandbox();
+
+        async function openCamera(properties: Partial<MediaStreamTrack>) {
+            const track = { stop: sandbox.spy(), ...properties };
+            const stream = { getVideoTracks: () => [track] } as unknown as MediaStream;
+            sandbox.stub(MediaDevices, 'getUserMedia').resolves(stream);
+            await CameraAccess.request(null);
+        }
+
+        afterEach(async () => {
+            await CameraAccess.release();
+            sandbox.restore();
+        });
+
+        function expectUnavailable() {
+            expect(CameraAccess.hasZoom()).to.equal(false);
+            expect(CameraAccess.getZoomRange()).to.equal(null);
+            expect(CameraAccess.getZoom()).to.equal(null);
+            expect(CameraAccess.hasTorch()).to.equal(false);
+            expect(CameraAccess.getTorch()).to.equal(null);
+        }
+
+        it('handles missing and ended tracks without applying constraints', async () => {
+            expectUnavailable();
+            await CameraAccess.setZoom(2);
+            const applyConstraints = sandbox.stub().resolves();
+            await openCamera({
+                readyState: 'ended',
+                getCapabilities: sandbox.stub().returns({ zoom: { min: 1, max: 2 }, torch: true }),
+                getSettings: sandbox.stub().returns({ zoom: 1, torch: false }),
+                applyConstraints,
+            });
+            expectUnavailable();
+            await CameraAccess.setZoom(2);
+            expect(applyConstraints.callCount).to.equal(0);
+        });
+
+        it('handles browsers without capability or setting information', async () => {
+            await openCamera({});
+            expectUnavailable();
+        });
+
+        it('reads current settings separately from adjustable capabilities', async () => {
+            const getSettings = sandbox.stub().returns({ zoom: 1, torch: false });
+            const getCapabilities = sandbox.stub().returns({ torch: true, zoom: { min: 1, max: 4, step: 0.25 } });
+            await openCamera({ getSettings, getCapabilities });
+            expect(CameraAccess.hasTorch()).to.equal(true);
+            expect(CameraAccess.getTorch()).to.equal(false);
+            expect(CameraAccess.hasZoom()).to.equal(true);
+            expect(CameraAccess.getZoomRange()).to.deep.equal({ min: 1, max: 4, step: 0.25 });
+            expect(CameraAccess.getZoom()).to.equal(1);
+
+            getSettings.returns({ zoom: 2.25, torch: true });
+            getCapabilities.returns({ torch: [true, false], zoom: { min: 1, max: 3 } });
+            expect(CameraAccess.hasTorch()).to.equal(true);
+            expect(CameraAccess.getTorch()).to.equal(true);
+            expect(CameraAccess.getZoomRange()).to.deep.equal({ min: 1, max: 3 });
+            expect(CameraAccess.getZoom()).to.equal(2.25);
+            await CameraAccess.release();
+            expectUnavailable();
+        });
+
+        it('does not offer fixed controls or incomplete zoom ranges', async () => {
+            const getCapabilities = sandbox.stub();
+            await openCamera({ getCapabilities, getSettings: sandbox.stub().returns({}) });
+            [
+                {},
+                { torch: false, zoom: { min: 1, max: 1 } },
+                { torch: [false], zoom: { min: 1 } },
+                { torch: [true], zoom: { min: 3, max: 1 } },
+            ].forEach((capabilities) => {
+                getCapabilities.returns(capabilities);
+                expectUnavailable();
+            });
+        });
+
+        it('requests the supplied zoom and reads back the actual camera setting', async () => {
+            const applyConstraints = sandbox.stub().resolves();
+            await openCamera({ applyConstraints, getSettings: sandbox.stub().returns({ zoom: 1 }) });
+            await CameraAccess.setZoom(2.25);
+            expect(applyConstraints.firstCall.args).to.deep.equal([{ advanced: [{ zoom: 2.25 }] }]);
+            expect(CameraAccess.getZoom()).to.equal(1);
+        });
+
+        it('propagates zoom constraint failures', async () => {
+            const error = new Error('Camera unavailable');
+            await openCamera({ applyConstraints: sandbox.stub().rejects(error) });
+            const failure = await CameraAccess.setZoom(2).catch((err: unknown) => err);
+            expect(failure).to.equal(error);
         });
     });
 

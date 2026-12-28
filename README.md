@@ -490,6 +490,21 @@ Returns the label for the active video track
 
 Returns the MediaStreamTrack for the active video track
 
+## CameraAccess torch and zoom controls
+
+After opening a camera, use these methods to check which controls to show.
+See [Control the camera torch and zoom](docs/how-to-guides/camera-settings.md)
+for a toggle, a zoom slider and platform notes.
+
+| Method | Result |
+| --- | --- |
+| `hasTorch()` | Whether the camera can switch the torch on and off |
+| `getTorch()` | `true` for on, `false` for off, or `null` for unknown |
+| `hasZoom()` | Whether zoom is adjustable |
+| `getZoomRange()` | Minimum, maximum and optional step, or `null` |
+| `getZoom()` | Current zoom level, or `null` for unknown |
+| `setZoom(zoom)` | A promise for the requested zoom change |
+
 ## CameraAccess.disableTorch()
 
 Turns off Torch. (Camera Flash)  Resolves when complete, throws on error.  Does not work on iOS devices of at least version 16.4 and earlier.  May or may not work on later versions.

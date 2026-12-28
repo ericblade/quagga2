@@ -20,11 +20,8 @@ Practical advice for getting the best results with Quagga2.
 
 - Ensure even lighting across the barcode
 - Avoid harsh shadows or reflections
-- Enable torch/flash for dark environments:
-
-```javascript
-await Quagga.CameraAccess.enableTorch();
-```
+- In dim light, [turn on the camera torch](camera-settings.md). Check the active
+  camera for support first. Turn the light off if it creates glare.
 
 ## User Experience {#user-experience}
 
