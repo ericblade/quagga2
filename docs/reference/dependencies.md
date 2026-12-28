@@ -61,15 +61,6 @@ These packages contain code that is **imported by the source code** and **bundle
   - **Files**:
     - `src/input/input_stream/input_stream.ts` - `getPixels()` for image loading
 
-### Polyfills (Deprecated)
-
-- **`@babel/polyfill`** (^7.12.1)
-  - **Status**: ⚠️ **DEPRECATED** by Babel team
-  - **Purpose**: Legacy polyfill for ES6+ features
-  - **Current Usage**: Not directly imported in source code
-  - **Recommendation**: Should be removed in favor of `core-js` + `regenerator-runtime` or Babel's automatic polyfill injection
-  - **Migration Path**: Use `@babel/preset-env` with `useBuiltIns: 'usage'` and explicit `core-js@3`
-
 ---
 
 ## Build & Development Tools
@@ -131,7 +122,6 @@ These packages are **only used during build/development** and are **not bundled 
 
 ### Utilities
 
-- **`core-js`** (^3.46.0) - Modern JavaScript polyfills (used by Babel)
 - **`cross-env`** (^10.1.0) - Cross-platform environment variable setting
 
 ---
@@ -231,9 +221,8 @@ These are configured in `.ncurc.json` to prevent accidental upgrades via `npm-ch
 
 ### Known Issues
 
-1. **`@babel/polyfill` is deprecated** - Should migrate to `core-js@3` + `regenerator-runtime`
-2. **Old `mocha` version** - v5.2.0 is from 2018, may have unpatched vulnerabilities
-3. **Webpack 4** - No longer receives updates, consider upgrading to Webpack 5
+1. **Old `mocha` version** - v5.2.0 is from 2018, may have unpatched vulnerabilities
+2. **Webpack 4** - No longer receives updates, consider upgrading to Webpack 5
 
 ### Monitoring
 
@@ -263,9 +252,9 @@ grep -r "require('package-name')" src/
 
 A: `optionalDependencies` are packages that enhance functionality if available but aren't required (like `fsevents` for macOS file watching). `devDependencies` are required for development but not for using the published package.
 
-**Q: Can I remove `@babel/polyfill`?**
+**Does Quagga bundle Babel polyfills?**
 
-A: Yes, but carefully. It's deprecated and not directly imported anymore. Remove it from `package.json` and verify that `@babel/preset-env` is configured to polyfill features automatically via `core-js@3`. Test thoroughly in older browsers (IE11, older Safari) after removal.
+Quagga sets `useBuiltIns: false` in `.babelrc`. Babel still transforms JavaScript syntax. The previous `entry` setting required an explicit polyfill import, and Quagga had none. Removing `@babel/polyfill` and `core-js` from the development dependencies leaves the browser and Node bundles unchanged. Quagga still includes its own compatibility helpers from `src/common/typedefs.js`.
 
 **Q: Why can't I upgrade `chai` to version 5 or 6?**
 
