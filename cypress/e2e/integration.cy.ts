@@ -6,6 +6,7 @@ import '../../test/integration/integration.spec.ts';
 import '../../test/integration/reader-order.spec.ts';
 import '../../test/integration/scanline-processors.spec.ts';
 import '../../test/integration/scanline-extensions.spec.ts';
+import '../../test/integration/locate-false.spec.ts';
 
 // Decoders
 import '../../test/integration/decoders/2of5.spec.ts';
