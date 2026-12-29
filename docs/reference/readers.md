@@ -337,6 +337,11 @@ the Pharmacode in `test/fixtures/pharmacode/image-005.jpg` reads as `64`
 upright and `95` when rotated 180°. Show users which way to hold the package.
 The reader's `direction` field cannot tell you whether the package is upright.
 
+For patterns with both narrow and wide bars, the reader also checks the
+largest gap against the widest bar. This helps reject unrelated marks that
+look like a two-bar code. A single gap can pass a spacing consistency check
+because there are no other gaps to compare it with.
+
 Pharmacode has no check digit. To help reject partial reads, the decoder
 checks up to three parallel lines on each side of the original scan line.
 By default, two must agree on the value, start position and reading direction. A backward

@@ -38,6 +38,10 @@ const WIDE_BAR_THRESHOLD = 1.6;
 // Reduced from 0.4 to help with false positives, but allowing some tolerance
 const MAX_SPACE_VARIANCE = 0.35;
 
+// Laetus one-track Pharmacode, sections 1.2–1.3. Standard allows a 2.5 mm gap
+// and a 1.3 mm wide bar. Miniature has a smaller maximum ratio (1.65 / 0.9).
+const MAX_GAP_TO_WIDE_BAR = 2.5 / 1.3;
+
 // Minimum quiet zone requirement in barcode widths (pharmaceutical spec: 6mm min)
 // We use 1x narrow bar width as a minimum quiet zone
 const MIN_QUIET_ZONE_WIDTHS = 1;
@@ -478,6 +482,14 @@ class PharmacodeReader extends BarcodeReader {
                 if (Math.abs(b - c.avgW) > wideTolerance) { ok = false; break; }
             }
             if (!ok) continue;
+
+            // A lone gap always passes the uniformity test. Only mixed-width
+            // patterns give us an identifiable wide bar to compare it with.
+            // Allow one pixel of rounding in each measured width.
+            const maxGap = (Math.max(...c.wideBars) + 1) * MAX_GAP_TO_WIDE_BAR + 1;
+            if (spaces.some((space) => space > maxGap)) {
+                return null;
+            }
 
             // Accept first viable candidate (closest ratio)
             return { narrowWidth: c.avgN, wideRatio: c.matchedRatio };
