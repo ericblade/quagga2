@@ -1,6 +1,7 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
 import PharmacodeReader from '../pharmacode_reader';
+import type { BarcodeInfo } from '../barcode_reader';
 
 describe('Pharmacode inter-bar spacing', () => {
     function readPair(first: number, gap: number, second: number) {
@@ -29,5 +30,37 @@ describe('Pharmacode inter-bar spacing', () => {
 
     it('does not treat two narrow bars as a measured wide bar', () => {
         expect(readPair(13, 32, 13)).to.equal('3');
+    });
+});
+
+describe('Pharmacode bar width errors', () => {
+    function read(widths: number[], gap = 15) {
+        const row = new Array<number>(100).fill(0);
+        widths.forEach((width, index) => {
+            if (index) {
+                row.push(...new Array<number>(gap).fill(0));
+            }
+            row.push(...new Array<number>(width).fill(1));
+        });
+        row.push(...new Array<number>(100).fill(0));
+        const result = new PharmacodeReader().decodePattern(row);
+        const bars = result?.decodedCodes as BarcodeInfo[];
+        return { code: result?.code, bits: bars.map((bar) => bar.code), errors: bars.map((bar) => bar.error) };
+    }
+
+    it('uses the decoded classification for single-width patterns', () => {
+        expect(read([10, 10, 10])).to.deep.equal({ code: '7', bits: [0, 0, 0], errors: [0, 0, 0] });
+        expect(read([25, 25, 25])).to.deep.equal({ code: '14', bits: [1, 1, 1], errors: [0, 0, 0] });
+    });
+
+    it('measures deviations before smoothing can hide them', () => {
+        expect(read([10, 11, 10])).to.deep.equal({ code: '7', bits: [0, 0, 0], errors: [0, 0.1, 0] });
+    });
+
+    it('measures each wide bar relative to its expected width at either resolution', () => {
+        expect(read([10, 25, 10, 25]).errors).to.deep.equal([0, 0, 0, 0]);
+        const measured = read([10, 26, 10, 25]);
+        expect(measured).to.deep.equal({ code: '20', bits: [0, 1, 0, 1], errors: [0, 0.04, 0, 0] });
+        expect(read([20, 52, 20, 50], 30)).to.deep.equal(measured);
     });
 });

@@ -442,7 +442,9 @@ class PharmacodeReader extends BarcodeReader {
      * Extract all bar and space widths from the pattern.
      * Uses real-time quiet zone detection to stop extraction before reaching image edge.
      */
-    protected _extractBarsAndSpaces(startPos: number): { bars: number[], end: number, spaces: number[] } | null {
+    protected _extractBarsAndSpaces(startPos: number): {
+        bars: number[], end: number, rawBars: number[], spaces: number[],
+    } | null {
         const bars: number[] = [];
         const spaces: number[] = [];
 
@@ -575,7 +577,9 @@ class PharmacodeReader extends BarcodeReader {
         // Apply smoothing to reduce edge-detection jitter on colored barcodes
         const smoothedBars = smoothBarWidths(bars);
 
-        return { bars: smoothedBars, spaces, end: pos };
+        return {
+            bars: smoothedBars, rawBars: bars, spaces, end: pos,
+        };
     }
 
     /**
@@ -760,13 +764,17 @@ class PharmacodeReader extends BarcodeReader {
             // Soft fail - allow but note it
         }
 
-        // Build the decoded codes array for debugging/visualization
-        const decodedCodes: BarcodeInfo[] = bars.map((width) => ({
-            code: width > (Math.min(...bars) * WIDE_BAR_THRESHOLD) ? 1 : 0,
-            start: 0, // Could calculate actual positions if needed
-            end: 0,
-            error: 0,
-        }));
+        // Smoothing can hide width deviations. Compare the original measurements with the decoded pattern.
+        const decodedCodes: BarcodeInfo[] = extracted.rawBars.map((width, index) => {
+            const wide = decoded.pattern[index] === 'W';
+            const expectedWidth = ratioInfo.narrowWidth * (wide ? ratioInfo.wideRatio : 1);
+            return {
+                code: wide ? 1 : 0,
+                start: 0,
+                end: 0,
+                error: Math.abs(width - expectedWidth) / expectedWidth,
+            };
+        });
 
         return {
             code: value.toString(),
