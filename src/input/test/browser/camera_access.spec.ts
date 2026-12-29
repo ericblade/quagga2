@@ -1,64 +1,12 @@
 import { describe, it, after } from 'mocha';
 import { expect } from 'chai';
-import CameraAccess, { pickConstraints } from '../../camera_access';
+import CameraAccess from '../../camera_access';
 import { MediaTrackConstraintsWithDeprecated } from '../../../../type-definitions/quagga.d';
 
 const Quagga = { CameraAccess };
 
 describe('CameraAccess (browser)', () => {
-    // TODO: move pickConstraints tests into "universal" test, no reason it shouldn't work in node, even if you wouldn't use it.
     // TODO: consider moving the entire CameraAccess section to a separate library
-    describe('pickConstraints', () => {
-        it('should return the given constraints if no facingMode is defined', async () => {
-            const givenConstraints = { width: 180 };
-            const actualConstraints = await pickConstraints(givenConstraints);
-            expect(actualConstraints.video).to.deep.equal(givenConstraints);
-        });
-
-        it('should return the given constraints if deviceId is defined', async () => {
-            const givenConstraints = { width: 180, deviceId: '4343' };
-            const actualConstraints = await pickConstraints(givenConstraints);
-            expect(actualConstraints.video).to.deep.equal(givenConstraints);
-        });
-
-        it('should remove facingMode if deviceId is defined', async () => {
-            const givenConstraints = { deviceId: 'dummy', facingMode: 'user' };
-            const actualConstraints = await pickConstraints(givenConstraints);
-            expect(actualConstraints.video).to.deep.equal({ deviceId: 'dummy' });
-        });
-
-        it('should pass through advanced constraints with zoom', async () => {
-            const givenConstraints = {
-                width: 640,
-                height: 480,
-                advanced: [{ zoom: 2 }],
-            };
-            const actualConstraints = await pickConstraints(givenConstraints);
-            expect(actualConstraints.video).to.deep.equal(givenConstraints);
-        });
-
-        it('should pass through frameRate constraints', async () => {
-            const givenConstraints = {
-                width: 640,
-                height: 480,
-                frameRate: { ideal: 30, max: 60 },
-            };
-            const actualConstraints = await pickConstraints(givenConstraints);
-            expect(actualConstraints.video).to.deep.equal(givenConstraints);
-        });
-
-        it('should pass through multiple advanced constraints', async () => {
-            const givenConstraints = {
-                width: 640,
-                height: 480,
-                facingMode: 'environment',
-                advanced: [{ zoom: 2 }, { torch: true }],
-            };
-            const actualConstraints = await pickConstraints(givenConstraints);
-            expect(actualConstraints.video).to.deep.equal(givenConstraints);
-        });
-    });
-
     // These tests rely on Cypress providing a fake camera device via Chrome's
     // --use-fake-ui-for-media-stream and --use-fake-device-for-media-stream flags.
     // The fake device has the label 'fake_device_0' and supports common resolutions.

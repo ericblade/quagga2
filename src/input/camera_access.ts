@@ -76,16 +76,13 @@ function deprecatedConstraints(videoConstraints: MediaTrackConstraintsWithDeprec
     return normalized;
 }
 
-// TODO: #192 I don't think there's any good reason pickConstraints should return a Promise,
-// I think it was just that way so it could be chained to other functions that did return a Promise.
-// That's not necessary with async functions being a thing, so that should be fixed.
-export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDeprecated = {}): Promise<MediaStreamConstraints> {
+export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDeprecated = {}): MediaStreamConstraints {
     const video = deprecatedConstraints(videoConstraints);
 
     if (video && video.deviceId && video.facingMode) {
         delete video.facingMode;
     }
-    return Promise.resolve({ audio: false, video });
+    return { audio: false, video };
 }
 
 /**
@@ -197,7 +194,7 @@ const QuaggaJSCameraAccess: CameraAccessType = {
     requestedVideoElement: null,
     async request(video: HTMLVideoElement | null, videoConstraints?: MediaTrackConstraintsWithDeprecated): Promise<any> {
         QuaggaJSCameraAccess.requestedVideoElement = video;
-        const newConstraints = await pickConstraints(videoConstraints);
+        const newConstraints = pickConstraints(videoConstraints);
         return initCamera(video, newConstraints);
     },
     release(): Promise<void> {
