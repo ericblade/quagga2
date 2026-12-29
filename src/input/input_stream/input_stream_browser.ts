@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+import { createError, ErrorCode } from '../../quagga/Exception';
 import ImageLoader from '../image_loader';
 import { XYSize, Point } from '../../../type-definitions/quagga.d';
 import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
@@ -191,13 +192,13 @@ const inputStreamFactory: InputStreamFactory = {
             return new Promise((resolve, reject) => {
                 try {
                     if (!baseUrl) {
-                        reject(new Error('Image source (src) is required in stream configuration'));
+                        reject(createError(ErrorCode.MISSING_IMAGE_SOURCE, 'Image source (src) is required in stream configuration'));
                         return;
                     }
                     ImageLoader.load(baseUrl, (imgs: Array<{ tags: any; img: HTMLImageElement}>) => {
                         try {
                             if (!imgs || imgs.length === 0 || !imgs[0] || !imgs[0].img) {
-                                reject(new Error('Image load failed'));
+                                reject(createError(ErrorCode.IMAGE_LOAD_FAILED, 'Image load failed'));
                                 return;
                             }
                             imgArray = imgs;

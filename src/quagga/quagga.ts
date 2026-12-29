@@ -1,3 +1,4 @@
+import { createError, ErrorCode } from './Exception';
 import { vec2 } from 'gl-matrix';
 import { QuaggaJSResultObject, QuaggaJSReaderConfig, BarcodeReaderConstructor } from '../../type-definitions/quagga.d';
 import Events from '../common/events';
@@ -70,16 +71,16 @@ export default class Quagga {
         // Check if init was aborted (e.g., by calling stop() during initialization)
         // This can happen in React StrictMode where components are mounted/unmounted rapidly
         if (this.context.initAborted) {
-            callback(new Error('Initialization was aborted'));
+            callback(createError(ErrorCode.INITIALIZATION_ABORTED, 'Initialization was aborted'));
             return;
         }
         if (!this.context.config) {
-            callback(new Error('Configuration not initialized'));
+            callback(createError(ErrorCode.NOT_INITIALIZED, 'Configuration not initialized'));
             return;
         }
         // Check if inputStream is properly initialized before proceeding
         if (!this.context.inputStream) {
-            callback(new Error('Input stream not initialized'));
+            callback(createError(ErrorCode.NOT_INITIALIZED, 'Input stream not initialized'));
             return;
         }
         BarcodeLocator.checkImageConstraints(this.context.inputStream, this.context.config?.locator);
@@ -119,7 +120,7 @@ export default class Quagga {
             return;
         }
         if (inputType === 'LiveStream' && !viewport) {
-            callback(new Error('LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.'));
+            callback(createError(ErrorCode.INVALID_TARGET, 'LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.'));
             return;
         }
         const { video, inputStream } = setupInputStream(inputType, viewport, InputStream);
@@ -138,7 +139,7 @@ export default class Quagga {
                     const message = err && typeof err === 'object' && 'message' in err
                         ? String((err as { message?: unknown }).message)
                         : String(err);
-                    callback(err instanceof Error ? err : new Error(message));
+                    callback(err instanceof Error ? err : createError(ErrorCode.IMAGE_LOAD_FAILED, message));
                 });
             }
             inputStream.addEventListener('canrecord', this.canRecord.bind(undefined, callback));

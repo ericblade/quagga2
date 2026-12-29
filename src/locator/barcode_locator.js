@@ -1,3 +1,4 @@
+import { createError, ErrorCode } from '../quagga/Exception';
 import { vec2, mat2 } from 'gl-matrix';
 import ImageWrapper from '../common/image_wrapper';
 import {
@@ -696,7 +697,7 @@ export default {
             return true;
         }
 
-        throw new Error(`Image dimensions do not comply with the current settings: Width (${
+        throw createError(ErrorCode.INVALID_IMAGE_DIMENSIONS, `Image dimensions do not comply with the current settings: Width (${
             width} )and height (${height
         }) must a multiple of ${patchSize.x}`);
     },

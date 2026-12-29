@@ -37,6 +37,7 @@ if (typeof Object.assign !== 'function') {
 'use strict';
 
         if (target === null) { // TypeError if undefined or null
+            // eslint-disable-next-line no-restricted-syntax -- Match native Object.assign on older browsers.
             throw new TypeError('Cannot convert undefined or null to object');
         }
 

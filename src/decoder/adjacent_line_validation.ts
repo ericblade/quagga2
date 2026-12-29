@@ -1,3 +1,4 @@
+import { configurationError } from '../quagga/Exception';
 import { getScanAxis } from './bresenham';
 import type { AdjacentLineOptions, QuaggaJSConfigObject } from '../../type-definitions/quagga';
 import type { Barcode } from '../reader/barcode_reader';
@@ -9,7 +10,7 @@ type Read = Pick<Barcode, 'code' | 'start' | 'direction'>;
 
 function checkCount(value: number | undefined, path: string): void {
     if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 6)) {
-        throw new TypeError(`${path}.adjacentLineChecks must be an integer from 0 to 6`);
+        throw configurationError(`${path}.adjacentLineChecks must be an integer from 0 to 6`);
     }
 }
 
