@@ -37,6 +37,11 @@ See [How Barcode Localization Works](how-barcode-localization-works.md) for deta
 5. If the pass finds no code, try the next offset or processor on the same regions.
 6. If all processors miss, repeat the search with the next configured [scan-line extension](../reference/configuration.md#decoder-scanline-extensions).
 
+With [multiple mode](../reference/configuration.md#decoder-multiple), each box
+gets its own attempts. Quagga keeps the first confirmed read for each box and
+then appends matches from all whole-image readers. In single mode, a confirmed
+scan-line read ends the search.
+
 ## Key Algorithms {#key-algorithms}
 
 ### Otsu's Method {#otsus-method}

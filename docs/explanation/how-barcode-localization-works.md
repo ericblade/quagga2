@@ -165,8 +165,9 @@ the locator missed.
 ### Refining a missed box {#refining-a-missed-box}
 
 With [`locator.refineOnMiss`](../reference/configuration.md#locator-refine-on-miss)
-enabled, Quagga can reconsider the patches in an existing box after a frame
-produces no read. Imagine a price label where a few letters connect a line
+enabled, Quagga can reconsider the patches in an undecoded box. In multiple
+mode this includes misses in frames where other boxes decoded successfully.
+Imagine a price label where a few letters connect a line
 of text to the barcode. Removing those patches from the group can bring
 the scan lines back across the bars.
 

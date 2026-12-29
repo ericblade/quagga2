@@ -668,7 +668,9 @@ readers: [
 ]
 ```
 
-**Important**: Readers are processed in the exact order specified. The first reader whose result passes any required confirmation wins. List most common/expected formats first for better performance and accuracy. See [Reader Priority](readers.md#reader-priority-and-order) for details.
+Quagga tries readers in the specified order within each stage. It tries scan
+lines first and runs whole-image readers if no box yields a confirmed read
+or [multiple mode](#decoder-multiple) is enabled.
 
 ### `decoder.scanlineExtensions` {#decoder-scanline-extensions}
 
@@ -705,9 +707,9 @@ When `slices` is omitted, the first entry gets 16 lines and later entries
 get 8, regardless of the extension value. For example, `[0.10, { extension:
 0.35, slices: 4 }]` tries up to 16 lines first and 4 on the retry.
 
-Quagga tries the next entry only if every processor misses every box.
-It reuses the boxes and starts again with the first processor. The first
-successful pass ends the search, even with `multiple: true`.
+By default Quagga tries the next length only if every processor misses every
+box. With `multiple: true`, each box advances independently. A new length
+starts again with the first processor.
 
 A supplied list replaces the defaults. Use `[0.10]` for one length or
 `[0]` to stop at the box edges. An empty list (`[]`) or an invalid entry
@@ -722,7 +724,7 @@ list **replaces the entire default list** in the order given.
 Use `["adaptive"]` for one pass per extension.
 
 Set `scanlineProcessors: []` to locate candidate boxes without trying to
-read their scan lines. With `locate: true` and `multiple: false`, a frame
+read their scan lines. With only scan-line readers, `locate: true` and `multiple: false`, a frame
 with candidates returns `result.boxes` and no `codeResult`. This is useful
 for drawing an overlay. Leave `scanlineExtensions` at its default.
 
@@ -735,9 +737,10 @@ const result = await Quagga.decodeSingle({
 const boxes = result?.boxes ?? [];
 ```
 
-With `multiple: true`, each candidate appears as an item with a `box` field.
-If localization finds no boxes, Quagga can still call readers that process
-the entire image directly.
+With `multiple: true`, each undecoded candidate appears as an item with a `box`
+field even when a whole-image reader succeeds. An empty processor list still allows
+[whole-image readers](../how-to-guides/external-readers.md#image-based-readers)
+to run, whether or not localization finds boxes.
 
 When a reader requires [confirmation on nearby lines](#decoder-adjacent-line-checks),
 Quagga uses the same processor and offset for the original line and its neighbors.
@@ -771,8 +774,8 @@ decoder: {
 In this example, Quagga tries the readers in order on each line. If the
 adaptive pass finds no code in any box, it tries up to six midpoint passes,
 then Otsu if needed. Retries skip image preparation and localization.
-With `multiple: true`, a match in any box prevents another pass for the
-entire frame. The first successful pass wins, even if its value is incorrect.
+With `multiple: true`, Quagga runs this sequence separately for each box.
+It stops retrying a box at its first confirmed result.
 
 #### Using functions and factories
 
@@ -844,7 +847,15 @@ See [Debug Flags Guide](../how-to-guides/use-debug-flags.md) for details.
 
 **Default**: `false`
 
-**Description**: When `true`, continues decoding after finding a barcode to detect multiple barcodes in a single image.
+When enabled, Quagga gives each candidate box its own scan-line processors,
+extensions and optional refinement. If the first box succeeds on the first
+line, a second box can still succeed on a later processor or a longer line.
+Quagga keeps the first confirmed result for each box.
+
+Quagga then runs every configured whole-image reader once, even if all boxes
+decoded or the locator found none. Matches follow the candidate entries in
+reader order. Quagga keeps duplicate values so your application can decide
+whether two reads represent the same physical label.
 
 **Example**:
 
@@ -855,7 +866,8 @@ decoder: {
 }
 ```
 
-**Result format**: When `true`, the result is an array of result objects:
+The result array can include undecoded boxes. Check for `codeResult` on
+each entry. Whole-image matches may have no `box`.
 
 ```javascript
 Quagga.onDetected(function(results) {
@@ -990,13 +1002,14 @@ Quagga.decodeSingle({
 ```
 
 Quagga keeps track of which patches formed each box. It tries the usual
-scan lines first. If **every** box fails to decode, it checks the grayscale
+scan lines first. If no code is found, it checks the grayscale
 pixels in those patches for parallel edges. When enough patches agree,
 Quagga fits a new box around them. The decoder gets one more pass over
 changed boxes using the same readers, scan-line settings and image.
 
 - With no boxes, there is nothing to refine. With `locate: false`, the option has no effect.
-- Any successful first read ends the search, even with `decoder.multiple: true`.
+- In single mode any confirmed read skips refinement. With `decoder.multiple: true`,
+  Quagga refines only boxes that missed, even if other boxes succeeded.
   A wrong value accepted by a reader also counts as a success.
 - Only successful retries replace their original boxes in the
   [result](api.md). Other boxes keep their positions and order.
@@ -1288,12 +1301,10 @@ Quagga.init({
 });
 
 Quagga.onDetected(function(results) {
-  // results is an array when multiple: true
-  console.log(`Found ${results.length} barcodes`);
-  results.forEach(r => {
-    if (r.codeResult) {
-      console.log("Code:", r.codeResult.code);
-    }
+  const matches = results.filter(item => item.codeResult);
+  console.log(`Got ${matches.length} reads, including duplicates`);
+  matches.forEach(item => {
+    console.log("Code:", item.codeResult.code);
   });
 });
 ```
