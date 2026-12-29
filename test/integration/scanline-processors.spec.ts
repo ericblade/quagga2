@@ -18,14 +18,14 @@ describe('Scan-line processor order', () => {
         });
     }
 
-    it('defaults to adaptive followed by all five midpoint passes', () => {
+    it('defaults to adaptive followed by all six midpoint passes', () => {
         expect(resolveScanlineProcessors()).to.deep.equal(resolveScanlineProcessors(['adaptive', 'midpoint']));
     });
 
     it('expands the named midpoint in order', () => {
         const thresholds = resolveScanlineProcessors(['midpoint']).map(process =>
             process({ line: [0, 200], min: 0, max: 200 }).threshold);
-        expect(thresholds).to.deep.equal([100, 148, 164, 76, 116]);
+        expect(thresholds).to.deep.equal([100, 148, 164, 76, 116, 188]);
     });
 
     it('preserves functions, names and repeated factories in order', () => {

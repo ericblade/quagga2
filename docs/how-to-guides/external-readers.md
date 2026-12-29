@@ -33,7 +33,7 @@ External readers follow the **same priority rules** as built-in readers:
 
 External scan-line readers can see the same region again after an unsuccessful
 pass. The default [processor list](../reference/configuration.md#decoder-scanline-processors)
-uses adaptive thresholds first, then up to five midpoint passes for each
+uses adaptive thresholds first, then up to six midpoint passes for each
 [scan-line length](../reference/configuration.md#decoder-scanline-extensions).
 Each entry's `slices` count applies per processor and box. An empty processor
 list skips scan-line readers. Image-level readers receive the image separately.
