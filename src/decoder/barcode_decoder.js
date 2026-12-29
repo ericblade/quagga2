@@ -28,6 +28,7 @@
  *   config.decoder.readers = ['my_reader', 'ean_reader']; // my_reader tried first
  */
 
+import { createError, ErrorCode } from '../quagga/Exception';
 import ImageDebug from '../common/image_debug';
 import { BarcodeDirection } from '../reader/barcode_reader';
 import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
@@ -77,7 +78,7 @@ function validateReaders(readers) {
             : [reader?.format, ...(reader?.config?.supplements || [])];
         names.forEach((name) => {
             if (!Object.prototype.hasOwnProperty.call(READERS, name)) {
-                throw new Error(`Unknown barcode reader "${name}" in decoder.readers`);
+                throw createError(ErrorCode.UNKNOWN_READER, `Unknown barcode reader "${name}" in decoder.readers`);
             }
         });
     });
@@ -468,7 +469,7 @@ export default {
             },
             registerReader(name, reader) {
                 if (READERS[name]) {
-                    throw new Error('cannot register existing reader', name);
+                    throw createError(ErrorCode.DUPLICATE_READER, `cannot register existing reader ${name}`);
                 }
                 READERS[name] = reader;
             },

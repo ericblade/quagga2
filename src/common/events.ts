@@ -1,3 +1,5 @@
+import { createError, ErrorCode } from '../quagga/Exception';
+
 type EventName = string;
 
 interface Subscription {
@@ -58,7 +60,7 @@ export default (function EventInterface(): EventInterface {
         } else {
             subscription = callback;
             if (!subscription.callback) {
-                throw new Error('Callback was not specified on options');
+                throw createError(ErrorCode.MISSING_CALLBACK, 'Callback was not specified on options');
             }
         }
 

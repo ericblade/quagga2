@@ -1,3 +1,4 @@
+import { createError, ErrorCode } from './quagga/Exception';
 import merge from 'lodash/merge';
 import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
 import ImageWrapper from './common/image_wrapper';
@@ -83,7 +84,7 @@ const QuaggaJSStaticInterface = {
         }
         // If init() hasn't been completed, throw an error
         if (!_context.framegrabber) {
-            throw new Error('start() was called before init() completed. '
+            throw createError(ErrorCode.NOT_INITIALIZED, 'start() was called before init() completed. '
                 + 'Call init() first, or call start(config) to combine init and start.');
         }
         return instance.start();
@@ -202,6 +203,7 @@ const QuaggaJSStaticInterface = {
     get default() {
         return QuaggaJSStaticInterface;
     },
+    ErrorCode,
     Readers,
     ScanlineProcessors,
     CameraAccess,

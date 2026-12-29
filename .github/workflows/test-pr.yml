@@ -29,6 +29,8 @@ jobs:
         npm --version
     - name: ci install
       run: npm ci
+    - name: Check library error construction
+      run: npm run lint:errors
     - name: build
       run: npm run build --if-present
       env:

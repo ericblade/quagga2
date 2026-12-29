@@ -1,6 +1,7 @@
 // NOTE FOR ANYONE IN HERE IN THE FUTURE: This module is used when the module is built for use in Node.
 // Webpack.config.js explicitly REPLACES this module with the file called frame_grabber_browser when it is packing the Browser distribution.
 
+const { createError, ErrorCode } = require('../quagga/Exception');
 const CVUtils = require('../common/cv_utils');
 const Ndarray = require('ndarray');
 const Interp2D = require('ndarray-linear-interpolate').d2;
@@ -81,7 +82,7 @@ FrameGrabber.create = function (inputStream, canvas) {
         // targetImageArray must be equal to targetSize
         if (_targetImageArray.shape[0] !== _size.x
             || _targetImageArray.shape[1] !== _size.y) {
-            throw new Error('Shapes do not match!');
+            throw createError(ErrorCode.INVALID_IMAGE_DIMENSIONS, 'Shapes do not match!');
         }
 
         // 3. crop

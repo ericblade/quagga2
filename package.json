@@ -97,7 +97,8 @@
     "copy-dist-examples": "npx cpx \"dist/*\" \"docs/examples/dist\"",
     "build-old": "npm run check-types && npm run build:dev && npm run build:prod && npm run build:node",
     "watch": "npx cross-env BUILD_ENV=development webpack --watch",
-    "lint": "eslint src",
+    "lint": "npm run lint:errors && eslint src",
+    "lint:errors": "eslint --no-eslintrc --config configs/eslint.errors.cjs --ext .js,.ts src",
     "check-updates": "npx npm-check-updates --peer --loglevel verbose",
     "upgrade-deps": "npx npm-check-updates --peer --doctor --doctorTest \"npm run build-and-test\" --loglevel verbose"
   },

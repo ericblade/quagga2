@@ -486,7 +486,31 @@ export declare module Readers {
 
 }
 
+export interface QuaggaErrorCodes {
+    readonly CAMERA_UNAVAILABLE: -1;
+    readonly INVALID_CONFIGURATION: 1000;
+    readonly UNKNOWN_READER: 1001;
+    readonly DUPLICATE_READER: 1002;
+    readonly INVALID_TARGET: 1003;
+    readonly MISSING_CALLBACK: 1004;
+    readonly NOT_INITIALIZED: 2000;
+    readonly INITIALIZATION_ABORTED: 2001;
+    readonly UNSUPPORTED_STREAM: 2002;
+    readonly MISSING_IMAGE_SOURCE: 3000;
+    readonly IMAGE_LOAD_FAILED: 3001;
+    readonly IMAGE_DECODE_FAILED: 3002;
+    readonly INVALID_IMAGE_DIMENSIONS: 3003;
+    readonly CANVAS_UNAVAILABLE: 3004;
+    readonly MISSING_DEPENDENCY: 3005;
+}
+
+export interface QuaggaError extends Error {
+    cause?: unknown;
+    code: QuaggaErrorCodes[keyof QuaggaErrorCodes];
+}
+
 export interface QuaggaJSStatic {
+    readonly ErrorCode: QuaggaErrorCodes;
     ScanlineProcessors: typeof ScanlineProcessors;
     /**
      * This method initializes the library for a given

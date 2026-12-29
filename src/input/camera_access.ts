@@ -1,9 +1,9 @@
 // TODO: when this file was written years ago, HTMLMediaElement.play() did not return a useful value
 // to let us know when the video started playing.  Now, it does.  So, we shouldn't need to run this
 // odd waitForVideo() function that polls to see if the video has started.
+import { createError, ErrorCode } from '../quagga/Exception';
 import omit from 'lodash/omit';
 import { getUserMedia, enumerateDevices } from '../common/mediaDevices';
-import Exception from '../quagga/Exception';
 import type {
     MediaTrackConstraintsWithDeprecated,
     QuaggaJSCameraAccess as CameraAccessType,
@@ -26,7 +26,7 @@ function waitForVideo(video: HTMLVideoElement): Promise<void> {
                     window.setTimeout(checkVideo, 500);
                 }
             } else {
-                reject(new Exception('Unable to play video stream. Is webcam working?', -1)); // TODO: add error code
+                reject(createError(ErrorCode.CAMERA_UNAVAILABLE, 'Unable to play video stream. Is webcam working?'));
             }
             attempts--;
         }
