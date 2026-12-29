@@ -157,7 +157,13 @@ to go. The script exposes the library on the global namespace under `Quagga`.
 <script src="quagga.js"></script>
 ```
 
-You can get the `quagga.js` file in the following ways:
+For a prebuilt browser bundle, open [GitHub Releases](https://github.com/ericblade/quagga2/releases).
+Under **Assets**, download `ericblade-quagga2-<version>.tgz` if available.
+Extract the archive and copy `package/dist/quagga.js` or the smaller
+`package/dist/quagga.min.js` into your site. If you choose the minified
+bundle, use `src="quagga.min.js"` in the script tag above.
+
+You can also get the `quagga.js` file in the following ways:
 
 By [installing the npm module](https://github.com/ericblade/quagga2#npm) and copying the `quagga.js` file from the `dist` folder.
 
@@ -252,12 +258,9 @@ it's also possible to use docker-compose:
 
 *Note: when using Docker or docker-compose the build artifacts will end up in `dist/` as usual thanks to the bind-mount.*
 
-This npm script builds a non optimized version `quagga.js` and a minified
-version `quagga.min.js` and places both files in the `dist` folder.
-Additionally, a `quagga.map` source-map is placed alongside these files. This
-file is only valid for the non-uglified version `quagga.js` because the
-minified version is altered after compression and does not align with the map
-file any more.
+`npm run build` creates two browser bundles in `dist/`. The development
+bundle, `quagga.js`, includes an inline source map for debugging.
+The minified bundle, `quagga.min.js`, has no source map.
 
 ## <a name="WorkingWithDev">Working with a development version from another project</a>
 

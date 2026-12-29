@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
 
     steps:
     - uses: actions/checkout@v7
@@ -37,13 +38,45 @@ jobs:
         npx --yes rollingversions@3.5.0 publish
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Sync package files with the published release
+      id: release
+      shell: bash
+      run: |
+        # RollingVersions restores package.json after publishing. Use the tag
+        # it created on this commit, even if another release is now latest.
+        version=$(git ls-remote --tags --refs origin | awk -v sha="$GITHUB_SHA" '$1 == sha {sub(/^refs\/tags\//, "", $2); print $2}')
+        if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::Expected one release version tag on $GITHUB_SHA"
+          exit 1
+        fi
+        npm version "$version" --no-git-tag-version --ignore-scripts --allow-same-version
+        echo "version=$version" >> "$GITHUB_OUTPUT"
     - name: Copy dist to docs/examples/dist
       run: |
         npx cpx "dist/*" "docs/examples/dist"
-    - name: Commit and push updated examples
+    - name: Commit and push the release version and updated examples
       run: |
         git config user.name "github-actions[bot]"
         git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add package.json package-lock.json
         git add -f docs/examples/dist/*
-        git commit -m "Update docs/examples/dist with latest build" || echo "No changes to commit"
+        if git diff --cached --quiet; then exit 0; fi
+        git commit -m "Update package version and examples for ${{ steps.release.outputs.version }}"
         git push
+
+  # This job can be retried without publishing to npm again.
+  upload:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - name: Attach the published npm tarball to the GitHub release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        VERSION: ${{ needs.build.outputs.version }}
+      run: |
+        assets=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+        if grep -Fxq "ericblade-quagga2-$VERSION.tgz" <<< "$assets"; then exit 0; fi
+        tarball=$(npm pack "@ericblade/quagga2@$VERSION" --ignore-scripts --silent)
+        gh release upload "$VERSION" "$tarball" --repo "$GITHUB_REPOSITORY"
