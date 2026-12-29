@@ -25,11 +25,10 @@ Quagga.init({
 
 ## External Reader Priority {#external-reader-priority}
 
-External readers follow the **same priority rules** as built-in readers:
-
-1. **Registration first**: Call `Quagga.registerReader(name, ReaderClass)` before using the reader
-2. **Position determines priority**: The reader's position in the `readers` array determines when it attempts to decode
-3. **First success wins**: The first reader to return a valid result is used
+Register each external reader with `Quagga.registerReader(name, ReaderClass)`
+before adding it to `readers`. Quagga tries readers in array order within
+each stage. It tries scan lines first, then [whole-image readers](#image-based-readers)
+if no scan line produces a confirmed result or `multiple` is enabled.
 
 External scan-line readers can see the same region again after an unsuccessful
 pass. The default [processor list](../reference/configuration.md#decoder-scanline-processors)
@@ -182,7 +181,26 @@ class SimpleBarReader extends BarcodeReader {
 
 ## Image-Based Readers {#image-based-readers}
 
-For non-linear barcodes (like QR codes), implement `decodeImage()` instead:
+`decodePattern()` receives a single line of binary samples. If your reader
+needs pixels from several rows, as a QR reader does, implement `decodeImage()`.
+
+By default, Quagga calls `decodeImage()` when the locator finds no boxes or when all
+scan-line attempts fail, including any enabled locator refinement. With
+`locate: false`, Quagga first tries scan lines across the configured scan area.
+With [`multiple: true`](../reference/configuration.md#decoder-multiple),
+Quagga calls every configured image reader even when scan lines succeeded.
+Return one result or `{ barcodes: [first, second] }` for several matches.
+Quagga appends entries with a `codeResult` in reader order, including duplicates.
+For example, a QR reader can add a QR code next to a UPC that Quagga already
+read. Supply a `box` on each match if your reader knows the location.
+
+Each image reader gets at most one call per frame, in configured order.
+Return a result on success or `null` to try the next image reader. Quagga
+awaits asynchronous readers. The image wrapper contains grayscale pixels for
+the entire scan area, even when the locator found several candidate boxes.
+If all readers miss, the original boxes remain available in the processed result.
+
+For example, an image reader can delegate to an asynchronous method.
 
 ```javascript
 class MyImageReader extends BarcodeReader {

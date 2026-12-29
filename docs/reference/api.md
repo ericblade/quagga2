@@ -530,7 +530,7 @@ scan pattern, not payload lengths.
 
 With [`locator.refineOnMiss`](configuration.md#locator-refine-on-miss),
 `boxes` includes the refined outline for each successful retry. In multiple
-mode, `barcodes[i].box` and `boxes[i]` still describe the same candidate.
+mode, each candidate keeps its original position in the result array.
 A failed retry leaves the original outline in place.
 
 > **Note: `boxes` with `locate: false`**
@@ -602,7 +602,10 @@ Quagga.onDetected(function(result) {
 
 ### Using Multiple Barcode Detection {#multiple-barcode-detection}
 
-When `decoder.multiple` is `true`, results are returned as an array:
+With `decoder.multiple: true`, the result array starts with one entry per
+candidate box in locator order. Misses have a `box` but no `codeResult`.
+Whole-image matches follow in reader order and may omit `box`. Quagga keeps
+duplicates, including matches from different readers for the same symbol.
 
 ```javascript
 Quagga.init({

@@ -60,7 +60,7 @@ Quagga.init({
 
 ### Reader Priority and Order {#reader-priority-and-order}
 
-**Readers are processed in the exact order they appear in the `readers` array.** The first reader whose result passes any required [nearby line confirmation](configuration.md#decoder-adjacent-line-checks) wins.
+**Quagga follows the `readers` order within each stage, trying scan lines before whole-image decoding.** The first reader whose result passes any required [nearby line confirmation](configuration.md#decoder-adjacent-line-checks) wins.
 
 This allows you to prioritize certain formats over others when multiple formats might match the same barcode pattern:
 
@@ -76,7 +76,7 @@ decoder: {
 - Readers are processed sequentially, not in parallel
 - Some readers may return false positives for other formats
 - Example: EAN-13 and UPC-A/UPC-E share similar patterns and can clash
-- The first successful reader wins on each line. [Scan-line processors](configuration.md#decoder-scanline-processors) keep that order on every pass. A retry runs only if the previous pass found no code in any box.
+- The first successful reader wins on each line. [Scan-line processors](configuration.md#decoder-scanline-processors) keep that order on every pass. In multiple mode, retries continue independently for each undecoded box.
 
 **Best practice**: List your most commonly expected barcode types first for best accuracy and performance.
 
@@ -281,7 +281,10 @@ Quagga.init({
 
 ### External Reader Priority {#external-reader-priority}
 
-External readers follow the **same priority rules** as built-in readers. Once registered with `Quagga.registerReader()`, an external reader can be placed anywhere in the `readers` array, and its position determines when it attempts to decode relative to other readers:
+Quagga tries scan-line readers in `readers` order. If no scan line succeeds or
+the locator finds no boxes, it tries [whole-image readers](../how-to-guides/external-readers.md#image-based-readers)
+in the same order. With [`multiple: true`](configuration.md#decoder-multiple),
+it always tries all whole-image readers after the scan-line stage.
 
 ```javascript
 // Register external reader first
@@ -290,7 +293,7 @@ Quagga.registerReader('my_custom_reader', MyCustomReader);
 // Use in config - position determines priority
 Quagga.init({
   decoder: {
-    // External reader tried first, then built-in readers
+    // Try the external scan-line reader first
     readers: ['my_custom_reader', 'ean_reader', 'code_128_reader']
   }
 });
@@ -298,9 +301,7 @@ Quagga.init({
 
 **Key points:**
 - External readers must be registered via `registerReader()` before use
-- Their position in `readers` array determines decode priority
-- There is no automatic "internal first, external second" ordering
-- External readers interleave freely with built-in readers
+- Within each stage, external and built-in readers follow the same priority rules
 
 ### Creating Custom Readers {#creating-custom-readers}
 

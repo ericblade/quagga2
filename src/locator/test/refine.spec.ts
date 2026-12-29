@@ -59,9 +59,9 @@ describe('Locator refinement', () => {
         const sandbox = sinon.createSandbox();
         afterEach(() => sandbox.restore());
 
-        function setup(enabled = true) {
+        function setup(enabled = true, multiple = false) {
             const scanner = new Quagga();
-            scanner.context.config = { locate: true, locator: { refineOnMiss: enabled } };
+            scanner.context.config = { locate: true, locator: { refineOnMiss: enabled }, decoder: { multiple } };
             const original = [box, box.slice()];
             const refined = [[0, 0], [0, 8], [30, 8], [30, 0]];
             const locate = sandbox.stub(BarcodeLocator, 'locate').callsFake((groups) => {
@@ -70,12 +70,41 @@ describe('Locator refinement', () => {
             });
             const refine = sandbox.stub(BarcodeLocator, 'refine').returns([{ index: 1, box: refined }]);
             const decode = sandbox.stub().returns({ barcodes: original.map((item) => ({ box: item })) });
-            scanner.context.decoder = { decodeFromBoundingBoxes: decode, decodeFromImage: sandbox.stub() };
+            const image = sandbox.stub().resolves(null);
+            scanner.context.decoder = { decodeFromBoundingBoxes: decode, decodeFromImage: image };
             const publish = sandbox.stub(scanner, 'publishResult');
             return {
-                scanner, locate, refine, decode, publish, refined, original,
+                scanner, locate, refine, decode, image, publish, refined, original,
             };
         }
+
+        it('tries the image reader directly when localization finds no boxes', async () => {
+            const {
+                scanner, locate, decode, image, publish,
+            } = setup();
+            locate.returns(null);
+            const hit = { codeResult: { code: 'image' } };
+            image.resolves(hit);
+            await scanner.locateAndDecode();
+            expect(decode.called).to.equal(false);
+            expect(image.calledOnce).to.equal(true);
+            expect(publish.calledOnce).to.equal(true);
+            expect(publish.firstCall.args[0]).to.equal(hit);
+        });
+
+        it('tries image decoding once after refinement misses and keeps the image reader boxes', async () => {
+            const {
+                scanner, decode, image, publish,
+            } = setup();
+            const hit = { codeResult: { code: 'image' }, boxes: [box] };
+            image.resolves(hit);
+            await scanner.locateAndDecode();
+            expect(decode.calledTwice).to.equal(true);
+            expect(image.calledOnce).to.equal(true);
+            expect(image.calledAfter(decode)).to.equal(true);
+            expect(publish.calledOnce).to.equal(true);
+            expect(publish.firstCall.args[0]).to.deep.equal(hit);
+        });
 
         it('skips refinement with the option off', async () => {
             const { scanner, refine, locate } = setup(false);
@@ -84,11 +113,34 @@ describe('Locator refinement', () => {
             expect(refine.called).to.equal(false);
         });
 
-        it('skips refinement when any box succeeds', async () => {
-            const { scanner, refine, decode } = setup();
-            decode.returns({ barcodes: [{}, { codeResult: { code: 'first' } }] });
+        it('skips refinement after a single-mode hit', async () => {
+            const {
+                scanner, refine, decode, image,
+            } = setup();
+            decode.returns({ codeResult: { code: 'first' } });
             await scanner.locateAndDecode();
             expect(refine.called).to.equal(false);
+            expect(image.called).to.equal(false);
+        });
+
+        it('refines only missed boxes and appends image matches after the recovered boxes', async () => {
+            const {
+                scanner, decode, refine, image, publish, refined,
+            } = setup(true, true);
+            const first = { box, codeResult: { code: 'first' } };
+            const second = { box: refined, codeResult: { code: 'second' } };
+            const third = { codeResult: { code: 'third' } };
+            decode.onFirstCall().returns({ barcodes: [first, { box }] });
+            decode.onSecondCall().returns({ barcodes: [second] });
+            image.resolves({ barcodes: [third] });
+            await scanner.locateAndDecode();
+            expect(refine.firstCall.args[1]).to.deep.equal([[], [patch]]);
+            expect(decode.secondCall.args[0]).to.deep.equal([refined]);
+            expect(image.calledOnce).to.equal(true);
+            expect(publish.calledOnce).to.equal(true);
+            expect(publish.firstCall.args[0]).to.deep.equal({
+                boxes: [box, refined], barcodes: [first, second, third],
+            });
         });
 
         it('does not repeat a decode when no box changed', async () => {
@@ -100,24 +152,27 @@ describe('Locator refinement', () => {
 
         it('publishes the original boxes once if the retry misses', async () => {
             const {
-                scanner, decode, publish, original,
+                scanner, decode, image, publish, original,
             } = setup();
             const before = original.slice();
             await scanner.locateAndDecode();
             expect(decode.calledTwice).to.equal(true);
+            expect(image.calledOnce).to.equal(true);
             expect(publish.calledOnce).to.equal(true);
             expect(publish.firstCall.args[0]?.boxes).to.deep.equal(before);
+            expect(publish.firstCall.args[0]?.barcodes).to.deep.equal(before.map((item) => ({ box: item })));
         });
 
         [false, true].forEach((multiple) => {
             it(`updates only the recovered box with multiple=${multiple}`, async () => {
                 const {
-                    scanner, decode, publish, refined,
-                } = setup();
+                    scanner, decode, image, publish, refined,
+                } = setup(true, multiple);
                 const hit = { box: refined, codeResult: { code: 'retry' } };
                 decode.onSecondCall().returns(multiple ? { barcodes: [hit] } : hit);
                 await scanner.locateAndDecode();
                 expect(decode.secondCall.args[0]).to.deep.equal([refined]);
+                expect(image.called).to.equal(multiple);
                 expect(publish.calledOnce).to.equal(true);
                 const result = publish.firstCall.args[0];
                 expect(result?.boxes).to.deep.equal([box, refined]);

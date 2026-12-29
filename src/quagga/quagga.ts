@@ -245,26 +245,37 @@ export default class Quagga {
     }
 
     private async decodeBoxes(boxes: number[][][], groups?: LocatorPatch[][]) {
-        const { decoder, inputImageWrapper } = this.context;
-        const first = (await decoder.decodeFromBoundingBoxes(boxes)) || {};
-        if (!groups?.length || this.hasCodeResult(first)) return first;
+        const { config, decoder, inputImageWrapper } = this.context;
+        const first: QuaggaJSResultObject = await decoder.decodeFromBoundingBoxes(boxes) ?? {};
+        if (!groups?.length) return first;
 
-        const candidates = BarcodeLocator.refine(boxes, groups, inputImageWrapper);
+        // Empty groups skip refinement while preserving the original box indices.
+        let missed = groups;
+        const { barcodes } = first;
+        if (config?.decoder?.multiple && barcodes) {
+            missed = groups.map((group, i) => (barcodes[i].codeResult ? [] : group));
+            if (!missed.some((group) => group.length)) return first;
+        } else if (this.hasCodeResult(first)) {
+            return first;
+        }
+
+        const candidates = BarcodeLocator.refine(boxes, missed, inputImageWrapper);
         if (!candidates.length) return first;
 
-        const retry = await decoder.decodeFromBoundingBoxes(candidates.map(({ box }) => box));
+        const retry: QuaggaJSResultObject = await decoder.decodeFromBoundingBoxes(candidates.map(({ box }) => box));
         if (!this.hasCodeResult(retry)) return first;
 
         // The decoder returns the same box objects it received. Replace only
         // successful boxes, keeping the original indices in multiple mode.
-        if (!retry.barcodes) {
+        const recovered = retry.barcodes;
+        if (!recovered || !barcodes) {
             const match = candidates.find(({ box }) => box === retry.box);
             if (match) boxes[match.index] = match.box;
             return retry;
         }
         candidates.forEach(({ index, box }, i) => {
-            if (retry.barcodes[i].codeResult) {
-                first.barcodes[index] = retry.barcodes[i];
+            if (recovered[i].codeResult) {
+                barcodes[index] = recovered[i];
                 boxes[index] = box;
             }
         });
@@ -272,21 +283,28 @@ export default class Quagga {
     }
 
     async locateAndDecode(): Promise<void> {
-        const { config } = this.context;
+        const { config, inputImageWrapper } = this.context;
         const groups: LocatorPatch[][] | undefined = config?.locate && config.locator?.refineOnMiss ? [] : undefined;
         const boxes = this.getBoundingBoxes(groups);
+        let result: QuaggaJSResultObject | null = null;
         if (boxes) {
-            const decodeResult = await this.decodeBoxes(boxes, groups);
-            decodeResult.boxes = boxes;
-            this.publishResult(decodeResult, this.context.inputImageWrapper?.data);
-        } else {
-            const imageResult = await this.context.decoder.decodeFromImage(this.context.inputImageWrapper);
-            if (imageResult) {
-                this.publishResult(imageResult, this.context.inputImageWrapper?.data);
-            } else {
-                this.publishResult();
+            result = await this.decodeBoxes(boxes, groups);
+            result.boxes = boxes;
+        }
+
+        const multiple = config?.decoder?.multiple === true;
+        if (multiple || !result || !this.hasCodeResult(result)) {
+            const imageResult: QuaggaJSResultObject | null = await this.context.decoder
+                .decodeFromImage(inputImageWrapper);
+            if (multiple && result?.barcodes && imageResult?.barcodes) {
+                result.barcodes.push(...imageResult.barcodes);
+            } else if (imageResult) {
+                // Use the reader's own boxes when available.
+                result = boxes && !imageResult.boxes ? { ...imageResult, boxes } : imageResult;
             }
         }
+
+        this.publishResult(result, inputImageWrapper?.data);
     }
 
     update = (): Promise<void> | void => {
