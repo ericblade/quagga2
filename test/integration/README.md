@@ -72,8 +72,8 @@ actual and expected values. Check the printed digits and any supplement.
 Try changes on the affected image and rerun both environments. Node and the browser
 can sample pixels differently when resizing. Prefer shared settings where possible.
 For an example of a low-contrast fixture, see the Toyota label in
-[`code_39_vin.spec.ts`](decoders/code_39_vin.spec.ts). Its faint bars need a higher
-brightness cutoff, so the test selects `midpoint(88)`.
+[`code_39_vin.spec.ts`](decoders/code_39_vin.spec.ts). The default midpoint sequence now
+includes the +88 offset that helps Quagga read the faint bars in this image.
 
 ## Running Tests
 

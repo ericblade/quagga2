@@ -106,7 +106,7 @@ export const ScanlineProcessors = { adaptive, midpoint, otsu };
 
 const namedProcessors = new Map<string, QuaggaJSScanlineFunction[]>([
     ['adaptive', [adaptive]],
-    ['midpoint', [0, 48, 64, -24, 16].map(midpoint)],
+    ['midpoint', [0, 48, 64, -24, 16, 88].map(midpoint)],
     ['otsu', [otsu]],
 ]);
 

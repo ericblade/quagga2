@@ -642,7 +642,7 @@ barcode readers then attempt to decode.
 [`decoder.scanlineProcessors`](docs/reference/configuration.md#decoder-scanline-processors)
 sets the order in which Quagga tries processors. If the readers find no code
 on the adaptive pass, Quagga retries the same regions with midpoint offsets
-`[0, 48, 64, -24, 16]` in order. It stops after the first successful pass.
+`[0, 48, 64, -24, 16, 88]` in order. It stops after the first successful pass.
 
 [`decoder.scanlineExtensions`](docs/reference/configuration.md#decoder-scanline-extensions)
 controls how far each scan line extends beyond the candidate box and how

@@ -10,7 +10,7 @@ var ScanlinePresets = (function() {
         scanlineProcessors: {
             default: { label: 'Adaptive → midpoint (default)' },
             adaptive: { label: 'Adaptive only', value: ['adaptive'] },
-            midpoint: { label: 'Midpoint (5 offsets)', value: ['midpoint'] },
+            midpoint: { label: 'Midpoint (6 offsets)', value: ['midpoint'] },
             unshifted: { label: 'Midpoint (offset 0 only)', value: [Quagga.ScanlineProcessors.midpoint(0)] },
             reverse: { label: 'Midpoint → adaptive', value: ['midpoint', 'adaptive'] },
             otsu: { label: 'Otsu only', value: ['otsu'] },

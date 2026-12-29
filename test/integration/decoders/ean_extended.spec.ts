@@ -9,14 +9,11 @@ describe('EAN Extended Decoder Tests', () => {
         { 'name': 'image-002.jpg', 'result': '419871600890101', format: 'ean_13' },
         {
             name: 'image-003.jpg', result: '419871600890101', format: 'ean_13',
-            settings: halfSample => halfSample ? {} : { inputStream: { size: 640 }, locator: { patchSize: 'small' } },
+            settings: halfSample => halfSample ? {} : { locator: { patchSize: 'small' } },
         },
         { 'name': 'image-004.jpg', 'result': '978054466825652495', format: 'ean_13' },
         { 'name': 'image-005.jpg', 'result': '419664190890712', format: 'ean_13' },
-        {
-            name: 'image-006.jpg', result: '419056690690101', format: 'ean_13',
-            settings: halfSample => halfSample ? { locator: { patchSize: 'large' } } : {},
-        },
+        { name: 'image-006.jpg', result: '419056690690101', format: 'ean_13' },
         { 'name': 'image-007.jpg', 'result': '419204531290601', format: 'ean_13' },
         { 'name': 'image-008.jpg', 'result': '419871600890101', format: 'ean_13' },
         { 'name': 'image-009.jpg', 'result': '978054466825652495', format: 'ean_13' },

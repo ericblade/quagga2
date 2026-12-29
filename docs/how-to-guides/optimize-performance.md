@@ -93,7 +93,7 @@ decoder: {
 ## Scan-line retries {#scan-line-retries}
 
 By default, the decoder tries adaptive thresholds first. A miss with
-candidate boxes can trigger up to five midpoint passes over the same boxes.
+candidate boxes can trigger up to six midpoint passes over the same boxes.
 Quagga reuses the grayscale samples between midpoint passes. Each offset
 repeats reader checks without repeating localization. Measure
 frames with unreadable candidates on the target device, especially with
@@ -101,8 +101,8 @@ many readers. Set [`decoder.scanlineProcessors`](../reference/configuration.md#d
 to `["adaptive"]` and [`decoder.scanlineExtensions`](../reference/configuration.md#decoder-scanline-extensions)
 to `[0.1]` to limit the search to one pass. Each additional extension can
 repeat all processor and reader attempts on new scan lines. With the default
-processors and extensions, a complete miss can try 16 lines × 6 passes per box
-at the first length and 8 lines × 6 passes at each of the next two lengths.
+processors and extensions, a complete miss can try 16 lines × 7 passes per box
+at the first length and 8 lines × 7 passes at each of the next two lengths.
 
 To reduce work on retries while keeping the first search intact, set
 `slices` on the retry entries. For example, the following configuration

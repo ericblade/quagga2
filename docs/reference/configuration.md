@@ -753,8 +753,10 @@ image stream starts.
   each line. Quagga adds the current offset to that midpoint and limits the
   result to 0–255. Samples at or below the cutoff count as dark. Positive
   offsets classify more samples as dark and negative offsets classify fewer.
-  The name `"midpoint"` expands to offsets `[0, 48, 64, -24, 16]`. Each offset gets its
+  The name `"midpoint"` expands to offsets `[0, 48, 64, -24, 16, 88]`. Each offset gets its
   own pass over the candidate boxes, in order, until a pass finds a code.
+  The final +88 offset can help when faint bars are much lighter than the
+  darkest parts of a label.
 - `"otsu"` counts how often each brightness occurs on the line and chooses
   a cutoff that best separates the darker and lighter groups. It is opt-in.
   Check for false positives on your target formats before enabling it.
@@ -767,7 +769,7 @@ decoder: {
 ```
 
 In this example, Quagga tries the readers in order on each line. If the
-adaptive pass finds no code in any box, it tries up to five midpoint passes,
+adaptive pass finds no code in any box, it tries up to six midpoint passes,
 then Otsu if needed. Retries skip image preparation and localization.
 With `multiple: true`, a match in any box prevents another pass for the
 entire frame. The first successful pass wins, even if its value is incorrect.
