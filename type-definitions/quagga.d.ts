@@ -742,8 +742,14 @@ export interface QuaggaJSResultCollector {
      */
     create?(param: QuaggaJSResultCollector): QuaggaJSResultCollector;
 
-    getResults?(): QuaggaJSCodeResult[];
+    getResults?(): QuaggaJSCollectedResult[];
     willReadFrequently?: boolean;
+}
+
+export interface QuaggaJSCollectedResult {
+    codeResult: QuaggaJSCodeResult;
+    /** Image data URL included when capture is enabled. */
+    frame?: string;
 }
 
 /**
