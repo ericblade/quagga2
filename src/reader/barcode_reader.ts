@@ -206,6 +206,7 @@ export abstract class BarcodeReader {
         return counters;
     }
 
+    // Fill the caller’s reusable counter buffer so each symbol needs no new allocation.
     protected _toCounters(start: number, counters: Uint16Array | number[]) {
         const numCounters = counters.length;
         const end = this._row.length;

@@ -38,7 +38,7 @@ FrameGrabber.create = function (inputStream, canvas) {
     }
 
     /**
-     * Uses the given array as frame-buffer
+     * Write directly into the caller’s frame buffer. The decoder reads this same array after grab().
      */
     _that.attachData = function (data) {
         _data = data;

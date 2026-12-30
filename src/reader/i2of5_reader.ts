@@ -60,13 +60,19 @@ class I2of5Reader extends BarcodeReader {
             correction[1] = Math.max(Math.min(correction[1], correctionRatio), correctionRatioInverse);
             this.barSpaceRatio = correction;
             for (let i = 0; i < counter.length; i++) {
+                // eslint-disable-next-line no-param-reassign -- Normalize the existing counter buffer before matching.
                 counter[i] *= this.barSpaceRatio[i % 2];
             }
         }
         return super._matchPattern(counter, code);
     }
 
-    protected _findPattern(pattern: readonly number[], offset?: number, isWhite = false, tryHarder = false): BarcodePosition | null {
+    protected _findPattern(
+        pattern: readonly number[],
+        offset?: number,
+        startsWhite = false,
+        tryHarder = false,
+    ): BarcodePosition | null {
         const counter = new Array<number>(pattern.length).fill(0);
         let counterPos = 0;
         const bestMatch: BarcodePosition = {
@@ -77,14 +83,11 @@ class I2of5Reader extends BarcodeReader {
 
         const epsilon = this.AVG_CODE_ERROR;
 
-        isWhite = isWhite || false;
-        tryHarder = tryHarder || false;
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Zero also means find the first bar.
+        const scanStart = offset || this._nextSet(this._row);
+        let isWhite = startsWhite;
 
-        if (!offset) {
-            offset = this._nextSet(this._row);
-        }
-
-        for (let i = offset; i < this._row.length; i++) {
+        for (let i = scanStart; i < this._row.length; i++) {
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos]++;
             } else {

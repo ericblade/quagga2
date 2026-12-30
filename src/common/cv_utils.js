@@ -485,6 +485,7 @@ export function grayArrayFromContext(ctx, size, offset, array) {
 }
 
 export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, singleChannel = false) {
+    // Write directly into the caller’s grayscale buffer, which is reused between frames.
     function gray(offset) {
         if (canvasData[offset + 3] === 0) return 255;
         if (singleChannel) return canvasData[offset];
@@ -504,6 +505,7 @@ export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, sing
 }
 
 export function computeGray(imageData, outArray, config) {
+    // Write directly into the caller’s grayscale buffer, which is reused between frames.
     const l = (imageData.length / 4) | 0;
     const singleChannel = config && config.singleChannel === true;
 

@@ -180,8 +180,8 @@ class Code93Reader extends BarcodeReader {
         return true;
     }
 
-    public decode(row?: number[], start?: BarcodePosition | number | null): Barcode | null {
-        start = this._findStart();
+    public decode(): Barcode | null {
+        const start = this._findStart();
         if (!start) {
             return null;
         }

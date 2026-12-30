@@ -59,6 +59,7 @@ export function findTagsInBuffer(file, selectedTags = AvailableTags) {
     const exifTags = selectedTags.reduce((result, selectedTag) => {
         const exifTag = Object.keys(ExifTags).filter((tag) => ExifTags[tag] === selectedTag)[0];
         if (exifTag) {
+            // eslint-disable-next-line no-param-reassign -- Populate the local reducer accumulator in place.
             result[exifTag] = selectedTag;
         }
         return result;

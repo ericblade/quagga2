@@ -64,7 +64,12 @@ class EANReader extends BarcodeReader {
         super(merge({ supplements: [] }, config), supplements);
     }
 
-    protected _findPattern(pattern: readonly number[], offset: number, isWhite: boolean, tryHarder: boolean): BarcodePosition | null {
+    protected _findPattern(
+        pattern: readonly number[],
+        offset: number,
+        startsWhite: boolean,
+        tryHarder: boolean,
+    ): BarcodePosition | null {
         const counter = new Array<number>(pattern.length).fill(0);
         const bestMatch: BarcodePosition = {
             error: Number.MAX_VALUE,
@@ -72,12 +77,11 @@ class EANReader extends BarcodeReader {
             end: 0,
         };
         const epsilon = AVG_CODE_ERROR;
-        // console.warn('* findPattern', pattern, offset, isWhite, tryHarder, epsilon);
+        // console.warn('* findPattern', pattern, offset, startsWhite, tryHarder, epsilon);
         let counterPos = 0;
-        if (!offset) {
-            offset = this._nextSet(this._row);
-        }
-        for (let i = offset; i < this._row.length; i++) {
+        const scanStart = offset || this._nextSet(this._row);
+        let isWhite = startsWhite;
+        for (let i = scanStart; i < this._row.length; i++) {
             // console.warn(`* loop i=${offset} len=${this._row.length} isWhite=${isWhite} counterPos=${counterPos}`);
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos] += 1;
@@ -125,18 +129,15 @@ class EANReader extends BarcodeReader {
         let isWhite = !this._row[offset];
         let counterPos = 0;
 
-        if (!coderange) {
-            // console.warn('* decodeCode before length');
-            coderange = CODE_PATTERN.length;
-            // console.warn('* decodeCode after length');
-        }
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Zero also selects the full table.
+        const patternCount = coderange || CODE_PATTERN.length;
 
         for (let i = offset; i < this._row.length; i++) {
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos]++;
             } else {
                 if (counterPos === counter.length - 1) {
-                    for (let code = 0; code < coderange; code++) {
+                    for (let code = 0; code < patternCount; code++) {
                         const error = this._matchPattern(counter, CODE_PATTERN[code]);
                         bestMatch.end = i;
                         if (error < bestMatch.error!) {

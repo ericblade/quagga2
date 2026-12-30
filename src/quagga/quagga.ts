@@ -246,7 +246,10 @@ export default class Quagga {
         // successful boxes, keeping the original indices in multiple mode.
         if (!retry.barcodes) {
             const match = candidates.find(({ box }) => box === retry.box);
-            if (match) boxes[match.index] = match.box;
+            if (match) {
+                // eslint-disable-next-line no-param-reassign -- Publish the refined box in the original list.
+                boxes[match.index] = match.box;
+            }
             return retry;
         }
         const original = first.barcodes;
@@ -255,6 +258,7 @@ export default class Quagga {
         candidates.forEach(({ index, box }, i) => {
             if (recovered[i]?.codeResult) {
                 original[index] = recovered[i];
+                // eslint-disable-next-line no-param-reassign -- Keep the box aligned with its recovered barcode.
                 boxes[index] = box;
             }
         });

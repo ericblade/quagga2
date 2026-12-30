@@ -10,6 +10,8 @@ const Tracer = {
         const width = imageWrapper.size.x;
         let pos;
 
+        // The caller reads the updated coordinates and direction from this cursor after each step.
+        /* eslint-disable no-param-reassign */
         function trace(current, color, label, edgelabel) {
             let i;
             let y;
@@ -32,6 +34,8 @@ const Tracer = {
             }
             return false;
         }
+
+        /* eslint-enable no-param-reassign */
 
         function vertex2D(x, y, dir) {
             return {

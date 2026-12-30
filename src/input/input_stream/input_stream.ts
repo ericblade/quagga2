@@ -183,7 +183,7 @@ const inputStreamFactory: InputStreamFactory = {
 
             setInputStream(stream) {
                 _config = stream;
-                baseUrl = _config?.src || '';
+                baseUrl = _config?.src ?? '';
                 return loadImages().catch((err) => {
                     const shouldLog = typeof process !== 'undefined'
                         ? process.env.NODE_ENV !== 'test'

@@ -69,12 +69,15 @@ ImageLoader.load = function (directory, callback, offset, size, sequence, config
 };
 
 function addOnloadHandler(img, htmlImagesArray) {
+    // Install both handlers on the same image whose src is set by the loader.
+    /* eslint-disable no-param-reassign */
     img.onload = function () {
         htmlImagesArray.loaded(this);
     };
     img.onerror = function () {
         htmlImagesArray.loaded(this);
     };
+    /* eslint-enable no-param-reassign */
 }
 
 export default (ImageLoader);

@@ -28,7 +28,12 @@ class TwoOfFiveReader extends BarcodeReader {
 
     AVG_CODE_ERROR = 0.30;
 
-    protected _findPattern(pattern: readonly number[], offset: number, isWhite = false, tryHarder = false): BarcodeInfo | null {
+    protected _findPattern(
+        pattern: readonly number[],
+        offset: number,
+        startsWhite = false,
+        tryHarder = false,
+    ): BarcodeInfo | null {
         const counter = [];
         let counterPos = 0;
         const bestMatch = {
@@ -41,15 +46,14 @@ class TwoOfFiveReader extends BarcodeReader {
         let error = 0;
         const epsilon = this.AVG_CODE_ERROR;
 
-        if (!offset) {
-            offset = this._nextSet(this._row);
-        }
+        const scanStart = offset || this._nextSet(this._row);
+        let isWhite = startsWhite;
 
         for (let i = 0; i < pattern.length; i++) {
             counter[i] = 0;
         }
 
-        for (let i = offset; i < this._row.length; i++) {
+        for (let i = scanStart; i < this._row.length; i++) {
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos]++;
             } else {

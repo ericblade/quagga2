@@ -14,12 +14,14 @@ function adjustCanvasSize(canvas, targetSize, debug) {
         if (typeof ENV !== 'undefined' && ENV.development && debug?.showImageDetails) {
             console.log('WARNING: canvas-size needs to be adjusted');
         }
+        // eslint-disable-next-line no-param-reassign -- Resize the actual canvas used for frame capture.
         canvas.width = targetSize.x;
     }
     if (canvas.height !== targetSize.y) {
         if (typeof ENV !== 'undefined' && ENV.development && debug?.showImageDetails) {
             console.log('WARNING: canvas-size needs to be adjusted');
         }
+        // eslint-disable-next-line no-param-reassign -- Resize the actual canvas used for frame capture.
         canvas.height = targetSize.y;
     }
 }
@@ -61,7 +63,7 @@ FrameGrabber.create = function (inputStream, canvas) {
     }
 
     /**
-     * Uses the given array as frame-buffer
+     * Write directly into the caller’s frame buffer. The decoder reads this same array after grab().
      */
     _that.attachData = function (data) {
         _data = data;

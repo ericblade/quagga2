@@ -39,11 +39,12 @@ const QuaggaJSStaticInterface = {
      */
     /**
      * @param {QuaggaConfig} config
-     * @param {InitCallback | null} [cb]
+     * @param {InitCallback | null} [callback]
      * @param {ImageWrapper | null} [imageWrapper]
      * @param {Quagga} [quaggaInstance]
      */
-    init(config, cb, imageWrapper, quaggaInstance = instance) {
+    init(config, callback, imageWrapper, quaggaInstance = instance) {
+        let cb = callback;
         let promise;
         if (!cb) {
             promise = new Promise((resolve, reject) => {
@@ -63,15 +64,17 @@ const QuaggaJSStaticInterface = {
             cb(err);
             return promise;
         }
+        // Initialize the supplied scanner itself, including the separate instance used by decodeSingle.
+        const { context } = quaggaInstance;
         // Reset the initAborted flag when starting a new init
-        quaggaInstance.context.initAborted = false;
-        quaggaInstance.context.config = mergedConfig;
+        context.initAborted = false;
+        context.config = mergedConfig;
         // TODO #179: pending restructure in Issue #179, we are temp disabling workers
-        if (quaggaInstance.context.config.numOfWorkers > 0) {
-            quaggaInstance.context.config.numOfWorkers = 0;
+        if (context.config.numOfWorkers > 0) {
+            context.config.numOfWorkers = 0;
         }
         if (imageWrapper) {
-            quaggaInstance.context.onUIThread = false;
+            context.onUIThread = false;
             quaggaInstance.initializeData(imageWrapper);
             if (cb) {
                 cb();
@@ -81,9 +84,10 @@ const QuaggaJSStaticInterface = {
         }
         return promise;
     },
-    start(config, cb) {
+    start(config, callback) {
         // If config is provided, call init() then start()
         if (config) {
+            let cb = callback;
             let promise;
             if (!cb) {
                 promise = new Promise((resolve, reject) => {
@@ -168,20 +172,20 @@ const QuaggaJSStaticInterface = {
     drawScannerArea() {
         return instance.drawScannerArea();
     },
-    decodeSingle(config, resultCallback) {
+    decodeSingle(options, resultCallback) {
         const quaggaInstance = new Quagga();
-        config = merge({
+        const config = merge({
             inputStream: {
                 type: 'ImageStream',
                 sequence: false,
                 size: 800,
-                src: config.src,
+                src: options.src,
             },
-            numOfWorkers: (typeof ENV !== 'undefined' && ENV.development && config.debug) ? 0 : 1,
+            numOfWorkers: (typeof ENV !== 'undefined' && ENV.development && options.debug) ? 0 : 1,
             locator: {
                 halfSample: false,
             },
-        }, config);
+        }, options);
         // TODO #175: restructure worker support so that it will work with typescript using worker-loader
         // https://webpack.js.org/loaders/worker-loader/
         if (config.numOfWorkers > 0) {
