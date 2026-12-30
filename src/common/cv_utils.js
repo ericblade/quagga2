@@ -1,4 +1,3 @@
-/* eslint-disable no-mixed-operators */
 import { vec2, vec3 } from 'gl-matrix';
 import ArrayHelper from './array_helper';
 import Cluster2 from './cluster';
@@ -60,8 +59,8 @@ export function computeIntegralImage2(imageWrapper, integralWrapper) {
     }
 
     for (y = 1; y < height; y++) {
-        posA = y * width + 1;
-        posB = (y - 1) * width + 1;
+        posA = (y * width) + 1;
+        posB = ((y - 1) * width) + 1;
         posC = y * width;
         posD = (y - 1) * width;
         for (x = 1; x < width; x++) {
@@ -91,8 +90,8 @@ export function computeIntegralImage(imageWrapper, integralWrapper) {
     for (let v = 1; v < height; v++) {
         sum = 0;
         for (let u = 0; u < width; u++) {
-            sum += imageData[v * width + u];
-            integralImageData[((v) * width) + u] = sum + integralImageData[(v - 1) * width + u];
+            sum += imageData[(v * width) + u];
+            integralImageData[((v) * width) + u] = sum + integralImageData[((v - 1) * width) + u];
         }
     }
 }
@@ -169,8 +168,8 @@ export function otsuThresholdFromHistogram(hist) {
         if (p12 === 0) {
             p12 = 1;
         }
-        const m12 = moment1 * p2 - (totalMoment - moment1) * p1;
-        vet[k] = m12 * m12 / p12;
+        const m12 = (moment1 * p2) - ((totalMoment - moment1) * p1);
+        vet[k] = (m12 * m12) / p12;
     }
     return ArrayHelper.maxIndex(vet);
 }
@@ -201,7 +200,7 @@ export function computeBinaryImage(imageWrapper, integralWrapper, targetWrapper)
     const height = imageWrapper.size.y;
     const integralImageData = integralWrapper.data;
     let sum = 0; let v; let u; const kernel = 3; let A; let B; let C; let D; let avg; const
-        size = (kernel * 2 + 1) * (kernel * 2 + 1);
+        size = ((kernel * 2) + 1) * ((kernel * 2) + 1);
 
     // clear out top & bottom-border
     for (v = 0; v <= kernel; v++) {
@@ -221,13 +220,13 @@ export function computeBinaryImage(imageWrapper, integralWrapper, targetWrapper)
 
     for (v = kernel + 1; v < height - kernel - 1; v++) {
         for (u = kernel + 1; u < width - kernel; u++) {
-            A = integralImageData[(v - kernel - 1) * width + (u - kernel - 1)];
-            B = integralImageData[(v - kernel - 1) * width + (u + kernel)];
-            C = integralImageData[(v + kernel) * width + (u - kernel - 1)];
-            D = integralImageData[(v + kernel) * width + (u + kernel)];
+            A = integralImageData[((v - kernel - 1) * width) + (u - kernel - 1)];
+            B = integralImageData[((v - kernel - 1) * width) + (u + kernel)];
+            C = integralImageData[((v + kernel) * width) + (u - kernel - 1)];
+            D = integralImageData[((v + kernel) * width) + (u + kernel)];
             sum = D - C - B + A;
             avg = sum / (size);
-            targetData[v * width + u] = imageData[v * width + u] > (avg + 5) ? 0 : 1;
+            targetData[(v * width) + u] = imageData[(v * width) + u] > (avg + 5) ? 0 : 1;
         }
     }
 }
@@ -367,10 +366,10 @@ export function dilate(inImageWrapper, outImageWrapper) {
             yStart2 = v + 1;
             xStart1 = u - 1;
             xStart2 = u + 1;
-            sum = inImageData[yStart1 * width + xStart1] + inImageData[yStart1 * width + xStart2]
-            + inImageData[v * width + u]
-            + inImageData[yStart2 * width + xStart1] + inImageData[yStart2 * width + xStart2];
-            outImageData[v * width + u] = sum > 0 ? 1 : 0;
+            sum = inImageData[(yStart1 * width) + xStart1] + inImageData[(yStart1 * width) + xStart2]
+            + inImageData[(v * width) + u]
+            + inImageData[(yStart2 * width) + xStart1] + inImageData[(yStart2 * width) + xStart2];
+            outImageData[(v * width) + u] = sum > 0 ? 1 : 0;
         }
     }
 }
@@ -394,10 +393,10 @@ export function erode(inImageWrapper, outImageWrapper) {
             yStart2 = v + 1;
             xStart1 = u - 1;
             xStart2 = u + 1;
-            sum = inImageData[yStart1 * width + xStart1] + inImageData[yStart1 * width + xStart2]
-            + inImageData[v * width + u]
-            + inImageData[yStart2 * width + xStart1] + inImageData[yStart2 * width + xStart2];
-            outImageData[v * width + u] = sum === 5 ? 1 : 0;
+            sum = inImageData[(yStart1 * width) + xStart1] + inImageData[(yStart1 * width) + xStart2]
+            + inImageData[(v * width) + u]
+            + inImageData[(yStart2 * width) + xStart1] + inImageData[(yStart2 * width) + xStart2];
+            outImageData[(v * width) + u] = sum === 5 ? 1 : 0;
         }
     }
 }
@@ -489,14 +488,14 @@ export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, sing
     function gray(offset) {
         if (canvasData[offset + 3] === 0) return 255;
         if (singleChannel) return canvasData[offset];
-        return 0.299 * canvasData[offset] + 0.587 * canvasData[offset + 1] + 0.114 * canvasData[offset + 2];
+        return (0.299 * canvasData[offset]) + (0.587 * canvasData[offset + 1]) + (0.114 * canvasData[offset + 2]);
     }
 
     const stride = size.x * 4;
     let out = 0;
     for (let y = 0; y + 1 < size.y; y += 2) {
         for (let x = 0; x + 1 < size.x; x += 2) {
-            const top = y * stride + x * 4;
+            const top = (y * stride) + (x * 4);
             const bottom = top + stride;
             // eslint-disable-next-line no-param-reassign
             outArray[out++] = (gray(top) + gray(top + 4) + gray(bottom) + gray(bottom + 4)) / 4;
@@ -511,24 +510,26 @@ export function computeGray(imageData, outArray, config) {
 
     if (singleChannel) {
         for (let i = 0; i < l; i++) {
-            const alpha = imageData[i * 4 + 3];
+            const alpha = imageData[(i * 4) + 3];
             if (alpha === 0) {
                 // eslint-disable-next-line no-param-reassign
                 outArray[i] = 255; // Treat transparent pixels as white
             } else {
                 // eslint-disable-next-line no-param-reassign
-                outArray[i] = imageData[i * 4 + 0];
+                outArray[i] = imageData[(i * 4) + 0];
             }
         }
     } else {
         for (let i = 0; i < l; i++) {
-            const alpha = imageData[i * 4 + 3];
+            const alpha = imageData[(i * 4) + 3];
             if (alpha === 0) {
                 // eslint-disable-next-line no-param-reassign
                 outArray[i] = 255; // Treat transparent pixels as white
             } else {
                 // eslint-disable-next-line no-param-reassign
-                outArray[i] = 0.299 * imageData[i * 4 + 0] + 0.587 * imageData[i * 4 + 1] + 0.114 * imageData[i * 4 + 2];
+                outArray[i] = (0.299 * imageData[(i * 4) + 0])
+                    + (0.587 * imageData[(i * 4) + 1])
+                    + (0.114 * imageData[(i * 4) + 2]);
             }
         }
     }
@@ -589,7 +590,7 @@ export function hsv2rgb(hsv, rgb = [0, 0, 0]) {
     const s = hsv[1];
     const v = hsv[2];
     const c = v * s;
-    const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
     const m = v - c;
     let r = 0;
     let g = 0;

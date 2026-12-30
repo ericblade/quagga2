@@ -552,7 +552,7 @@ describe('CV Utils', () => {
                 const p2 = sum(k + 1, max, (i) => hist[i]);
                 const p12 = p1 * p2 || 1;
                 const m12 = sum(0, k, (i) => i * hist[i]) * p2 - sum(k + 1, max, (i) => i * hist[i]) * p1;
-                vet[k] = m12 * m12 / p12;
+                vet[k] = (m12 * m12) / p12;
             }
             return vet.indexOf(Math.max(...vet));
         }

@@ -298,7 +298,7 @@ describe('Rotated Pharmacode confirmation', () => {
     // Exercise the real Pharmacode reader with a known box. Two narrow bars
     // encode 3 in either direction, so rotating the image cannot change the value.
     function decodeAt(degrees, halfHeight = 12) {
-        const angle = degrees * Math.PI / 180;
+        const angle = (degrees * Math.PI) / 180;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
         const size = 2 * center;

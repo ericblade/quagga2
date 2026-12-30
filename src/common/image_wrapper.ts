@@ -187,8 +187,7 @@ class ImageWrapper implements SparseImageWrapper {
                 mu20 = label.m20 / label.m00 - centroidX * centroidX;
                 tmp = (mu02 - mu20) / (2 * mu11);
                 tmp = 0.5 * Math.atan(tmp) + (mu11 >= 0 ? PI_4 : -PI_4) + PI;
-                // eslint-disable-next-line no-mixed-operators
-                label.theta = (tmp * 180 / PI + 90) % 180 - 90;
+                label.theta = ((((tmp * 180) / PI) + 90) % 180) - 90;
                 if (label.theta < 0) {
                     label.theta += 180;
                 }

@@ -135,12 +135,12 @@ function boxFromPatches(patches) {
     }
 
     overAvg = axialMean(patches.map((p) => p.rad));
-    overAvg = (overAvg * 180 / Math.PI + 90) % 180 - 90;
+    overAvg = ((((overAvg * 180) / Math.PI) + 90) % 180) - 90;
     if (overAvg < 0) {
         overAvg += 180;
     }
 
-    overAvg = (180 - overAvg) * Math.PI / 180;
+    overAvg = ((180 - overAvg) * Math.PI) / 180;
     transMat = mat2.copy(mat2.create(), [Math.cos(overAvg), Math.sin(overAvg), -Math.sin(overAvg), Math.cos(overAvg)]);
 
     // iterate over patches and rotate by angle

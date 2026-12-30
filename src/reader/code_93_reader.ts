@@ -27,7 +27,7 @@ function toPattern(counters: Uint16Array): number {
     let pattern = 0;
 
     for (let i = 0; i < numCounters; i++) {
-        const normalized = Math.round(counters[i] * 9 / sum);
+        const normalized = Math.round((counters[i] * 9) / sum);
         if (normalized < 1 || normalized > 4) {
             return -1;
         }

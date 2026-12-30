@@ -72,7 +72,7 @@ describe('Skeletonizer', () => {
 
         it('should terminate when working image becomes empty', () => {
             // Create a single pixel - should erode away quickly
-            images[size * size / 2] = 1;
+            images[(size * size) / 2] = 1;
 
             expect(() => skeletonizer.skeletonize()).to.not.throw();
 
