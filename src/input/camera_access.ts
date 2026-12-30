@@ -3,7 +3,7 @@
 // odd waitForVideo() function that polls to see if the video has started.
 import omit from 'lodash/omit';
 import { getUserMedia, enumerateDevices } from '../common/mediaDevices';
-import Exception from '../quagga/Exception';
+import { createError, ErrorCode } from '../quagga/Exception';
 import type {
     MediaTrackConstraintsWithDeprecated,
     QuaggaJSCameraAccess as CameraAccessType,
@@ -26,7 +26,7 @@ function waitForVideo(video: HTMLVideoElement): Promise<void> {
                     window.setTimeout(checkVideo, 500);
                 }
             } else {
-                reject(new Exception('Unable to play video stream. Is webcam working?', -1)); // TODO: add error code
+                reject(createError(ErrorCode.CAMERA_UNAVAILABLE, 'Unable to play video stream. Is webcam working?'));
             }
             attempts--;
         }

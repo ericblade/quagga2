@@ -79,6 +79,8 @@ try {
 }
 ```
 
+Check for errors before calling `start()`. See [Error codes](#error-codes) for programmatic handling.
+
 **Target Element**:
 
 If no `target` is specified, Quagga looks for an element matching the CSS selector `#interactive.viewport` (for backwards compatibility).
@@ -527,7 +529,7 @@ scan pattern, not payload lengths.
 
 With [`locator.refineOnMiss`](configuration.md#locator-refine-on-miss),
 `boxes` includes the refined outline for each successful retry. In multiple
-mode, `barcodes[i].box` and `boxes[i]` still describe the same candidate.
+mode, each candidate keeps its original position in the result array.
 A failed retry leaves the original outline in place.
 
 > **Note: `boxes` with `locate: false`**
@@ -599,7 +601,10 @@ Quagga.onDetected(function(result) {
 
 ### Using Multiple Barcode Detection {#multiple-barcode-detection}
 
-When `decoder.multiple` is `true`, results are returned as an array:
+With `decoder.multiple: true`, the result array starts with one entry per
+candidate box in locator order. Misses have a `box` but no `codeResult`.
+Whole-image matches follow in reader order and may omit `box`. Quagga keeps
+duplicates, including matches from different readers for the same symbol.
 
 ```javascript
 Quagga.init({
@@ -808,6 +813,47 @@ document.querySelector('#stop').addEventListener('click', function() {
   Quagga.offProcessed();
 });
 ```
+
+## Error codes {#error-codes}
+
+Quagga assigns a numeric `code` to errors it creates. Compare it with the named
+constants on `Quagga.ErrorCode` so your application can handle errors even when the
+message changes. This works for exceptions, rejected promises and callback errors.
+
+```javascript
+try {
+  await Quagga.init(config);
+} catch (err) {
+  if (err?.code === Quagga.ErrorCode.UNKNOWN_READER) {
+    console.error('Check decoder.readers and plugin registration.', err.message);
+  } else {
+    throw err;
+  }
+}
+```
+
+| Constant | Code | Meaning |
+| --- | ---: | --- |
+| `CAMERA_UNAVAILABLE` | -1 | Camera APIs are unavailable or the video stream failed to start. |
+| `INVALID_CONFIGURATION` | 1000 | Invalid scan-line or adjacent-line settings. The error is a `TypeError`. |
+| `UNKNOWN_READER` | 1001 | A requested reader or supplement is unregistered. |
+| `DUPLICATE_READER` | 1002 | The decoder rejected a duplicate registration. |
+| `INVALID_TARGET` | 1003 | Live scanning requires a viewport. |
+| `MISSING_CALLBACK` | 1004 | Event subscription options lack a callback. |
+| `NOT_INITIALIZED` | 2000 | Initialization is incomplete or required state is missing. |
+| `INITIALIZATION_ABORTED` | 2001 | Initialization was cancelled. |
+| `UNSUPPORTED_STREAM` | 2002 | The environment cannot create the requested stream. |
+| `MISSING_IMAGE_SOURCE` | 3000 | The image stream needs a source. |
+| `IMAGE_LOAD_FAILED` | 3001 | Loading failed, for example due to an invalid data URL or HTTP error. |
+| `IMAGE_DECODE_FAILED` | 3002 | The Node image loader could not produce pixels. Check `err.cause` for details. |
+| `INVALID_IMAGE_DIMENSIONS` | 3003 | Image dimensions are invalid or incompatible. |
+| `CANVAS_UNAVAILABLE` | 3004 | Quagga could not obtain a canvas context. |
+| `MISSING_DEPENDENCY` | 3005 | Node.js could not load a [required image decoding dependency](dependencies.md#nodejs-image-decoding-requirements). Check `err.cause` and verify that both `ndarray-pixels` and `sharp` are installed. |
+
+Errors passed through from browsers, Node or plugins may use their own codes or
+names, such as `NotAllowedError` for camera permission denial. Handle these separately.
+A scan that finds no barcode is a normal outcome. The numeric error codes are
+unrelated to `codeResult.code` and the pattern matching errors in `decodedCodes`.
 
 ## Related {#related}
 

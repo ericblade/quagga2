@@ -5,6 +5,8 @@ import sinon from 'sinon';
 import BarcodeDecoder from '../decoder/barcode_decoder';
 import QuaggaJSStaticInterface from '../quagga';
 
+const { ErrorCode } = QuaggaJSStaticInterface;
+
 const mockQuaggaInstance = {
     context: {},
     initializeData: () => {},
@@ -21,6 +23,28 @@ describe('src/quagga.js', () => {
         || (typeof DOMException !== 'undefined' && err instanceof DOMException)
         || typeof (err as { message?: string }).message === 'string'
     );
+
+    it('publishes stable, distinct error codes', () => {
+        const codes = Object.values(ErrorCode);
+        expect(new Set(codes).size).to.equal(codes.length);
+        expect(Object.isFrozen(ErrorCode)).to.equal(true);
+        expect(ErrorCode.CAMERA_UNAVAILABLE).to.equal(-1);
+    });
+
+    it('keeps configuration errors as TypeErrors with serializable codes', async () => {
+        let failure: unknown;
+        try {
+            await QuaggaJSStaticInterface.init({ decoder: { adjacentLineChecks: -1 } });
+        } catch (err) {
+            failure = err;
+        }
+        expect(failure).to.be.instanceOf(TypeError);
+        expect(JSON.parse(JSON.stringify(failure))).to.deep.equal({
+            name: 'TypeError',
+            message: (failure as Error).message,
+            code: ErrorCode.INVALID_CONFIGURATION,
+        });
+    });
 
     describe('init', () => {
         it('reports an unknown reader before starting the input stream', () => {
@@ -40,6 +64,7 @@ describe('src/quagga.js', () => {
             expect(initInputStream.called).to.equal(false);
             expect(errors).to.have.lengthOf(1);
             expect(errors[0]).to.be.instanceOf(Error);
+            expect(errors[0]).to.have.property('code', ErrorCode.UNKNOWN_READER);
             expect(errors[0].message).to.include('missing_reader');
             expect(context.config).to.equal(previousConfig);
             expect(context.initAborted).to.equal(true);
@@ -55,6 +80,7 @@ describe('src/quagga.js', () => {
                 error = err;
             }
             expect(error).to.be.instanceOf(Error);
+            expect(error).to.have.property('code', ErrorCode.UNKNOWN_READER);
             expect((error as Error).message).to.include('missing_supplement');
         });
 
@@ -88,10 +114,9 @@ describe('src/quagga.js', () => {
             );
         });
 
-        it('error message when calling start before init includes helpful guidance', () => {
-            expect(() => QuaggaJSStaticInterface.start()).to.throw(
-                /start\(\) was called before init\(\) completed.*Call init\(\) first.*start\(config\)/,
-            );
+        it('reports NOT_INITIALIZED when calling start before init', () => {
+            expect(() => QuaggaJSStaticInterface.start()).to.throw()
+                .with.property('code', ErrorCode.NOT_INITIALIZED);
         });
 
         it('start(config) rejects with a missing source error when src is empty', () => {
@@ -102,6 +127,7 @@ describe('src/quagga.js', () => {
             return result!.catch((err) => {
                 expect(err).to.exist;
                 expect(isErrorLike(err)).to.equal(true);
+                expect(err).to.have.property('code', ErrorCode.MISSING_IMAGE_SOURCE);
                 expect((err as Error).message).to.equal('Image source (src) is required in stream configuration');
             });
         });

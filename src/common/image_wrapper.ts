@@ -7,13 +7,14 @@ import {
     Moment,
     SparseImageWrapper,
 } from '../../type-definitions/quagga.d';
+import { createError, ErrorCode } from '../quagga/Exception';
 import ArrayHelper from './array_helper';
 import { hsv2rgb } from './cv_utils';
 
 type PositiveNumber = number;
 function assertNumberPositive(val: number): asserts val is PositiveNumber {
     if (val < 0) {
-        throw new Error(`expected positive number, received ${val}`);
+        throw createError(ErrorCode.INVALID_IMAGE_DIMENSIONS, `expected positive number, received ${val}`);
     }
 }
 
@@ -220,7 +221,7 @@ class ImageWrapper implements SparseImageWrapper {
         console.debug('* imagewrapper show getcontext 2d');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-            throw new Error('Unable to get canvas context');
+            throw createError(ErrorCode.CANVAS_UNAVAILABLE, 'Unable to get canvas context');
         }
         const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = this.getAsRGBA(scale);
@@ -247,7 +248,7 @@ class ImageWrapper implements SparseImageWrapper {
         console.debug('* imagewrapper overlay getcontext 2d');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-            throw new Error('Unable to get canvas context');
+            throw createError(ErrorCode.CANVAS_UNAVAILABLE, 'Unable to get canvas context');
         }
         const frame = ctx.getImageData(from.x, from.y, this.size.x, this.size.y);
         const { data } = frame;

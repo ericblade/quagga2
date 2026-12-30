@@ -5,7 +5,8 @@
  *
  * READER ORDER GUARANTEE:
  * Readers are processed in the exact order they are specified in the `readers`
- * config array. The first result that passes any required confirmation wins.
+ * config array. The first confirmed scan-line result wins for each box.
+ * In multiple mode, all whole-image readers run after scan-line decoding.
  *
  * Example:
  *   readers: ['ean_reader', 'upc_e_reader', 'code_128_reader']
@@ -27,6 +28,7 @@
  */
 
 import ImageDebug from '../common/image_debug';
+import { createError, ErrorCode } from '../quagga/Exception';
 import TwoOfFiveReader from '../reader/2of5_reader';
 import { BarcodeDirection } from '../reader/barcode_reader';
 import CodabarReader from '../reader/codabar_reader';
@@ -77,7 +79,7 @@ function validateReaders(readers) {
             : [reader?.format, ...(reader?.config?.supplements || [])];
         names.forEach((name) => {
             if (!Object.prototype.hasOwnProperty.call(READERS, name)) {
-                throw new Error(`Unknown barcode reader "${name}" in decoder.readers`);
+                throw createError(ErrorCode.UNKNOWN_READER, `Unknown barcode reader "${name}" in decoder.readers`);
             }
         });
     });
@@ -367,21 +369,24 @@ export default {
          * Decodes from a full image using readers that support image-based decoding.
          * Readers are tried in order (as specified in config.readers).
          * @param {Object} imageWrapper The image to decode
-         * @returns {Promise<Object|null>} Decoded result or null
+         * @returns {Promise<import('../QuaggaContext').ScanResult | null>}
          */
         async function decodeFromImage(imageWrapper) {
-            let result = null;
+            const barcodes = [];
             for (const { reader } of _barcodeReaders) {
-                if (reader.decodeImage) {
-                    // Preserve reader priority and skip later readers after a successful decode.
-                    // eslint-disable-next-line no-await-in-loop
-                    result = await reader.decodeImage(imageWrapper);
-                    if (result) {
-                        break;
-                    }
+                // Preserve reader order and stop at the first hit in single mode.
+                /** @type {import('../QuaggaContext').ScanResult | null} */
+                // eslint-disable-next-line no-await-in-loop
+                const result = await reader.decodeImage?.(imageWrapper);
+                if (result) {
+                    if (!config.multiple) return result;
+
+                    // An image reader can report one barcode or a group of them.
+                    const matches = result.barcodes ?? [result];
+                    barcodes.push(...matches.filter((item) => item.codeResult));
                 }
             }
-            return result;
+            return barcodes.length ? { barcodes } : null;
         }
         /**
          * With the help of the configured readers (Code128 or EAN) this function tries to detect a
@@ -451,37 +456,31 @@ export default {
             return null;
         }
 
-        function decodeBoxes(boxes, pass) {
-            const barcodes = [];
-            for (let i = 0; i < boxes.length; i++) {
-                const box = boxes[i];
-                const result = decodeFromBoundingBox(box, pass) || {};
-                result.box = box;
-                if (config.multiple) {
-                    barcodes.push(result);
-                } else if (result.codeResult) {
-                    return result;
-                }
-            }
-            return barcodes.some((item) => item.codeResult) ? { barcodes } : null;
+        function decodeBox(box) {
+            return runPasses((pass) => decodeFromBoundingBox(box, pass));
         }
 
         return {
-            decodeFromBoundingBox(box) {
-                return runPasses((pass) => decodeFromBoundingBox(box, pass));
-            },
+            decodeFromBoundingBox: decodeBox,
             decodeFromBoundingBoxes(boxes) {
-                // Finish each pass across all boxes before trying another processor.
-                return runPasses((pass) => decodeBoxes(boxes, pass))
-                    || { barcodes: config.multiple ? boxes.map((box) => ({ box })) : [] };
+                if (config.multiple) {
+                    // Give each box its own retries and grayscale sample cache.
+                    return { barcodes: boxes.map((box) => ({ ...decodeBox(box), box })) };
+                }
+                // For a single result, try the cheapest pass across all boxes first.
+                return runPasses((pass) => {
+                    for (let i = 0; i < boxes.length; i++) {
+                        const box = boxes[i];
+                        const result = decodeFromBoundingBox(box, pass);
+                        if (result) return { ...result, box };
+                    }
+                    return null;
+                }) || { barcodes: [] };
             },
-            async decodeFromImage(imageWrapperIn) {
-                const result = await decodeFromImage(imageWrapperIn);
-                return result;
-            },
+            decodeFromImage,
             registerReader(name, reader) {
                 if (READERS[name]) {
-                    throw new Error('cannot register existing reader', name);
+                    throw createError(ErrorCode.DUPLICATE_READER, `cannot register existing reader ${name}`);
                 }
                 READERS[name] = reader;
             },

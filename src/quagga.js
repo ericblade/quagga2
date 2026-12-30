@@ -10,7 +10,7 @@ import BarcodeDecoder from './decoder/barcode_decoder';
 import resolveScanlineExtensions from './decoder/scanline_extensions';
 import { ScanlineProcessors, resolveScanlineProcessors } from './decoder/scanline_processors';
 import CameraAccess from './input/camera_access';
-
+import { createError, ErrorCode } from './quagga/Exception';
 import Quagga from './quagga/quagga';
 import * as Readers from './reader/index';
 
@@ -120,7 +120,7 @@ const QuaggaJSStaticInterface = {
         }
         // If init() hasn't been completed, throw an error
         if (!_context.framegrabber) {
-            throw new Error('start() was called before init() completed. '
+            throw createError(ErrorCode.NOT_INITIALIZED, 'start() was called before init() completed. '
                 + 'Call init() first, or call start(config) to combine init and start.');
         }
         return instance.start();
@@ -239,6 +239,7 @@ const QuaggaJSStaticInterface = {
     get default() {
         return QuaggaJSStaticInterface;
     },
+    ErrorCode,
     Readers,
     ScanlineProcessors,
     CameraAccess,

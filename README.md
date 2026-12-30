@@ -215,9 +215,10 @@ does not make use of this functionality, as QR is not picked up as a barcode in 
 
 ### External Reader Priority
 
-External readers follow the same priority rules as built-in readers. Once registered with
-`Quagga.registerReader()`, an external reader can be placed anywhere in the `readers` array,
-and its position determines when it attempts to decode relative to other readers.
+Quagga tries scan-line readers in `readers` order, including external readers
+registered with `Quagga.registerReader()`. If no scan line succeeds or the
+locator finds no boxes, Quagga tries whole-image readers in the same order.
+With `multiple: true`, it always runs all whole-image readers.
 
 ```javascript
 // Register external reader first
@@ -226,7 +227,7 @@ Quagga.registerReader('my_custom_reader', MyCustomReader);
 // Use in config - position determines priority
 Quagga.init({
     decoder: {
-        // External reader tried first, then built-in readers
+        // Try the external scan-line reader first
         readers: ['my_custom_reader', 'ean_reader', 'code_128_reader']
     }
 });
@@ -645,12 +646,13 @@ barcode readers then attempt to decode.
 [`decoder.scanlineProcessors`](docs/reference/configuration.md#decoder-scanline-processors)
 sets the order in which Quagga tries processors. If the readers find no code
 on the adaptive pass, Quagga retries the same regions with midpoint offsets
-`[0, 48, 64, -24, 16, 88]` in order. It stops after the first successful pass.
+`[0, 48, 64, -24, 16, 88]` in order. With `multiple: true`, each box gets
+its own retries until it succeeds or runs out of passes.
 
 [`decoder.scanlineExtensions`](docs/reference/configuration.md#decoder-scanline-extensions)
 controls how far each scan line extends beyond the candidate box and how
-many lines to try. If every processor misses every box, Quagga tries the
-next length without repeating localization.
+many lines to try. After exhausting the processors, Quagga tries the next
+length without repeating localization.
 
 Each list replaces its defaults in full. For the previous single pass, set
 `scanlineProcessors: ['adaptive']` and `scanlineExtensions: [0.10]`.
@@ -685,7 +687,7 @@ the correct type (EAN-13 vs. UPC-A).
 
 #### Reader Priority and Order
 
-**Readers are processed in the exact order they appear in the `readers` array.**
+**Quagga follows the `readers` order within each stage, trying scan lines before whole-image decoding.**
 The first reader whose result passes any required [scan-line confirmation](docs/reference/configuration.md#decoder-adjacent-line-checks) wins. This allows you to
 prioritize certain formats over others when multiple formats might match the
 same barcode pattern.
@@ -703,11 +705,11 @@ This is particularly important when dealing with barcode formats that share
 similar patterns (like EAN-13 and UPC-A/UPC-E), where incorrect matches might
 occur if the wrong reader attempts to decode first.
 
-The `multiple` property tells the decoder if it should continue decoding after
-finding a valid barcode.  If multiple is set to `true`, the results will be
-returned as an array of result objects.  Each object in the array will have a
-`box`, and may have a `codeResult` depending on the success of decoding the
-individual box.
+With [`decoder.multiple: true`](docs/reference/configuration.md#decoder-multiple),
+Quagga returns one entry per candidate box, followed by matches from whole-image
+readers. Check `item.codeResult` before using a value. An undecoded candidate
+has only a `box`, and an image reader can return a code without a box.
+Quagga keeps duplicate reads.
 
 The remaining properties `drawBoundingBox`, `showFrequency`, `drawScanline` and
 `showPattern` are mostly of interest during debugging and visualization.
@@ -749,7 +751,7 @@ for each specific use-case. The default settings are simply a combination of
 values which worked best during development.
 
 The `halfSample`, `patchSize`, and `thresholding` properties control the initial search.
-[`refineOnMiss`](docs/reference/configuration.md#locator-refine-on-miss) lets Quagga retry changed boxes once when all boxes fail to decode.
+[`refineOnMiss`](docs/reference/configuration.md#locator-refine-on-miss) lets Quagga retry missed boxes once if refinement changes their outlines.
 The `debug` options are only needed for development and debugging.
 
 ```javascript

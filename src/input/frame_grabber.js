@@ -5,6 +5,7 @@
 const Ndarray = require('ndarray');
 const Interp2D = require('ndarray-linear-interpolate').d2;
 const CVUtils = require('../common/cv_utils');
+const { createError, ErrorCode } = require('../quagga/Exception');
 /* eslint-enable @typescript-eslint/no-var-requires */
 
 const FrameGrabber = {};
@@ -84,7 +85,7 @@ FrameGrabber.create = function (inputStream, canvas) {
         // targetImageArray must be equal to targetSize
         if (_targetImageArray.shape[0] !== _size.x
             || _targetImageArray.shape[1] !== _size.y) {
-            throw new Error('Shapes do not match!');
+            throw createError(ErrorCode.INVALID_IMAGE_DIMENSIONS, 'Shapes do not match!');
         }
 
         // 3. crop

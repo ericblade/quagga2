@@ -8,6 +8,7 @@ import FrameGrabber from '../input/frame_grabber';
 import InputStream from '../input/input_stream/input_stream';
 import BarcodeLocator from '../locator/barcode_locator';
 import { QuaggaContext, type ReaderList, type ScanResult } from '../QuaggaContext';
+import { createError, ErrorCode } from './Exception';
 import _getViewPort from './getViewPort';
 import _initBuffers from './initBuffers';
 import _initCanvas from './initCanvas';
@@ -71,16 +72,16 @@ export default class Quagga {
         // Check if init was aborted (e.g., by calling stop() during initialization)
         // This can happen in React StrictMode where components are mounted/unmounted rapidly
         if (this.context.initAborted) {
-            callback(new Error('Initialization was aborted'));
+            callback(createError(ErrorCode.INITIALIZATION_ABORTED, 'Initialization was aborted'));
             return;
         }
         if (!this.context.config) {
-            callback(new Error('Configuration not initialized'));
+            callback(createError(ErrorCode.NOT_INITIALIZED, 'Configuration not initialized'));
             return;
         }
         // Check if inputStream is properly initialized before proceeding
         if (!this.context.inputStream) {
-            callback(new Error('Input stream not initialized'));
+            callback(createError(ErrorCode.NOT_INITIALIZED, 'Input stream not initialized'));
             return;
         }
         BarcodeLocator.checkImageConstraints(this.context.inputStream, this.context.config?.locator);
@@ -120,7 +121,8 @@ export default class Quagga {
             return;
         }
         if (inputType === 'LiveStream' && !viewport) {
-            callback(new Error(
+            callback(createError(
+                ErrorCode.INVALID_TARGET,
                 'LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.',
             ));
             return;
@@ -133,7 +135,7 @@ export default class Quagga {
                 return;
             }
             const message = err && typeof err === 'object' && 'message' in err ? err.message : err;
-            callback(new Error(String(message)));
+            callback(createError(ErrorCode.IMAGE_LOAD_FAILED, String(message)));
         };
         if (inputType === 'LiveStream' && video && inputStream) {
             CameraAccess.request(video, constraints)
@@ -233,12 +235,22 @@ export default class Quagga {
     }
 
     private async decodeBoxes(boxes: Box[], groups?: LocatorPatch[][]): Promise<ScanResult> {
-        const { decoder, inputImageWrapper } = this.context;
+        const { config, decoder, inputImageWrapper } = this.context;
         if (!decoder || !inputImageWrapper) return {};
-        const first = await decoder.decodeFromBoundingBoxes(boxes);
-        if (!groups?.length || this.hasCodeResult(first)) return first;
+        const first = await decoder.decodeFromBoundingBoxes(boxes) ?? {};
+        if (!groups?.length) return first;
 
-        const candidates = BarcodeLocator.refine(boxes, groups, inputImageWrapper);
+        // Empty groups skip refinement while preserving the original box indices.
+        let missed = groups;
+        const { barcodes } = first;
+        if (config?.decoder?.multiple && barcodes) {
+            missed = groups.map((group, i) => (barcodes[i].codeResult ? [] : group));
+            if (!missed.some((group) => group.length)) return first;
+        } else if (this.hasCodeResult(first)) {
+            return first;
+        }
+
+        const candidates = BarcodeLocator.refine(boxes, missed, inputImageWrapper);
         if (!candidates.length) return first;
 
         const retry = await decoder.decodeFromBoundingBoxes(candidates.map(({ box }) => box));
@@ -246,7 +258,8 @@ export default class Quagga {
 
         // The decoder returns the same box objects it received. Replace only
         // successful boxes, keeping the original indices in multiple mode.
-        if (!retry.barcodes) {
+        const recovered = retry.barcodes;
+        if (!recovered || !barcodes) {
             const match = candidates.find(({ box }) => box === retry.box);
             if (match) {
                 // eslint-disable-next-line no-param-reassign -- Publish the refined box in the original list.
@@ -254,12 +267,9 @@ export default class Quagga {
             }
             return retry;
         }
-        const original = first.barcodes;
-        const recovered = retry.barcodes;
-        if (!original) return first;
         candidates.forEach(({ index, box }, i) => {
             if (recovered[i]?.codeResult) {
-                original[index] = recovered[i];
+                barcodes[index] = recovered[i];
                 // eslint-disable-next-line no-param-reassign -- Keep the box aligned with its recovered barcode.
                 boxes[index] = box;
             }
@@ -272,18 +282,24 @@ export default class Quagga {
         if (!decoder || !inputImageWrapper) return;
         const groups: LocatorPatch[][] | undefined = config?.locate && config.locator?.refineOnMiss ? [] : undefined;
         const boxes = this.getBoundingBoxes(groups);
+        let result: ScanResult | null = null;
         if (boxes) {
-            const decodeResult = await this.decodeBoxes(boxes, groups);
-            decodeResult.boxes = boxes;
-            this.publishResult(decodeResult, inputImageWrapper.data);
-        } else {
+            result = await this.decodeBoxes(boxes, groups);
+            result.boxes = boxes;
+        }
+
+        const multiple = config?.decoder?.multiple === true;
+        if (multiple || !result || !this.hasCodeResult(result)) {
             const imageResult = await decoder.decodeFromImage(inputImageWrapper);
-            if (imageResult) {
-                this.publishResult(imageResult, inputImageWrapper.data);
-            } else {
-                this.publishResult();
+            if (multiple && result?.barcodes && imageResult?.barcodes) {
+                result.barcodes.push(...imageResult.barcodes);
+            } else if (imageResult) {
+                // Use the reader's own boxes when available.
+                result = boxes && !imageResult.boxes ? { ...imageResult, boxes } : imageResult;
             }
         }
+
+        this.publishResult(result, inputImageWrapper.data);
     }
 
     update = (): Promise<void> | void => {

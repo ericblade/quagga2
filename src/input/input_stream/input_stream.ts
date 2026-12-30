@@ -6,18 +6,34 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
 import { URL } from 'url';
-import { getPixels } from 'ndarray-pixels';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
+import Exception, { createError, ErrorCode } from '../../quagga/Exception';
 import type {
     InputStreamFactory, InputStream, EventHandlerList, InputStreamConfig, StreamEventArgs,
 } from './input_stream.d';
 
+let pixelLoaderPromise: Promise<typeof import('ndarray-pixels')> | undefined;
+
+function getPixelLoader() {
+    // Keep the rejection too. Webpack 4 can return empty exports after a failed module load.
+    if (!pixelLoaderPromise) {
+        pixelLoaderPromise = import('ndarray-pixels').catch((err: unknown) => {
+            throw createError(
+                ErrorCode.MISSING_DEPENDENCY,
+                'missing dependencies: npm install ndarray-pixels sharp',
+                err,
+            );
+        });
+    }
+    return pixelLoaderPromise;
+}
+
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(): never {
-        throw new Error('createVideoStream not available');
+        throw createError(ErrorCode.UNSUPPORTED_STREAM, 'createVideoStream not available');
     },
     createLiveStream(): never {
-        throw new Error('createLiveStream not available');
+        throw createError(ErrorCode.UNSUPPORTED_STREAM, 'createLiveStream not available');
     },
     createImageStream(): InputStream {
         // console.warn('* InputStreamNode createImageStream');
@@ -26,7 +42,7 @@ const inputStreamFactory: InputStreamFactory = {
         let width = 0;
         let height = 0;
         let loaded = false;
-        let frame: Awaited<ReturnType<typeof getPixels>> | null = null;
+        let frame: Awaited<ReturnType<typeof import('ndarray-pixels').getPixels>> | null = null;
         let baseUrl = '';
         const ended = false;
         let calculatedWidth: number;
@@ -51,7 +67,7 @@ const inputStreamFactory: InputStreamFactory = {
                 if (url.startsWith('data:')) {
                     const matches = url.match(/^data:([^;]+);base64,(.+)$/);
                     if (!matches) {
-                        reject(new Error('Invalid data URL'));
+                        reject(createError(ErrorCode.IMAGE_LOAD_FAILED, 'Invalid data URL'));
                         return;
                     }
                     resolve(Buffer.from(matches[2], 'base64'));
@@ -65,8 +81,11 @@ const inputStreamFactory: InputStreamFactory = {
                 client.get(url, (response) => {
                     if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
                         // Zero also indicates that no HTTP status was received.
-                        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-                        reject(new Error(`Failed to fetch ${url}: ${response.statusCode || 'unknown status'}`));
+                        reject(createError(
+                            ErrorCode.IMAGE_LOAD_FAILED,
+                            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+                            `Failed to fetch ${url}: ${response.statusCode || 'unknown status'}`,
+                        ));
                         return;
                     }
 
@@ -81,12 +100,25 @@ const inputStreamFactory: InputStreamFactory = {
         async function loadImages(): Promise<void> {
             loaded = false;
             if (!baseUrl) {
-                throw new Error('Image source (src) is required in stream configuration');
+                throw createError(
+                    ErrorCode.MISSING_IMAGE_SOURCE,
+                    'Image source (src) is required in stream configuration',
+                );
             }
+            let imageData: Buffer;
             try {
-                // Load the image data first
-                const imageData = await loadImageData(baseUrl);
+                imageData = await loadImageData(baseUrl);
+            } catch (err) {
+                if (err instanceof Exception) {
+                    throw err;
+                }
+                // Keep the historical message while distinguishing I/O failures from corrupt pixels.
+                throw createError(ErrorCode.IMAGE_LOAD_FAILED, 'error decoding pixels in loadImages', err);
+            }
 
+            const { getPixels } = await getPixelLoader();
+
+            try {
                 // Determine the mime type
                 let mimeType = 'image/jpeg';
                 if (_config?.mime) {
@@ -100,15 +132,7 @@ const inputStreamFactory: InputStreamFactory = {
                 // Use ndarray-pixels to decode the image
                 // Cast to Uint8Array for ndarray-pixels compatibility
                 const uint8Data = new Uint8Array(imageData.buffer, imageData.byteOffset, imageData.byteLength);
-                let pixels;
-                try {
-                    pixels = await getPixels(uint8Data, mimeType);
-                } catch (err) {
-                    if ((err as Error).message?.includes('Cannot find module')) {
-                        throw new Error('missing dependencies: npm install ndarray-pixels sharp');
-                    }
-                    throw err;
-                }
+                const pixels = await getPixels(uint8Data, mimeType);
 
                 loaded = true;
                 if (typeof ENV !== 'undefined' && ENV.development) {
@@ -140,7 +164,7 @@ const inputStreamFactory: InputStreamFactory = {
                 if (process.env.NODE_ENV !== 'test') {
                     console.error('**** quagga loadImages error:', err);
                 }
-                throw new Error('error decoding pixels in loadImages');
+                throw createError(ErrorCode.IMAGE_DECODE_FAILED, 'error decoding pixels in loadImages', err);
             }
         }
 

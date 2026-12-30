@@ -1,6 +1,113 @@
+import { expect } from 'chai';
+import sinon from 'sinon';
+import BarcodeLocator from '../../src/locator/barcode_locator';
 import Quagga from '../../src/quagga';
+import BarcodeReader from '../../src/reader/barcode_reader';
 import TestExternalCode128Reader from '../../src/reader/test_external_code_128_reader';
 import { runDecoderTestBothHalfSample, generateConfig } from './helpers';
+
+describe('Whole-image reader fallback', () => {
+    const readImage = sinon.stub();
+    const readSecondImage = sinon.stub();
+    const readerName = 'external_image_reader';
+    const secondName = 'second_image_reader';
+    const imageReaders = [{ format: readerName, config: {} }, { format: secondName, config: {} }];
+    const src = (typeof window === 'undefined' ? '' : '/') + 'test/fixtures/code_39/image-010.jpg';
+
+    class ImageReader extends BarcodeReader {
+        decodeImage = readImage;
+
+        decode() {
+            return null;
+        }
+    }
+
+    class SecondImageReader extends ImageReader {
+        decodeImage = readSecondImage;
+    }
+
+    before(() => {
+        Quagga.registerReader(readerName, ImageReader);
+        Quagga.registerReader(secondName, SecondImageReader);
+    });
+    beforeEach(() => {
+        readImage.reset();
+        readSecondImage.reset();
+        readSecondImage.resolves(null);
+        readImage.resolves({ codeResult: { code: 'image', format: 'test' } });
+    });
+
+    for (const locate of [true, false]) {
+        it(`awaits the image reader once after a scan-line miss with locate=${locate}`, async () => {
+            const result = await Quagga.decodeSingle({
+                src, locate, numOfWorkers: 0, decoder: { readers: imageReaders },
+            });
+            expect(readImage.calledOnce).to.equal(true);
+            expect(readSecondImage.called).to.equal(false);
+            expect(readImage.firstCall.args[0].data.length).to.be.greaterThan(0);
+            expect(result?.codeResult?.code).to.equal('image');
+            expect(result?.boxes).to.have.length.greaterThan(0);
+        });
+    }
+
+    it('still tries image decoding when scan-line processing is disabled', async () => {
+        const result = await Quagga.decodeSingle({
+            src, locate: false, numOfWorkers: 0,
+            decoder: { readers: [{ format: readerName, config: {} }], scanlineProcessors: [] },
+        });
+        expect(readImage.calledOnce).to.equal(true);
+        expect(result?.codeResult?.code).to.equal('image');
+    });
+
+    it('keeps a successful scan-line result without calling the image reader', async () => {
+        const result = await Quagga.decodeSingle({
+            src, locate: true, numOfWorkers: 0, decoder: { readers: [{ format: readerName, config: {} }, 'code_39_reader'] },
+        });
+        expect(result?.codeResult?.code).to.equal('CODE39');
+        expect(readImage.called).to.equal(false);
+    });
+
+    it('collects all image matches after a scan-line hit in multiple mode, including duplicates', async () => {
+        const duplicate = { codeResult: { code: 'CODE39', format: 'code_39' } };
+        const other = { codeResult: { code: 'second', format: 'test' } };
+        readSecondImage.resolves({ barcodes: [duplicate, other] });
+        const results = await Quagga.decodeSingle({
+            src, locate: true, numOfWorkers: 0,
+            decoder: { multiple: true, readers: [...imageReaders, 'code_39_reader'] },
+        });
+        expect(readImage.calledOnce).to.equal(true);
+        expect(readSecondImage.calledOnce).to.equal(true);
+        expect(readSecondImage.calledAfter(readImage)).to.equal(true);
+        expect(Array.isArray(results)).to.equal(true);
+        expect(results[0].codeResult.code).to.equal('CODE39');
+        expect(results.slice(-3)).to.deep.equal([{ codeResult: { code: 'image', format: 'test' } }, duplicate, other]);
+    });
+
+    it('keeps the missed box and continues past an unsuccessful image reader in multiple mode', async () => {
+        readImage.resolves(null);
+        const hit = { codeResult: { code: 'second', format: 'test' } };
+        readSecondImage.resolves(hit);
+        const results = await Quagga.decodeSingle({
+            src, locate: false, numOfWorkers: 0, decoder: { multiple: true, readers: imageReaders },
+        });
+        expect(results).to.have.length(2);
+        expect(results[0]).to.have.keys('box');
+        expect(results[1]).to.deep.equal(hit);
+    });
+
+    it('returns only image matches when the locator finds no boxes in multiple mode', async () => {
+        const locate = sinon.stub(BarcodeLocator, 'locate').returns(null);
+        try {
+            const results = await Quagga.decodeSingle({
+                src, locate: true, numOfWorkers: 0, decoder: { multiple: true, readers: imageReaders },
+            });
+            expect(results).to.deep.equal([{ codeResult: { code: 'image', format: 'test' } }]);
+            expect(readSecondImage.calledOnce).to.equal(true);
+        } finally {
+            locate.restore();
+        }
+    });
+});
 
 describe('External Reader Test, using test external code_128 reader', () => {
     // NOTE: This test demonstrates the external reader plugin API.

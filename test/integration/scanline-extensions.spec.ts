@@ -57,6 +57,39 @@ describe('Scan-line extensions', () => {
         }
     });
 
+    it('finishes retries independently for each box in multiple mode', () => {
+        const image = new ImageWrapper({ x: 400, y: 200, type: 'XYSize' });
+        const calls: string[] = [];
+        const processor = (name: string, lengths: number[]) => ({ line }: { line: number[] }) => {
+            calls.push(name + line.length);
+            return { line: line.fill(lengths.includes(line.length) ? 1 : 0) };
+        };
+        class TestReader {
+            decodePattern(line: number[]) {
+                return line[0] ? { code: String(line.length) } : null;
+            }
+        }
+        BarcodeDecoder.registerReader('test_box_retries', TestReader);
+        const decoder = BarcodeDecoder.create({
+            readers: ['test_box_retries'],
+            debug: {},
+            multiple: true,
+            scanlineProcessors: [processor('a', [100, 120]), processor('b', [60])],
+            scanlineExtensions: [{ extension: 0, slices: 1 }, { extension: 0.25, slices: 1 }],
+        }, image);
+        const boxes = [100, 60, 80, 32].map((width, i) => {
+            const y = 40 * i;
+            return [[100, y], [100, y + 30], [100 + width, y + 30], [100 + width, y]];
+        });
+        const { barcodes } = decoder.decodeFromBoundingBoxes(boxes);
+        expect(barcodes).to.have.length(4);
+        ['100', '60', '120', undefined].forEach((code, i) => {
+            expect(barcodes[i].box).to.equal(boxes[i]);
+            expect(barcodes[i].codeResult?.code).to.equal(code);
+        });
+        expect(calls).to.deep.equal(['a100', 'a60', 'b60', 'a80', 'b80', 'a120', 'a32', 'b32', 'a48', 'b48']);
+    });
+
     it('tries all processors across all boxes before sampling a new length', () => {
         const image = new ImageWrapper({ x: 400, y: 200, type: 'XYSize' });
         const calls: string[] = [];

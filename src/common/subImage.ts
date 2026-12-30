@@ -1,3 +1,4 @@
+import { createError, ErrorCode } from '../quagga/Exception';
 import ImageWrapper from './image_wrapper';
 import type { ImageRef, SparseImageWrapper, XYSize } from '../../type-definitions/quagga.d';
 
@@ -33,7 +34,7 @@ export class SubImage {
         console.debug('* subImage.show getcontext 2d');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-            throw new Error('Unable to get canvas context');
+            throw createError(ErrorCode.CANVAS_UNAVAILABLE, 'Unable to get canvas context');
         }
         // eslint-disable-next-line no-param-reassign
         canvas.width = this.size.x;

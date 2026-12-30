@@ -460,7 +460,31 @@ export declare module Readers {
 
 type InitCallback = (err?: Error) => void;
 
+export interface QuaggaErrorCodes {
+    readonly CAMERA_UNAVAILABLE: -1;
+    readonly INVALID_CONFIGURATION: 1000;
+    readonly UNKNOWN_READER: 1001;
+    readonly DUPLICATE_READER: 1002;
+    readonly INVALID_TARGET: 1003;
+    readonly MISSING_CALLBACK: 1004;
+    readonly NOT_INITIALIZED: 2000;
+    readonly INITIALIZATION_ABORTED: 2001;
+    readonly UNSUPPORTED_STREAM: 2002;
+    readonly MISSING_IMAGE_SOURCE: 3000;
+    readonly IMAGE_LOAD_FAILED: 3001;
+    readonly IMAGE_DECODE_FAILED: 3002;
+    readonly INVALID_IMAGE_DIMENSIONS: 3003;
+    readonly CANVAS_UNAVAILABLE: 3004;
+    readonly MISSING_DEPENDENCY: 3005;
+}
+
+export interface QuaggaError extends Error {
+    cause?: unknown;
+    code: QuaggaErrorCodes[keyof QuaggaErrorCodes];
+}
+
 export interface QuaggaJSStatic {
+    readonly ErrorCode: QuaggaErrorCodes;
     ScanlineProcessors: typeof ScanlineProcessors;
     /**
      * Initialize the scanner and request camera access for live streams.
@@ -968,14 +992,13 @@ export interface QuaggaJSConfigObject {
     decoder?: {
         /**
          * Ordered fractions to add at each end, optionally paired with a positive integer slice count.
-         * A non-empty list replaces the defaults. Try the next entry only if every processor misses all boxes.
+         * A non-empty list replaces the defaults. In multiple mode each box retries independently.
          * @default [0.10, 0.35, 0.40]
          */
         scanlineExtensions?: QuaggaJSScanlineExtension[];
 
         /**
-         * Ordered scan-line processors. Retry the same boxes with the next
-         * processor only when the current pass finds no code in any box.
+         * Ordered scan-line processors. In multiple mode only missed boxes continue to the next processor.
          * A supplied list replaces the defaults for all readers. An empty list skips scan-line decoding.
          * @default ['adaptive', 'midpoint']
          */
@@ -1022,10 +1045,8 @@ export interface QuaggaJSConfigObject {
         };
 
         /**
-         * The multiple property tells the decoder if it should continue decoding after finding a valid barcode.
-         * If multiple is set to true, the results will be returned as an array of result objects.
-         * Each object in the array will have a box, and may have a codeResult
-         * depending on the success of decoding the individual box.
+         * Decode each box independently, then append matches from all whole-image readers.
+         * Undecoded boxes have no codeResult. Image matches may omit box. Duplicates are retained.
          */
         multiple?: boolean;
     };
@@ -1043,7 +1064,7 @@ export interface QuaggaJSConfigObject {
         patchSize?: string;
 
         /**
-         * Retry changed locator boxes once if no barcode decoded in this frame.
+         * Retry changed locator boxes once on a miss. In multiple mode each missed box is eligible.
          * Requires locate: true. Adds work on missed scans.
          * @default false
          */

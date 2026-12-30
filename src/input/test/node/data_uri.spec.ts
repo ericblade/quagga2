@@ -19,6 +19,36 @@ describe('Data URI Support (Node)', () => {
      * This validates the Data URL handling in input_stream.ts (lines 58-67).
      */
     describe('decodeSingle with Data URI', () => {
+        it('preserves the filesystem failure as the cause of an image load error', async () => {
+            let failure: unknown;
+            try {
+                await Quagga.decodeSingle({ src: path.join(__dirname, 'missing-image.jpg') });
+            } catch (err) {
+                failure = err;
+            }
+            expect(failure).to.have.property('code', Quagga.ErrorCode.IMAGE_LOAD_FAILED);
+            expect(failure).to.have.nested.property('cause.code', 'ENOENT');
+        });
+
+        it('distinguishes a malformed URL from undecodable image bytes', async () => {
+            const cases = [
+                { src: 'data:invalid', code: Quagga.ErrorCode.IMAGE_LOAD_FAILED },
+                { src: 'data:image/jpeg;base64,AA==', code: Quagga.ErrorCode.IMAGE_DECODE_FAILED },
+            ];
+            await Promise.all(cases.map(async ({ src, code }) => {
+                let failure: unknown;
+                try {
+                    await Quagga.decodeSingle({ src });
+                } catch (err) {
+                    failure = err;
+                }
+                expect(failure).to.have.property('code', code);
+                if (code === Quagga.ErrorCode.IMAGE_DECODE_FAILED) {
+                    expect(failure).to.have.property('cause');
+                }
+            }));
+        });
+
         it('should decode a Code 128 barcode from a Data URI', async function () {
             this.timeout(20000); // Allow time for image processing
 

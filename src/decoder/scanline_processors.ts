@@ -1,4 +1,5 @@
 import { determineOtsuThreshold } from '../common/cv_utils';
+import { configurationError } from '../quagga/Exception';
 import type { QuaggaJSScanlineFunction, QuaggaJSScanlineProcessor } from '../../type-definitions/quagga';
 
 type Samples = Parameters<QuaggaJSScanlineFunction>[0];
@@ -14,7 +15,7 @@ function applyThreshold(line: number[], threshold: number) {
 
 export function midpoint(offset = 0): QuaggaJSScanlineFunction {
     if (!Number.isFinite(offset) || Math.abs(offset) > 255) {
-        throw new TypeError('midpoint offset must be a number between -255 and 255');
+        throw configurationError('midpoint offset must be a number between -255 and 255');
     }
     return ({ line, min, max }) => {
         const threshold = Math.max(0, Math.min(255, (min + max) / 2 + offset));
@@ -112,7 +113,7 @@ const namedProcessors = new Map<string, QuaggaJSScanlineFunction[]>([
 
 export function resolveScanlineProcessors(entries: QuaggaJSScanlineProcessor[] = ['adaptive', 'midpoint']) {
     if (!Array.isArray(entries)) {
-        throw new TypeError('decoder.scanlineProcessors must be an array');
+        throw configurationError('decoder.scanlineProcessors must be an array');
     }
     const processors: QuaggaJSScanlineFunction[] = [];
     for (let i = 0; i < entries.length; i++) {
@@ -123,7 +124,9 @@ export function resolveScanlineProcessors(entries: QuaggaJSScanlineProcessor[] =
         } else if (typeof entry === 'function' && !Object.is(entry, midpoint)) {
             processors.push(entry);
         } else {
-            throw new TypeError(`Invalid decoder.scanlineProcessors[${i}]. Use a name or function, e.g. midpoint(0).`);
+            throw configurationError(
+                `Invalid decoder.scanlineProcessors[${i}]. Use a name or function, e.g. midpoint(0).`,
+            );
         }
     }
     return processors;
