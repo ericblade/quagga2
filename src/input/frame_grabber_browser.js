@@ -51,7 +51,8 @@ FrameGrabber.create = function (inputStream, canvas) {
     if (typeof ENV !== 'undefined' && ENV.development && _streamConfig.debug?.showImageDetails) {
         console.debug('*** frame_grabber_browser: willReadFrequently=', willReadFrequently, 'canvas=', _canvas);
     }
-    _ctx = _canvas.getContext('2d', { willReadFrequently: !!willReadFrequently }); // double not because we have an optional bool that needs to pass as a bool
+    // Canvas expects a boolean even when the option is omitted.
+    _ctx = _canvas.getContext('2d', { willReadFrequently: !!willReadFrequently });
     _data = new Uint8Array(_size.x * _size.y);
     if (typeof ENV !== 'undefined' && ENV.development && _streamConfig.debug?.showImageDetails) {
         console.log('FrameGrabber', JSON.stringify({

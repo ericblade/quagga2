@@ -11,7 +11,11 @@ function findOrCreateCanvas(selector: string, className: string) {
     return canvas;
 }
 
-function getCanvasAndContext(selector: string, className: string, options: { debug?: { showImageDetails?: boolean }, willReadFrequently: boolean; }) {
+function getCanvasAndContext(
+    selector: string,
+    className: string,
+    options: Pick<InitCanvasesOptions, 'debug' | 'willReadFrequently'>,
+) {
     const canvas = findOrCreateCanvas(selector, className);
     if (typeof ENV !== 'undefined' && ENV.development && options.debug?.showImageDetails) {
         console.debug('* initCanvas getCanvasAndContext');
@@ -26,7 +30,10 @@ interface InitCanvasesOptions {
     willReadFrequently: boolean;
 }
 
-function initCanvases(canvasSize: XYSize, { willReadFrequently, createOverlay, debug }: InitCanvasesOptions): CanvasContainer | null {
+function initCanvases(
+    canvasSize: XYSize,
+    { willReadFrequently, createOverlay, debug }: InitCanvasesOptions,
+): CanvasContainer | null {
     if (typeof document !== 'undefined') {
         const image = getCanvasAndContext('canvas.imgBuffer', 'imgBuffer', { willReadFrequently, debug });
         image.canvas.width = canvasSize.x;
@@ -38,7 +45,10 @@ function initCanvases(canvasSize: XYSize, { willReadFrequently, createOverlay, d
             context: null,
         };
         if (createOverlay) {
-            const overlayResult = getCanvasAndContext('canvas.drawingBuffer', 'drawingBuffer', { willReadFrequently, debug });
+            const overlayResult = getCanvasAndContext('canvas.drawingBuffer', 'drawingBuffer', {
+                willReadFrequently,
+                debug,
+            });
             overlayResult.canvas.width = canvasSize.x;
             overlayResult.canvas.height = canvasSize.y;
             overlay = overlayResult;

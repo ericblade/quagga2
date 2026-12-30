@@ -32,7 +32,11 @@ class UPCEReader extends EANReader {
     STOP_PATTERN = [(1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7];
     FORMAT = 'upc_e';
 
-    protected _decodePayload(inCode: BarcodePosition, result: number[], decodedCodes: BarcodePosition[]): BarcodeInfo | null {
+    protected _decodePayload(
+        inCode: BarcodePosition,
+        result: number[],
+        decodedCodes: BarcodePosition[],
+    ): BarcodeInfo | null {
         let outCode: BarcodeInfo | BarcodePosition | null = { ...inCode };
         let codeFrequency = 0x0;
 

@@ -189,7 +189,11 @@ class EANReader extends BarcodeReader {
         return null;
     }
 
-    protected _decodePayload(inCode: BarcodePosition, result: number[], decodedCodes: BarcodePosition[]): BarcodeInfo | null {
+    protected _decodePayload(
+        inCode: BarcodePosition,
+        result: number[],
+        decodedCodes: BarcodePosition[],
+    ): BarcodeInfo | null {
         // console.warn('* decodePayload', inCode, result, decodedCodes);
         let outCode: BarcodeInfo | BarcodePosition | null = { ...inCode };
         let codeFrequency = 0x0;

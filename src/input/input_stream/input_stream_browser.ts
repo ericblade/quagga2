@@ -4,6 +4,15 @@ import type {
     InputStreamFactory, InputStream, EventHandlerList, ImageFrame, InputStreamConfig, StreamEventArgs,
 } from './input_stream.d';
 
+function scaledDimensions(width: number, height: number, size?: number): [number, number] {
+    if (!size) {
+        return [width, height];
+    }
+    return width / height > 1
+        ? [size, Math.floor((height / width) * size)]
+        : [Math.floor((width / height) * size), size];
+}
+
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(video): InputStream {
         console.debug('**** InputStreamBrowser createVideoStream');
@@ -19,10 +28,7 @@ const inputStreamFactory: InputStreamFactory = {
             const width = video.videoWidth;
             const height = video.videoHeight;
 
-            // eslint-disable-next-line no-nested-ternary
-            _calculatedWidth = _config?.size ? width / height > 1 ? _config.size : Math.floor((width / height) * _config.size) : width;
-            // eslint-disable-next-line no-nested-ternary
-            _calculatedHeight = _config?.size ? width / height > 1 ? Math.floor((height / width) * _config.size) : _config.size : height;
+            [_calculatedWidth, _calculatedHeight] = scaledDimensions(width, height, _config?.size);
 
             _canvasSize.x = _calculatedWidth;
             _canvasSize.y = _calculatedHeight;
@@ -213,10 +219,9 @@ const inputStreamFactory: InputStreamFactory = {
                                 width = imgs[0].img.width;
                                 height = imgs[0].img.height;
                             }
-                            // eslint-disable-next-line no-nested-ternary
-                            calculatedWidth = _config?.size ? width / height > 1 ? _config.size : Math.floor((width / height) * _config.size) : width;
-                            // eslint-disable-next-line no-nested-ternary
-                            calculatedHeight = _config?.size ? width / height > 1 ? Math.floor((height / width) * _config.size) : _config.size : height;
+
+                            [calculatedWidth, calculatedHeight] = scaledDimensions(width, height, _config?.size);
+
                             _canvasSize.x = calculatedWidth;
                             _canvasSize.y = calculatedHeight;
                             loaded = true;

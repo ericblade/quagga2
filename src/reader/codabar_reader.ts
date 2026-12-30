@@ -204,7 +204,8 @@ class NewCodabarReader extends BarcodeReader {
 
         (['space', 'bar'] as const).forEach((key) => {
             const newkind = categorization[key];
-            newkind.wide.min = Math.floor((newkind.narrow.size / newkind.narrow.counts + newkind.wide.size / newkind.wide.counts) / 2);
+            newkind.wide.min = Math.floor((newkind.narrow.size / newkind.narrow.counts
+                + newkind.wide.size / newkind.wide.counts) / 2);
             newkind.narrow.max = Math.ceil(newkind.wide.min);
             newkind.wide.max = Math.ceil((newkind.wide.size * MAX_ACCEPTABLE + PADDING) / newkind.wide.counts);
         });
@@ -282,7 +283,8 @@ class NewCodabarReader extends BarcodeReader {
             end,
             startInfo: start,
             decodedCodes: result,
-            format: this.FORMAT, // TODO: i think it should not be required to return format from this, as barcode_reader force sets the format anyway
+            // TODO: Is this required when BarcodeReader already sets the format?
+            format: this.FORMAT,
         };
     }
 }

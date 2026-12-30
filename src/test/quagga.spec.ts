@@ -94,7 +94,7 @@ describe('src/quagga.js', () => {
             );
         });
 
-        it('start(config) rejects with "Image source (src) is required in stream configuration" when the source is missing', () => {
+        it('start(config) rejects with a missing source error when src is empty', () => {
             const result = QuaggaJSStaticInterface.start({
                 inputStream: { type: 'ImageStream', src: '' },
             });

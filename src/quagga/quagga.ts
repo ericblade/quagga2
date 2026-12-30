@@ -120,7 +120,9 @@ export default class Quagga {
             return;
         }
         if (inputType === 'LiveStream' && !viewport) {
-            callback(new Error('LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.'));
+            callback(new Error(
+                'LiveStream requires a viewport. Check inputStream.target or provide #interactive.viewport.',
+            ));
             return;
         }
         const { video, inputStream } = setupInputStream(inputType, viewport, InputStream);

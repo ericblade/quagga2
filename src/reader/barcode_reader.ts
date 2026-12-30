@@ -98,7 +98,11 @@ export abstract class BarcodeReader {
         return line.length;
     }
 
-    protected _matchPattern(counter: readonly number[], code: readonly number[], maxSingleError = this.SINGLE_CODE_ERROR || 1): number {
+    protected _matchPattern(
+        counter: readonly number[],
+        code: readonly number[],
+        maxSingleError = this.SINGLE_CODE_ERROR || 1,
+    ): number {
         let error = 0;
         let singleError = 0;
         let sum = 0;
@@ -152,7 +156,8 @@ export abstract class BarcodeReader {
     public decodePattern(pattern: number[]) {
         // console.warn('* decodePattern', pattern);
         this._row = pattern;
-        // console.warn('* decodePattern calling decode', typeof this, this.constructor, this.FORMAT, JSON.stringify(this));
+        // console.warn('* decodePattern calling decode', typeof this, this.constructor, this.FORMAT,
+        //     JSON.stringify(this));
         let result = this.decode();
         // console.warn('* first result=', result);
         if (result === null) {
@@ -189,7 +194,11 @@ export abstract class BarcodeReader {
         return true;
     }
 
-    protected _fillCounters(offset: number = this._nextUnset(this._row), end: number = this._row.length, isWhite = true) {
+    protected _fillCounters(
+        offset: number = this._nextUnset(this._row),
+        end: number = this._row.length,
+        isWhite = true,
+    ) {
         const counters: number[] = [];
         let counterPos = 0;
         counters[counterPos] = 0;

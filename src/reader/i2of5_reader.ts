@@ -207,7 +207,11 @@ class I2of5Reader extends BarcodeReader {
         return null;
     }
 
-    protected _decodePayload(counters: readonly number[], result: string[], decodedCodes: (BarcodeInfo | BarcodePosition)[]): BarcodeInfo[] | null {
+    protected _decodePayload(
+        counters: readonly number[],
+        result: string[],
+        decodedCodes: (BarcodeInfo | BarcodePosition)[],
+    ): BarcodeInfo[] | null {
         let pos = 0;
         const counterLength = counters.length;
         const counterPair = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];

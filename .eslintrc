@@ -114,7 +114,7 @@
             ]
         }],
         "key-spacing": ["warn", { "beforeColon": false, "afterColon": true }],
-        "max-len" : ["warn", 120],
+        "max-len": ["warn", { "code": 120, "ignorePattern": "data:image/[^;]+;base64," }],
         "max-params": ["error", 7],
         "new-parens": "error",
         "no-mixed-spaces-and-tabs": "error",

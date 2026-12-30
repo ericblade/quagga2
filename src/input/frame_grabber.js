@@ -1,5 +1,5 @@
 // NOTE FOR ANYONE IN HERE IN THE FUTURE: This module is used when the module is built for use in Node.
-// Webpack.config.js explicitly REPLACES this module with the file called frame_grabber_browser when it is packing the Browser distribution.
+// Webpack replaces this Node module with frame_grabber_browser in browser builds.
 
 const CVUtils = require('../common/cv_utils');
 const Ndarray = require('ndarray');

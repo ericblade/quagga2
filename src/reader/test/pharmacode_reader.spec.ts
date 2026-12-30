@@ -4,7 +4,8 @@ import PharmacodeReader from '../pharmacode_reader';
 
 describe('Pharmacode inter-bar spacing', () => {
     function readPair(first: number, gap: number, second: number) {
-        const row = [80, first, gap, second, 80].reduce<number[]>((line, width, i) => line.concat(new Array<number>(width).fill(i % 2)), []);
+        const row = [80, first, gap, second, 80]
+            .reduce<number[]>((line, width, i) => line.concat(new Array<number>(width).fill(i % 2)), []);
         return new PharmacodeReader().decodePattern(row)?.code;
     }
 

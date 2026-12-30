@@ -30,7 +30,9 @@ describe('src/quagga/Exception', () => {
         });
 
         it('includes descriptive error message in JSON output', () => {
-            const errorDesc = 'getUserMedia is not defined. This may mean that the user has declined camera access, or the browser does not support media APIs. If you are running in iOS, you must use Safari.';
+            const errorDesc = 'getUserMedia is not defined. This may mean that the user has declined camera access,'
+                + ' or the browser does not support media APIs.'
+                + ' If you are running in iOS, you must use Safari.';
             const ex = new Exception(errorDesc, -1);
             const json = JSON.stringify(ex);
             const parsed: unknown = JSON.parse(json);

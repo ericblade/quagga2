@@ -151,7 +151,10 @@ function boxFromPatches(patches) {
         }
 
         if (typeof ENV !== 'undefined' && ENV.development && _config.debug.boxFromPatches.showTransformed) {
-            ImageDebug.drawPath(patch.box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, { color: '#99ff00', lineWidth: 2 });
+            ImageDebug.drawPath(patch.box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, {
+                color: '#99ff00',
+                lineWidth: 2,
+            });
         }
     }
 
@@ -700,8 +703,14 @@ export default {
             console.log(`Patch-Size: ${JSON.stringify(patchSize)}`);
         }
 
-        inputStream.setWidth(Math.max(Math.floor(Math.floor(size.x / patchSize.x) * (1 / thisHalfSample) * patchSize.x), patchSize.x));
-        inputStream.setHeight(Math.max(Math.floor(Math.floor(size.y / patchSize.y) * (1 / thisHalfSample) * patchSize.y), patchSize.y));
+        inputStream.setWidth(Math.max(
+            Math.floor(Math.floor(size.x / patchSize.x) * (1 / thisHalfSample) * patchSize.x),
+            patchSize.x,
+        ));
+        inputStream.setHeight(Math.max(
+            Math.floor(Math.floor(size.y / patchSize.y) * (1 / thisHalfSample) * patchSize.y),
+            patchSize.y,
+        ));
 
         if ((inputStream.getWidth() % patchSize.x) === 0 && (inputStream.getHeight() % patchSize.y) === 0) {
             return true;

@@ -34,7 +34,10 @@ describe('Image Wrapper', () => {
         // eslint-disable-next-line no-return-assign
         beforeEach(() => iw = new ImageWrapper({ x: 320, y: 240, type: 'XYSize' }, undefined, Uint8Array, true));
         it('returns a correctly sized image', () => {
-            const testIW = iw.subImageAsCopy(new ImageWrapper({ x: 220, y: 140, type: 'XYSize' }), { x: 100, y: 100, type: 'XYSize' });
+            const testIW = iw.subImageAsCopy(
+                new ImageWrapper({ x: 220, y: 140, type: 'XYSize' }),
+                { x: 100, y: 100, type: 'XYSize' },
+            );
             expect(testIW).to.be.an.instanceOf(ImageWrapper);
             expect(testIW.data).to.be.a('Uint8Array').with.lengthOf(220 * 140);
             expect(testIW.size).to.deep.equal({ x: 220, y: 140, type: 'XYSize' });
@@ -96,7 +99,7 @@ describe('Image Wrapper', () => {
         it('TODO: test rescaling');
     });
     describe('show', () => {
-        it('TODO: create a CanvasElement and load an image into it and test this. expect it to blow up righteously in node');
+        it('TODO: verify that loading an image into a canvas fails in Node');
     });
     describe('overlay', () => {
         it('TODO: same as show but for overlay');

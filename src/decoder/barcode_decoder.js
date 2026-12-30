@@ -194,7 +194,11 @@ export default {
             });
             if (typeof ENV !== 'undefined' && ENV.development && config.debug?.printReaderInfo) {
                 console.log(`Registered Readers: ${nextReaders
-                    .map(({ reader, requiredMatches }) => JSON.stringify({ format: reader.FORMAT, config: reader.config, requiredMatches }))
+                    .map(({ reader, requiredMatches }) => JSON.stringify({
+                        format: reader.FORMAT,
+                        config: reader.config,
+                        requiredMatches,
+                    }))
                     .join(', ')}`);
             }
             // Keep the current readers until every replacement has initialized.

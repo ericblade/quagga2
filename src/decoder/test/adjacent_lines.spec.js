@@ -321,7 +321,8 @@ describe('Rotated Pharmacode confirmation', () => {
 
         // Rotate the box with the bars. Leave white space at both ends so the
         // reader can find the symbol. Supplying the box bypasses the locator.
-        const box = [[-75, -12], [-75, 12], [75, 12], [75, -12]].map(([x, y]) => [center + x * cos - y * sin, center + x * sin + y * cos]);
+        const box = [[-75, -12], [-75, 12], [75, 12], [75, -12]]
+            .map(([x, y]) => [center + x * cos - y * sin, center + x * sin + y * cos]);
         const decoder = BarcodeDecoder.create({ readers: ['pharmacode_reader'], debug: {} }, image);
         return decoder.decodeFromBoundingBox(box);
     }

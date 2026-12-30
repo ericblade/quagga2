@@ -43,7 +43,9 @@ ImageLoader.load = function (directory, callback, offset, size, sequence, config
         }
         if (notloadedImgs.length === 0) {
             if (typeof ENV !== 'undefined' && ENV.development && config?.debug?.showImageDetails) {
-                console.log(`Images loaded: ${htmlImagesArray.length} image${htmlImagesArray.length !== 1 ? 's' : ''} from ${sequence === false ? directory : `${directory} (sequence)`}`);
+                const count = htmlImagesArray.length;
+                const source = sequence === false ? directory : `${directory} (sequence)`;
+                console.log(`Images loaded: ${count} image${count !== 1 ? 's' : ''} from ${source}`);
             }
             if (sequence === false) {
                 findTagsInObjectURL(directory, ['orientation'])

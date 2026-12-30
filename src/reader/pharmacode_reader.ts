@@ -707,7 +707,8 @@ class PharmacodeReader extends BarcodeReader {
         // Valid pharmacodes require proper quiet zones per pharmaceutical spec (min 6mm ≈ 16px at typical DPI)
         // Extractions reaching the image edge (end >= row.length - 2) indicate incomplete/invalid patterns
         // This catches tilted and curved barcodes that only appear straight at one specific angle
-        const EDGE_MARGIN = 0; // No margin: only reject if extraction goes PAST the row length (shouldn't happen but be safe)
+        // Allow extraction right up to the end of the row.
+        const EDGE_MARGIN = 0;
         const remainingSpace = this._row.length - end;
         if (remainingSpace < EDGE_MARGIN) {
             return null;

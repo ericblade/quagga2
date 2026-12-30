@@ -75,7 +75,8 @@ export function confirmAdjacentLines(
         // Account for clipping at the start of the aligned samples.
         const removed = Math.abs(Math.trunc(adjacent[first][axis]) - Math.trunc(shifted[first][axis]));
         const expectedStart = removed ? result.start - removed : result.start;
-        if (neighbor.start === expectedStart || (startTolerance && Math.abs(neighbor.start - expectedStart) <= startTolerance)) {
+        if (neighbor.start === expectedStart
+            || (startTolerance && Math.abs(neighbor.start - expectedStart) <= startTolerance)) {
             matches++;
             if (matches >= requiredMatches) {
                 return true;
