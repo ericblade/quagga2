@@ -849,7 +849,7 @@ try {
 | `IMAGE_DECODE_FAILED` | 3002 | The Node image loader could not produce pixels. Check `err.cause` for details. |
 | `INVALID_IMAGE_DIMENSIONS` | 3003 | Image dimensions are invalid or incompatible. |
 | `CANVAS_UNAVAILABLE` | 3004 | Quagga could not obtain a canvas context. |
-| `MISSING_DEPENDENCY` | 3005 | The Node image decoder reported a missing dependency. |
+| `MISSING_DEPENDENCY` | 3005 | Node.js could not load a [required image decoding dependency](dependencies.md#nodejs-image-decoding-requirements). Check `err.cause` and verify that both `ndarray-pixels` and `sharp` are installed. |
 
 Errors passed through from browsers, Node or plugins may use their own codes or
 names, such as `NotAllowedError` for camera permission denial. Handle these separately.
