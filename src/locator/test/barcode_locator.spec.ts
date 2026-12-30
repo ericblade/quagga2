@@ -40,9 +40,10 @@ describe('Barcode Locator', () => {
             },
         };
 
-        let streamConfig: AreaConfig | {} = { };
+        let streamConfig: Partial<AreaConfig>;
 
         beforeEach(() => {
+            streamConfig = {};
             imageSize = {
                 x: 640, y: 480,
             };
@@ -121,7 +122,6 @@ describe('Barcode Locator', () => {
                 y: 480,
             };
 
-            // @ts-ignore
             streamConfig.area = {
                 top: '11%',
                 right: '15%',
@@ -151,7 +151,6 @@ describe('Barcode Locator', () => {
                 y: 480,
             };
 
-            // @ts-ignore
             streamConfig.area = {
                 top: '0%',
                 right: '0%',

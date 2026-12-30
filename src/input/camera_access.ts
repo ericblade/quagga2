@@ -192,7 +192,10 @@ function getActiveStream(): MediaStream | null {
  */
 const QuaggaJSCameraAccess: CameraAccessType = {
     requestedVideoElement: null,
-    async request(video: HTMLVideoElement | null, videoConstraints?: MediaTrackConstraintsWithDeprecated): Promise<any> {
+    async request(
+        video: HTMLVideoElement | null,
+        videoConstraints?: MediaTrackConstraintsWithDeprecated,
+    ): Promise<void> {
         QuaggaJSCameraAccess.requestedVideoElement = video;
         const newConstraints = pickConstraints(videoConstraints);
         return initCamera(video, newConstraints);

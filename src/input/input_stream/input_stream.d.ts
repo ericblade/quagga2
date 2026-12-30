@@ -1,4 +1,12 @@
-import { XYSize, Point } from '../../../type-definitions/quagga.d';
+import type { XYSize, Point, QuaggaJSConfigObject } from '../../../type-definitions/quagga.d';
+import type { NdArray } from 'ndarray';
+
+export type InputStreamConfig = NonNullable<QuaggaJSConfigObject['inputStream']>;
+
+export interface ImageFrame {
+    img: HTMLImageElement;
+    tags?: { orientation?: number } | null;
+}
 
 export type StreamEventArgs = [arg?: unknown];
 type EventHandler = (...args: StreamEventArgs) => void;
@@ -10,8 +18,8 @@ export interface InputStream {
     clearEventHandlers(): void;
     ended(): boolean;
     getCanvasSize(): XYSize;
-    getConfig(): any;
-    getFrame(): any;
+    getConfig(): InputStreamConfig | null;
+    getFrame(): HTMLVideoElement | ImageFrame | NdArray<Uint8Array> | null | undefined;
     getHeight(): number;
     getRealHeight(): number;
     getRealWidth(): number;
@@ -25,7 +33,7 @@ export interface InputStream {
     setCanvasSize(size: XYSize): void;
     setCurrentTime(time: number): void;
     setHeight(height: number): void;
-    setInputStream(config: any): Promise<void>;
+    setInputStream(config: InputStreamConfig): Promise<void>;
     setTopRight(topRight: Point): void;
     setWidth(width: number): void;
     trigger(eventName: string, args?: StreamEventArgs): void;

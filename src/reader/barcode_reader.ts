@@ -232,7 +232,9 @@ export abstract class BarcodeReader {
     }
 
     // override/implement this in your custom readers.
-    protected decodeImage(imageWrapper: ImageWrapper): QuaggaJSResultObject | null {
+    protected decodeImage(
+        imageWrapper: ImageWrapper,
+    ): QuaggaJSResultObject | null | Promise<QuaggaJSResultObject | null> {
         // eslint-disable-next-line no-void
         void imageWrapper;
         return null;

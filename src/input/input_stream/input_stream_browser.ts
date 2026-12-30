@@ -1,22 +1,13 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 import { XYSize, Point } from '../../../type-definitions/quagga.d';
 import ImageLoader from '../image_loader';
 import type {
-    InputStreamFactory, InputStream, EventHandlerList, StreamEventArgs,
+    InputStreamFactory, InputStream, EventHandlerList, ImageFrame, InputStreamConfig, StreamEventArgs,
 } from './input_stream.d';
-
-interface VideoStreamConfig {
-    halfSample?: boolean;
-    size?: number;
-    src?: string;
-    type?: string;
-}
 
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(video): InputStream {
         console.debug('**** InputStreamBrowser createVideoStream');
-        let _config: VideoStreamConfig | null = null;
+        let _config: InputStreamConfig | null = null;
         const _eventNames = ['canrecord', 'ended'];
         const _eventHandlers: EventHandlerList = {};
         let _calculatedWidth: number;
@@ -61,7 +52,7 @@ const inputStreamFactory: InputStreamFactory = {
                 _calculatedHeight = height;
             },
 
-            setInputStream(config: VideoStreamConfig) {
+            setInputStream(config: InputStreamConfig) {
                 _config = config;
                 this.setAttribute('src', (typeof config.src !== 'undefined') ? config.src : '');
                 return Promise.resolve();
@@ -173,14 +164,14 @@ const inputStreamFactory: InputStreamFactory = {
     },
     createImageStream(): InputStream {
         // console.warn('**** InputStreamBrowser createImageStream');
-        let _config: { halfSample?: boolean; sequence: any, size: number; } | null = null;
+        let _config: InputStreamConfig | null = null;
 
         let width = 0;
         let height = 0;
         let frameIdx = 0;
         let paused = true;
         let loaded = false;
-        let imgArray: any[] | null = null;
+        let imgArray: ImageFrame[] | null = null;
         let size = 0;
         const offset = 1;
         let baseUrl: string | null = null;
@@ -200,16 +191,14 @@ const inputStreamFactory: InputStreamFactory = {
                         reject(new Error('Image source (src) is required in stream configuration'));
                         return;
                     }
-                    ImageLoader.load(baseUrl, (imgs: { img: HTMLImageElement, tags: any; }[]) => {
+                    ImageLoader.load(baseUrl, (imgs: ImageFrame[]) => {
                         try {
                             if (!imgs || imgs.length === 0 || !imgs[0]?.img) {
                                 reject(new Error('Image load failed'));
                                 return;
                             }
                             imgArray = imgs;
-                            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                             if (imgs[0].tags?.orientation) {
-                                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                                 switch (imgs[0].tags.orientation) {
                                     case 6:
                                     case 8:
@@ -292,19 +281,9 @@ const inputStreamFactory: InputStreamFactory = {
             },
 
             setInputStream(stream) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 _config = stream;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-                if (stream.sequence === false) {
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                    baseUrl = stream.src;
-                    size = 1;
-                } else {
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                    baseUrl = stream.src;
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                    size = stream.length;
-                }
+                baseUrl = stream.src ?? null;
+                size = stream.sequence === false ? 1 : stream.length ?? 1;
                 return loadImages();
             },
 
@@ -372,7 +351,6 @@ const inputStreamFactory: InputStreamFactory = {
                     return null;
                 }
                 if (!paused) {
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                     frame = imgArray?.[frameIdx];
                     if (frameIdx < (size - 1)) {
                         frameIdx++;
@@ -383,7 +361,6 @@ const inputStreamFactory: InputStreamFactory = {
                         }, 0);
                     }
                 }
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-return
                 return frame;
             },
         };

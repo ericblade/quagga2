@@ -357,7 +357,7 @@ export default {
          * Decodes from a full image using readers that support image-based decoding.
          * Readers are tried in order (as specified in config.readers).
          * @param {Object} imageWrapper The image to decode
-         * @returns {Object|null} Decoded result or null
+         * @returns {Promise<Object|null>} Decoded result or null
          */
         async function decodeFromImage(imageWrapper) {
             let result = null;

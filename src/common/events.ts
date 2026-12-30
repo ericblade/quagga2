@@ -1,8 +1,9 @@
 type EventName = string;
+type EventCallback = (data: unknown) => void;
 
 interface Subscription {
     async?: boolean;
-    callback: Function;
+    callback: EventCallback;
     once?: boolean;
 }
 
@@ -13,10 +14,10 @@ interface EventData {
 type Events = Record<string, EventData>;
 
 interface EventInterface {
-    once(event: EventName, callback: Function, async?: boolean): void;
+    once(event: EventName, callback: EventCallback, async?: boolean): void;
     publish(eventName: EventName, data?: unknown): void;
-    subscribe(event: EventName, callback: Function | Subscription, async?: boolean): void;
-    unsubscribe(eventName?: EventName, callback?: Function | Subscription): void;
+    subscribe(event: EventName, callback: EventCallback | Subscription, async?: boolean): void;
+    unsubscribe(eventName?: EventName, callback?: EventCallback | Subscription): void;
 }
 
 export default (function EventInterface(): EventInterface {
@@ -45,7 +46,7 @@ export default (function EventInterface(): EventInterface {
         }
     }
 
-    function _subscribe(event: EventName, callback: Function | Subscription, async?: boolean): void {
+    function _subscribe(event: EventName, callback: EventCallback | Subscription, async?: boolean): void {
         let subscription;
 
         if (typeof callback === 'function') {
@@ -64,7 +65,7 @@ export default (function EventInterface(): EventInterface {
     }
 
     return {
-        subscribe(event: EventName, callback: Function | Subscription, async?: boolean): void {
+        subscribe(event: EventName, callback: EventCallback | Subscription, async?: boolean): void {
             return _subscribe(event, callback, async);
         },
         publish(eventName: EventName, data?: unknown): void {
@@ -84,14 +85,14 @@ export default (function EventInterface(): EventInterface {
                 publishSubscription(subscriber, data);
             });
         },
-        once(event: EventName, callback: Function, async = false): void {
+        once(event: EventName, callback: EventCallback, async = false): void {
             _subscribe(event, {
                 callback,
                 async,
                 once: true,
             });
         },
-        unsubscribe(eventName?: EventName, callback?: Function | Subscription): void {
+        unsubscribe(eventName?: EventName, callback?: EventCallback | Subscription): void {
             if (eventName) {
                 const event = getEvent(eventName);
                 if (event && callback) {

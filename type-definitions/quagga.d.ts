@@ -77,7 +77,7 @@ export class ImageWrapper {
 
     zeroBorder(): ImageWrapper;
 
-    moments(labelCount: any): Array<Moment>;
+    moments(labelCount: number): Array<Moment>;
 
     getAsRGBA(scale?: number): Uint8ClampedArray;
 
@@ -616,7 +616,7 @@ export interface QuaggaJSCameraAccess {
     request(
         video: HTMLVideoElement | null,
         videoConstraints?: MediaTrackConstraintsWithDeprecated
-    ): Promise<void> | never;
+    ): Promise<void>;
     requestedVideoElement: HTMLVideoElement | null;
 }
 
@@ -637,7 +637,7 @@ export interface QuaggaJSResultCallbackFunction {
  */
 export interface QuaggaJSDebugDrawPath {
     (
-        path: any[],
+        path: ReadonlyArray<QuaggaJSxy | ArrayLike<number> | Record<string, number>>,
         def: QuaggaJSxyDef,
         ctx: CanvasRenderingContext2D,
         style: QuaggaJSStyle
@@ -649,7 +649,7 @@ export interface QuaggaJSDebugDrawPath {
  */
 export interface QuaggaJSDebugDrawRect {
     (
-        pos: any[],
+        pos: QuaggaJSxy,
         size: QuaggaJSRectSize,
         ctx: CanvasRenderingContext2D,
         style: QuaggaJSStyle
@@ -663,8 +663,8 @@ export interface QuaggaJSDebugDrawRect {
  */
 // TODO: remove QuaggaJSxyDef from global type-defs (it's only used in image_debug, i think, which has a local definition)
 export interface QuaggaJSxyDef {
-    x: any;
-    y: any;
+    x: string | number;
+    y: string | number;
 }
 
 /**
@@ -916,6 +916,10 @@ export interface QuaggaJSConfigObject {
         halfSample?: boolean;
         size?: number;
         sequence?: boolean;
+        /** Image path, URL or sequence directory. */
+        src?: string;
+        /** Number of images in a sequence. */
+        length?: number;
 
         debug?: {
             /**

@@ -9,7 +9,7 @@ import { URL } from 'url';
 import { getPixels } from 'ndarray-pixels';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
 import type {
-    InputStreamFactory, InputStream, EventHandlerList, StreamEventArgs,
+    InputStreamFactory, InputStream, EventHandlerList, InputStreamConfig, StreamEventArgs,
 } from './input_stream.d';
 
 const inputStreamFactory: InputStreamFactory = {
@@ -21,7 +21,7 @@ const inputStreamFactory: InputStreamFactory = {
     },
     createImageStream(): InputStream {
         // console.warn('* InputStreamNode createImageStream');
-        let _config: { mime: string; size: number; src: any } | null = null;
+        let _config: InputStreamConfig | null = null;
 
         let width = 0;
         let height = 0;
@@ -35,14 +35,6 @@ const inputStreamFactory: InputStreamFactory = {
         const _eventHandlers: EventHandlerList = {};
         const _topRight: Point = { x: 0, y: 0, type: 'Point' };
         const _canvasSize: XYSize = { x: 0, y: 0, type: 'XYSize' };
-        /* eslint-disable no-unused-vars */ // false eslint errors? weird.
-        // @ts-ignore
-        let size = 0;
-        // @ts-ignore
-        let frameIdx = 0;
-        // @ts-ignore
-        let paused = false;
-        /* eslint-enable no-unused-vars */
 
         async function loadImageData(url: string): Promise<Buffer> {
             return new Promise((resolve, reject) => {
@@ -120,10 +112,7 @@ const inputStreamFactory: InputStreamFactory = {
                 if (typeof ENV !== 'undefined' && ENV.development) {
                     console.log('* InputStreamNode pixels.shape', pixels.shape);
                 }
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 frame = pixels;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                 [width, height] = pixels.shape;
                 // eslint-disable-next-line no-nested-ternary
                 calculatedWidth = _config?.size
@@ -193,11 +182,8 @@ const inputStreamFactory: InputStreamFactory = {
             },
 
             setInputStream(stream) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 _config = stream;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
                 baseUrl = _config?.src || '';
-                size = 1;
                 return loadImages().catch((err) => {
                     const shouldLog = typeof process !== 'undefined'
                         ? process.env.NODE_ENV !== 'test'
@@ -219,17 +205,10 @@ const inputStreamFactory: InputStreamFactory = {
                 return _config;
             },
 
-            pause() {
-                paused = true;
-            },
-
-            play() {
-                paused = false;
-            },
-
-            setCurrentTime(time) {
-                frameIdx = time;
-            },
+            // A Node image stream has one still frame and no playback state.
+            pause() { },
+            play() { },
+            setCurrentTime() { },
 
             addEventListener(event, f) {
                 if (_eventNames.indexOf(event) !== -1) {

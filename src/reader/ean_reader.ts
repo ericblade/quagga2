@@ -328,7 +328,7 @@ class EANReader extends BarcodeReader {
         // console.warn('* decode', start);
         const result = new Array<number>();
         const decodedCodes = new Array<BarcodeInfo | BarcodePosition>();
-        let resultInfo: Barcode | {} = {};
+        let resultInfo: Pick<Barcode, 'code' | 'supplement'> | undefined;
         const startInfo = this._findStart();
 
         if (!startInfo) {

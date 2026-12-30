@@ -17,10 +17,31 @@ import * as Readers from './reader/index';
 const instance = new Quagga();
 const _context = instance.context;
 
+/** @typedef {import('../type-definitions/quagga').QuaggaJSConfigObject} QuaggaConfig */
+/** @typedef {(err?: Error) => void} InitCallback */
+
 const QuaggaJSStaticInterface = {
     /**
-     * @param {(err?: Error) => void} [cb]
-     * @param {ImageWrapper} [imageWrapper]
+     * @overload
+     * @param {QuaggaConfig} config
+     * @param {undefined | null} [cb]
+     * @param {ImageWrapper | null} [imageWrapper]
+     * @param {Quagga} [quaggaInstance]
+     * @returns {Promise<void>}
+     */
+    /**
+     * @overload
+     * @param {QuaggaConfig} config
+     * @param {InitCallback} cb
+     * @param {ImageWrapper | null} [imageWrapper]
+     * @param {Quagga} [quaggaInstance]
+     * @returns {void}
+     */
+    /**
+     * @param {QuaggaConfig} config
+     * @param {InitCallback | null} [cb]
+     * @param {ImageWrapper | null} [imageWrapper]
+     * @param {Quagga} [quaggaInstance]
      */
     init(config, cb, imageWrapper, quaggaInstance = instance) {
         let promise;
@@ -31,7 +52,7 @@ const QuaggaJSStaticInterface = {
                 };
             });
         }
-        /** @type {import('../type-definitions/quagga').QuaggaJSConfigObject} */
+        /** @type {QuaggaConfig} */
         const mergedConfig = merge({}, Config, config);
         try {
             BarcodeDecoder.validateReaders(mergedConfig.decoder.readers);
