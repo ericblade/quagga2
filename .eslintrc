@@ -1,4 +1,6 @@
 {
+    // ESLint autofixes can invalidate the restricted syntax required by asm.js.
+    "ignorePatterns": ["/src/locator/skeletonizer.js"],
     "extends": [
         "airbnb-base",
         "eslint:recommended",
@@ -10,7 +12,7 @@
     "parserOptions": {
         "ecmaVersion": 2019,
         "sourceType": "module",
-        "project": "./tsconfig.json"
+        "project": "./tsconfig.eslint.json"
     },
     "env": {
         "browser": true,
@@ -20,9 +22,59 @@
     "globals": {
         "ENV": "readonly"
     },
+    "overrides": [
+        {
+            // Bundled libraries are devDependencies to avoid duplicate installs in Electron (#557).
+            // Node image decoding uses optional dependencies so browser installs can omit them (#660).
+            "files": ["src/**/*.{js,ts}"],
+            "rules": {
+                "import/no-extraneous-dependencies": ["error", {
+                    "devDependencies": true,
+                    "optionalDependencies": true
+                }]
+            }
+        },
+        {
+            // Untyped JavaScript parameters frequently resolve to any. Keep these checks on TypeScript.
+            "files": ["**/*.js"],
+            "rules": {
+                "@typescript-eslint/no-unsafe-member-access": "off",
+                "@typescript-eslint/no-unsafe-assignment": "off",
+                "@typescript-eslint/no-unsafe-call": "off",
+                "@typescript-eslint/no-unsafe-argument": "off",
+                "@typescript-eslint/no-unsafe-return": "off"
+            }
+        },
+        {
+            // Readers and low-level image processing use masks, shifts and XOR.
+            "files": ["src/reader/**/*", "src/common/cv_utils.js"],
+            "rules": { "no-bitwise": "off" }
+        },
+        {
+            // Allow integer conversion with | 0 while still catching accidental & and |.
+            "files": ["src/decoder/bresenham.js", "src/locator/barcode_locator.js", "src/input/frame_grabber*.js"],
+            "rules": { "no-bitwise": ["error", { "int32Hint": true }] }
+        },
+        {
+            "files": ["src/**/test/**/*.spec.*"],
+            "env": { "mocha": true, "es2020": true },
+            "plugins": ["chai-friendly"],
+            "rules": {
+                "@typescript-eslint/no-unused-expressions": "off",
+                "chai-friendly/no-unused-expressions": "error"
+            }
+        },
+        {
+            "files": ["src/**/test/browser/*.spec.*"],
+            "globals": { "cy": "readonly", "expect": "readonly" }
+        }
+    ],
     "rules": {
+        // no-var already rejects every var declaration, wherever it appears.
+        "vars-on-top": "off",
+        // Airbnb's no-restricted-properties already rejects Math.pow.
+        "prefer-exponentiation-operator": "off",
         "camelcase": "off",
-        "comma-dangle": [ "error", "always-multiline" ],
         "curly": "error",
         "eqeqeq": "error",
         "guard-for-in": "error",
@@ -35,39 +87,35 @@
         "no-plusplus": "off",
         "no-trailing-spaces": "error",
         "no-underscore-dangle": "off",
-        "no-unused-expressions": "error",
-        "no-use-before-define": "warn",
-        "quotes": [ "error", "single" ],
         "strict": "off",
         "wrap-iife": [ "error", "outside" ],
         "import/no-named-as-default": "off",
         "@typescript-eslint/restrict-template-expressions": "off",
         "@typescript-eslint/prefer-namespace-keyword": "off",
+        "@typescript-eslint/prefer-for-of": "off",
         // STYLE
-        "brace-style": ["error", "1tbs"],
-        "comma-spacing": ["error", { "before": false, "after": true }],
         "comma-style": ["error", "last"],
         "consistent-return": "error",
         "consistent-this": ["warn", "self"],
-        "dot-notation": "error",
         "eol-last": "error",
-        "func-call-spacing": [ "error", "never" ],
-        "indent": ["error", 4, { "SwitchCase": 1 }],
-        "@typescript-eslint/indent": ["error", 4],
+        // airbnb-typescript-base disables the core equivalents of these rules.
+        "@typescript-eslint/brace-style": ["error", "1tbs", { "allowSingleLine": false }],
+        "@typescript-eslint/indent": ["error", 4, { "SwitchCase": 1 }],
+        "@typescript-eslint/lines-between-class-members": ["error", {
+            "enforce": [
+                { "blankLine": "always", "prev": "method", "next": "*" },
+                { "blankLine": "always", "prev": "field", "next": "method" }
+            ]
+        }],
         "key-spacing": ["warn", { "beforeColon": false, "afterColon": true }],
-        "keyword-spacing": [ "error", { "after": true }],
         "max-len" : ["warn", 120],
         "max-params": ["error", 7],
         "new-parens": "error",
-        "no-array-constructor": "error",
         "no-mixed-spaces-and-tabs": "error",
         "no-multiple-empty-lines": "error",
-        "no-shadow": "error",
         "no-undef": "error",
         "padded-blocks": ["error", "never"],
         "semi-spacing": "error",
-        "semi": ["error", "always"],
-        "space-infix-ops": "error",
         "yoda": "error",
         "linebreak-style": "off"
     }
