@@ -123,6 +123,8 @@ FrameGrabber.create = function (inputStream, canvas) {
                         case 8:
                             drawAngle = -90 * TO_RADIANS;
                             break;
+                        // Other orientations keep the original draw angle.
+                        // no default
                     }
                 }
             }

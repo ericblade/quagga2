@@ -64,6 +64,8 @@ const inputStreamFactory: InputStreamFactory = {
 
                 client.get(url, (response) => {
                     if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
+                        // Zero also indicates that no HTTP status was received.
+                        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
                         reject(new Error(`Failed to fetch ${url}: ${response.statusCode || 'unknown status'}`));
                         return;
                     }

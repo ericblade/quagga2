@@ -46,6 +46,11 @@
             }
         },
         {
+            // Keep the canvas helpers with their context and the mock readers with their tests.
+            "files": ["src/QuaggaContext.ts", "src/decoder/test/adjacent_lines.spec.js"],
+            "rules": { "max-classes-per-file": ["error", 3] }
+        },
+        {
             // Readers and low-level image processing use masks, shifts and XOR.
             "files": ["src/reader/**/*", "src/common/cv_utils.js"],
             "rules": { "no-bitwise": "off" }

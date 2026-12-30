@@ -53,6 +53,16 @@ describe('Area Overlay', () => {
             expect(result.height).to.equal(240); // 480 - 120 - 120
         });
 
+        it('treats blank edges as zero while preserving a specified edge', () => {
+            const size: XYSize = { x: 800, y: 400, type: 'XYSize' };
+            const rect = calculateAreaRect(size, {
+                top: '', right: '', bottom: '', left: '25%',
+            });
+            expect(rect).to.deep.equal({
+                x: 200, y: 0, width: 600, height: 400,
+            });
+        });
+
         it('should handle undefined values as 0%', () => {
             const canvasSize: XYSize = { x: 100, y: 100, type: 'XYSize' };
             const area = { top: '20%' }; // only top defined

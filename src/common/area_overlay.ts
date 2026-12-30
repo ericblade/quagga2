@@ -7,6 +7,11 @@ interface AreaRect {
     y: number;
 }
 
+// A blank edge, like an omitted edge, leaves that side of the canvas uncropped.
+function edgeFraction(edge?: string): number {
+    return edge ? parseInt(edge, 10) / 100 : 0;
+}
+
 /**
  * Calculates the area rectangle from the area configuration percentages.
  * This converts percentage-based area boundaries to pixel coordinates.
@@ -22,10 +27,10 @@ export function calculateAreaRect(
     const canvasWidth = canvasSize.x;
     const canvasHeight = canvasSize.y;
 
-    const top = parseInt(area.top || '0', 10) / 100;
-    const right = parseInt(area.right || '0', 10) / 100;
-    const bottom = parseInt(area.bottom || '0', 10) / 100;
-    const left = parseInt(area.left || '0', 10) / 100;
+    const top = edgeFraction(area.top);
+    const right = edgeFraction(area.right);
+    const bottom = edgeFraction(area.bottom);
+    const left = edgeFraction(area.left);
 
     const x = canvasWidth * left;
     const y = canvasHeight * top;

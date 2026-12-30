@@ -121,8 +121,9 @@ async function enumerateVideoDevices(
                     deviceId: { exact: device.deviceId },
                 },
             };
+            // Release each camera before probing the next one on devices that only allow one open stream.
+            // eslint-disable-next-line no-await-in-loop
             const stream = await getUserMedia(constraints);
-            // Stop all tracks immediately after testing
             stream.getTracks().forEach((track) => track.stop());
             constrainedDevices.push(device);
         } catch {
@@ -142,7 +143,7 @@ function getActiveTrack(): MediaStreamTrack | null {
         return null;
     }
     const tracks = streamRef.getVideoTracks();
-    return tracks && tracks?.length ? tracks[0] : null;
+    return tracks?.length ? tracks[0] : null;
 }
 
 // TypeScript's DOM declarations omit the image capture fields on video tracks.
@@ -201,7 +202,7 @@ const QuaggaJSCameraAccess: CameraAccessType = {
         return initCamera(video, newConstraints);
     },
     release(): Promise<void> {
-        const tracks = streamRef && streamRef.getVideoTracks();
+        const tracks = streamRef?.getVideoTracks();
         if (QuaggaJSCameraAccess.requestedVideoElement !== null) {
             QuaggaJSCameraAccess.requestedVideoElement.pause();
         }
@@ -209,7 +210,7 @@ const QuaggaJSCameraAccess: CameraAccessType = {
         QuaggaJSCameraAccess.requestedVideoElement = null;
         return new Promise<void>((resolve) => {
             setTimeout(() => {
-                if (tracks && tracks.length) {
+                if (tracks?.length) {
                     tracks.forEach((track) => track.stop());
                 }
                 resolve();

@@ -1,6 +1,6 @@
-const { expect } = require('chai');
-const { describe, it, beforeEach } = require('mocha');
-const {
+import { expect } from 'chai';
+import { describe, it, beforeEach } from 'mocha';
+import {
     imageRef,
     calculatePatchSize,
     _parseCSSDimensionValues,
@@ -30,7 +30,7 @@ const {
     DILATE,
     ERODE,
     otsuThresholdFromHistogram,
-} = require('../cv_utils');
+} from '../cv_utils';
 
 describe('CV Utils', () => {
     describe('imageRef', () => {

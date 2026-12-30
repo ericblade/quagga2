@@ -1,9 +1,11 @@
 // NOTE FOR ANYONE IN HERE IN THE FUTURE: This module is used when the module is built for use in Node.
 // Webpack replaces this Node module with frame_grabber_browser in browser builds.
 
-const CVUtils = require('../common/cv_utils');
+/* eslint-disable @typescript-eslint/no-var-requires -- Keep this Node module in CommonJS. */
 const Ndarray = require('ndarray');
 const Interp2D = require('ndarray-linear-interpolate').d2;
+const CVUtils = require('../common/cv_utils');
+/* eslint-enable @typescript-eslint/no-var-requires */
 
 const FrameGrabber = {};
 

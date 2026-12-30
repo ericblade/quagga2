@@ -160,17 +160,18 @@ function boxFromPatches(patches) {
     for (i = 0; i < patches.length; i++) {
         patch = patches[i];
         for (j = 0; j < 4; j++) {
-            if (patch.box[j][0] < minx) {
-                minx = patch.box[j][0];
+            const { 0: x, 1: y } = patch.box[j];
+            if (x < minx) {
+                minx = x;
             }
-            if (patch.box[j][0] > maxx) {
-                maxx = patch.box[j][0];
+            if (x > maxx) {
+                maxx = x;
             }
-            if (patch.box[j][1] < miny) {
-                miny = patch.box[j][1];
+            if (y < miny) {
+                miny = y;
             }
-            if (patch.box[j][1] > maxy) {
-                maxy = patch.box[j][1];
+            if (y > maxy) {
+                maxy = y;
             }
         }
     }

@@ -7,7 +7,7 @@ class UPCReader extends EANReader {
     decode(): Barcode | null {
         const result = EANReader.prototype.decode.call(this);
 
-        if (result && result.code && result.code.length === 13 && result.code.startsWith('0')) {
+        if (result?.code?.length === 13 && result.code.startsWith('0')) {
             result.code = result.code.substring(1);
             return result;
         }

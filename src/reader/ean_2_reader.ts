@@ -36,7 +36,7 @@ class EAN2Reader extends EANReader {
             }
         }
 
-        if (result.length !== 2 || (parseInt(result.join('')) % 4) !== codeFrequency) {
+        if (result.length !== 2 || (parseInt(result.join(''), 10) % 4) !== codeFrequency) {
             return null;
         }
 

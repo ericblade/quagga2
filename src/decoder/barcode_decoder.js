@@ -72,6 +72,8 @@ function validateReaders(readers) {
     readers.forEach((reader) => {
         const names = typeof reader === 'string'
             ? [reader]
+            // Match reader initialization, which skips all falsy supplement settings.
+            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
             : [reader?.format, ...(reader?.config?.supplements || [])];
         names.forEach((name) => {
             if (!Object.prototype.hasOwnProperty.call(READERS, name)) {
@@ -369,9 +371,10 @@ export default {
          */
         async function decodeFromImage(imageWrapper) {
             let result = null;
-            // Iterate readers in order - first successful decode wins
             for (const { reader } of _barcodeReaders) {
                 if (reader.decodeImage) {
+                    // Preserve reader priority and skip later readers after a successful decode.
+                    // eslint-disable-next-line no-await-in-loop
                     result = await reader.decodeImage(imageWrapper);
                     if (result) {
                         break;

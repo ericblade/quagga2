@@ -49,7 +49,11 @@ const QuaggaJSStaticInterface = {
         if (!cb) {
             promise = new Promise((resolve, reject) => {
                 cb = (err) => {
-                    err ? reject(err) : resolve();
+                    if (err) {
+                        reject(err);
+                    } else {
+                        resolve();
+                    }
                 };
             });
         }
@@ -92,7 +96,11 @@ const QuaggaJSStaticInterface = {
             if (!cb) {
                 promise = new Promise((resolve, reject) => {
                     cb = (err) => {
-                        err ? reject(err) : resolve();
+                        if (err) {
+                            reject(err);
+                        } else {
+                            resolve();
+                        }
                     };
                 });
             }

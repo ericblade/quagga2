@@ -2,8 +2,32 @@ import { expect } from 'chai';
 import {
     describe, it, afterEach, beforeEach,
 } from 'mocha';
+import sinon from 'sinon';
 import CameraAccess from '../../../input/camera_access';
 import Quagga from '../../../quagga';
+import QuaggaInstance from '../../quagga';
+
+describe('Live scan frequency', () => {
+    it('uses 60 scans per second when frequency is zero', () => {
+        const scanner = new QuaggaInstance();
+        scanner.context.config = { frequency: 0 };
+        const sandbox = sinon.createSandbox();
+        try {
+            sandbox.stub(performance, 'now').returns(0);
+            const frame = sandbox.stub(window, 'requestAnimationFrame');
+            const update = sandbox.stub(scanner, 'update');
+            scanner.startContinuousUpdate();
+            expect(update.callCount).to.equal(1);
+            // Feed simulated timestamps on either side of 1000 / 60 ms. No real frames are scheduled.
+            frame.firstCall.args[0](16);
+            expect(update.callCount).to.equal(1);
+            frame.secondCall.args[0](17);
+            expect(update.callCount).to.equal(2);
+        } finally {
+            sandbox.restore();
+        }
+    });
+});
 
 function delay(ms: number): Promise<void> {
     return new Promise((resolve) => {

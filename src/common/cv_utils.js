@@ -535,7 +535,7 @@ export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, sing
     }
 }
 
-export function loadImageArray(src, callback, canvas = document && document.createElement('canvas')) {
+export function loadImageArray(src, callback, canvas = document?.createElement('canvas')) {
     const img = new Image();
     img.callback = callback;
     img.onload = function () {

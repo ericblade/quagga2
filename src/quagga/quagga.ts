@@ -4,7 +4,7 @@ import Events from '../common/events';
 import ImageWrapper from '../common/image_wrapper';
 import BarcodeDecoder from '../decoder/barcode_decoder';
 import CameraAccess from '../input/camera_access';
-import FrameGrabber from '../input/frame_grabber.js';
+import FrameGrabber from '../input/frame_grabber';
 import InputStream from '../input/input_stream/input_stream';
 import BarcodeLocator from '../locator/barcode_locator';
 import { QuaggaContext, type ReaderList, type ScanResult } from '../QuaggaContext';
@@ -300,7 +300,9 @@ export default class Quagga {
         let next: number | null = null;
         // frequency specifies a maximum rate, not an absolute. If the system cannot
         // achieve the requested frequency, scans will occur as fast as possible.
-        const delay = 1000 / (this.context.config?.frequency || 60);
+        // A zero or omitted frequency selects the default 60 scans per second.
+        const frequency = this.context.config?.frequency;
+        const delay = frequency ? 1000 / frequency : 1000 / 60;
 
         this.context.stopped = false;
         const { context } = this;
@@ -322,9 +324,9 @@ export default class Quagga {
     start(): Promise<void> | void {
         if (this.context.onUIThread && this.context.config?.inputStream?.type === 'LiveStream') {
             this.startContinuousUpdate();
-        } else {
-            return this.update();
+            return undefined;
         }
+        return this.update();
     }
 
     async stop(): Promise<void> {

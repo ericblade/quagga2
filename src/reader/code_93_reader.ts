@@ -187,7 +187,7 @@ class Code93Reader extends BarcodeReader {
         }
 
         let counters = new Uint16Array([0, 0, 0, 0, 0, 0]);
-        let result: string[] | null = [];
+        const result: string[] = [];
         let nextStart = this._nextSet(this._row, start.end);
         let lastStart;
         let decodedChar: string | null;
@@ -221,18 +221,17 @@ class Code93Reader extends BarcodeReader {
             return null;
         }
 
-        result = result.slice(0, result.length - 2);
-        // yes, this is an assign inside an if.
-        if ((result = decodeExtended(result)) === null) {
+        const decoded = decodeExtended(result.slice(0, -2));
+        if (decoded === null) {
             return null;
         }
 
         return {
-            code: result.join(''),
+            code: decoded.join(''),
             start: start.start,
             end: nextStart,
             startInfo: start,
-            decodedCodes: result,
+            decodedCodes: decoded,
             format: this.FORMAT,
         };
     }

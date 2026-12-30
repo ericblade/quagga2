@@ -38,7 +38,6 @@ class I2of5Reader extends BarcodeReader {
             this.AVG_CODE_ERROR = 0.09;
         }
         this.config = opts;
-        return this;
     }
 
     protected _matchPattern(counter: number[], code: readonly number[]): number {

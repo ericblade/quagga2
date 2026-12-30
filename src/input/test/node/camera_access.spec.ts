@@ -206,9 +206,13 @@ describe('CameraAccess (node)', () => {
             }
         });
 
-        it('works (no-op)', () => {
-            // eslint-disable-next-line @typescript-eslint/no-unused-expressions,no-unused-expressions
-            expect(Quagga.CameraAccess.release).to.not.throw;
+        it('resolves without an active camera and leaves the stream unset', async () => {
+            expect(CameraAccess.getActiveStream()).to.equal(null);
+            const releasing = CameraAccess.release();
+            expect(releasing).to.be.a('promise');
+            await releasing;
+            expect(CameraAccess.getActiveStream()).to.equal(null);
+            expect(CameraAccess.requestedVideoElement).to.equal(null);
         });
     });
 

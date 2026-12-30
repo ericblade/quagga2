@@ -27,7 +27,7 @@ function toRow(code: string, blurry: Record<number, number> = {}): number[] {
 
 function decode(row: number[]): string | null {
     const result = new EAN8Reader().decodePattern(row);
-    return result && result.code;
+    return result?.code ?? null;
 }
 
 describe('EAN-8 Reader', () => {

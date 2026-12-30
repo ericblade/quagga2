@@ -56,11 +56,9 @@ function readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd) {
     const type = file.getUint16(entryOffset + 2, !bigEnd);
     const numValues = file.getUint32(entryOffset + 4, !bigEnd);
 
-    switch (type) {
-        case 3:
-            if (numValues === 1) {
-                return file.getUint16(entryOffset + 8, !bigEnd);
-            }
+    // Only single EXIF SHORT values are supported.
+    if (type === 3 && numValues === 1) {
+        return file.getUint16(entryOffset + 8, !bigEnd);
     }
 
     return null;
