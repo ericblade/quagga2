@@ -80,6 +80,9 @@
         "guard-for-in": "error",
         "new-cap": "error",
         "no-caller": "error",
+        "no-continue": "off",
+        // Allow for...of while retaining Airbnb's other syntax restrictions.
+        "no-restricted-syntax": ["error", "ForInStatement", "LabeledStatement", "WithStatement"],
         "no-empty": "warn",
         "no-extra-boolean-cast": "warn",
         "no-multi-spaces": "error",
