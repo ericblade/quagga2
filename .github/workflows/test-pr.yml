@@ -36,6 +36,8 @@ jobs:
       env:
         CI: true
         NODE_OPTIONS: --openssl-legacy-provider # necessary for webpack v4 in node 20+
+    - name: Test packed Node installs with and without optional dependencies
+      run: npm run test:package
     - name: module test
       run: npm run test:module
     - name: run all code tests

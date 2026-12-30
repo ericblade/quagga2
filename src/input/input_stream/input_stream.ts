@@ -7,9 +7,20 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
 import { URL } from 'url';
-import { getPixels } from 'ndarray-pixels';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
 import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
+
+let pixelLoaderPromise: Promise<typeof import('ndarray-pixels')> | undefined;
+
+function getPixelLoader() {
+    // Keep the rejection too. Webpack 4 can return empty exports after a failed module load.
+    if (!pixelLoaderPromise) {
+        pixelLoaderPromise = import('ndarray-pixels').catch((err: unknown) => {
+            throw createError(ErrorCode.MISSING_DEPENDENCY, 'missing dependencies: npm install ndarray-pixels sharp', err);
+        });
+    }
+    return pixelLoaderPromise;
+}
 
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(): never {
@@ -101,6 +112,8 @@ const inputStreamFactory: InputStreamFactory = {
                 throw createError(ErrorCode.IMAGE_LOAD_FAILED, 'error decoding pixels in loadImages', err);
             }
 
+            const { getPixels } = await getPixelLoader();
+
             try {
                 // Determine the mime type
                 let mimeType = 'image/jpeg';
@@ -147,9 +160,6 @@ const inputStreamFactory: InputStreamFactory = {
                     publishEvent('canrecord', []);
                 }, 0);
             } catch (err) {
-                if (err instanceof Error && err.message.includes('Cannot find module')) {
-                    throw createError(ErrorCode.MISSING_DEPENDENCY, 'missing dependencies: npm install ndarray-pixels sharp', err);
-                }
                 if (process.env.NODE_ENV !== 'test') {
                     console.error('**** quagga loadImages error:', err);
                 }
