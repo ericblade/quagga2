@@ -215,8 +215,15 @@ const QuaggaJSStaticInterface = {
                     // Sync the decodeSingle instance's canvas to the global _context so Quagga.canvas works
                     _context.canvasContainer = quaggaInstance.context.canvasContainer;
 
+                    // Deliver the result or original decode error without waiting for cleanup.
+                    const cleanup = () => {
+                        quaggaInstance.stop().catch((error) => {
+                            console.warn('Quagga.decodeSingle cleanup failed', error);
+                        });
+                    };
+
                     const onProcessed = (result) => {
-                        quaggaInstance.stop();
+                        cleanup();
                         if (resultCallback) {
                             resultCallback.call(null, result);
                         }
@@ -225,7 +232,7 @@ const QuaggaJSStaticInterface = {
                     Events.once('processed', onProcessed, true);
                     quaggaInstance.start()?.catch((error) => {
                         Events.unsubscribe('processed', onProcessed);
-                        quaggaInstance.stop();
+                        cleanup();
                         reject(error);
                     });
                 }, null, quaggaInstance);

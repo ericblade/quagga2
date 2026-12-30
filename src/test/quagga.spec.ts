@@ -2,8 +2,10 @@
 import { expect } from 'chai';
 import { describe, it, afterEach } from 'mocha';
 import sinon from 'sinon';
+import Events from '../common/events';
 import BarcodeDecoder from '../decoder/barcode_decoder';
 import QuaggaJSStaticInterface from '../quagga';
+import Quagga from '../quagga/quagga';
 
 const { ErrorCode } = QuaggaJSStaticInterface;
 
@@ -101,6 +103,56 @@ describe('src/quagga.js', () => {
             const ret = QuaggaJSStaticInterface.init({ }, null, null, mockQuaggaInstance);
             expect(ret).to.be.a('promise');
             return ret;
+        });
+    });
+
+    describe('decodeSingle cleanup', () => {
+        [false, true].forEach((decodeFails) => {
+            const outcome = decodeFails ? 'decode error' : 'result';
+
+            [false, true].forEach((cleanupFails) => {
+                const cleanup = cleanupFails ? 'rejects' : 'succeeds';
+
+                it(`delivers the original ${outcome} before cleanup ${cleanup}`, async () => {
+                    const result = { codeResult: { code: '123' } };
+                    const decodeError = new Error('decode failed');
+                    const cleanupError = new Error('cleanup failed');
+                    const callback = sinon.spy();
+                    const warn = sinon.stub(console, 'warn');
+                    let finish!: () => void;
+                    const pending = new Promise<void>((resolve, reject) => {
+                        finish = cleanupFails ? () => reject(cleanupError) : resolve;
+                    });
+                    const stop = sinon.stub(Quagga.prototype, 'stop').returns(pending);
+                    sinon.stub(QuaggaJSStaticInterface, 'init').callsFake((_config, cb?: (err?: Error) => void) => {
+                        cb?.();
+                    });
+                    sinon.stub(Quagga.prototype, 'start').callsFake(async () => {
+                        if (decodeFails) {
+                            throw decodeError;
+                        }
+                        Events.publish('processed', result);
+                    });
+
+                    const decoded = QuaggaJSStaticInterface.decodeSingle({ src: 'unused' }, callback);
+                    const value: unknown = await decoded.catch((err: unknown) => err);
+                    expect(value).to.equal(decodeFails ? decodeError : result);
+                    expect(stop.calledOnce).to.equal(true);
+                    expect(callback.callCount).to.equal(decodeFails ? 0 : 1);
+                    if (!decodeFails) {
+                        expect(callback.calledOnceWithExactly(result)).to.equal(true);
+                        expect(stop.calledBefore(callback)).to.equal(true);
+                    }
+                    finish();
+                    await Promise.resolve();
+                    expect(stop.calledOnce).to.equal(true);
+                    expect(callback.callCount).to.equal(decodeFails ? 0 : 1);
+                    expect(warn.callCount).to.equal(cleanupFails ? 1 : 0);
+                    if (cleanupFails) {
+                        expect(warn.firstCall.args[1]).to.equal(cleanupError);
+                    }
+                });
+            });
         });
     });
 
