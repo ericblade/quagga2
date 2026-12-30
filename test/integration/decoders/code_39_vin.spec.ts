@@ -1,4 +1,6 @@
-import { type DecoderFixture, runDecoderTestBothHalfSample, generateConfig } from '../helpers';
+import { type DecoderFixture, runDecoderTestBothHalfSample, runDecoderTest, runNoCodeTest, generateConfig } from '../helpers';
+
+const verticalVIN = { name: 'image-012.jpg', result: 'JHLRD77874C026456', format: 'code_39_vin' };
 
 describe('Code 39 VIN Decoder Tests', () => {
     const code39VinTestSet: DecoderFixture[] = [
@@ -30,6 +32,7 @@ describe('Code 39 VIN Decoder Tests', () => {
             settings: () => ({ inputStream: { size: 2200 } }),
         },
         { name: 'image-011.jpg', result: '5FNRL38488B411196', format: 'code_39_vin' },
+        verticalVIN,
     ];
     runDecoderTestBothHalfSample('code_39_vin', (halfSample) => generateConfig({
         inputStream: {
@@ -42,4 +45,26 @@ describe('Code 39 VIN Decoder Tests', () => {
             readers: ['code_39_vin_reader'],
         },
     }), code39VinTestSet);
+});
+
+describe('Issue #303: vertical VIN on the left edge of the original portrait photo', () => {
+    const decoder = { readers: ['code_39_vin_reader' as const] };
+
+    // The centered portrait crop excludes the bars. The landscape crop cuts off both ends
+    // of the VIN when applied to the original photo without rotating or reframing it.
+    const portrait = { top: '3%', right: '35%', bottom: '3%', left: '35%' };
+    const landscape = { top: '30%', right: '3%', bottom: '30%', left: '3%' };
+    Object.entries({ portrait, landscape }).forEach(([label, area]) => {
+        runNoCodeTest(`code_39_vin (${label} crop)`, generateConfig({
+            locate: false,
+            inputStream: { area },
+            decoder,
+        }), [{ ...verticalVIN, result: null }], 'code_39_vin');
+    });
+
+    runDecoderTest('code_39_vin', generateConfig({
+        locate: true,
+        inputStream: { area: { top: '0%', right: '70%', bottom: '0%', left: '0%' } },
+        decoder,
+    }), [verticalVIN], 'left edge');
 });
