@@ -75,7 +75,7 @@ class UPCEReader extends EANReader {
         return super._checksum(convertToUPCA(result));
     }
 
-    protected _findEnd(offset: number, isWhite: boolean): BarcodePosition | null {
+    protected _findEnd(offset: number): BarcodePosition | null {
         return super._findEnd(offset, true);
     }
 

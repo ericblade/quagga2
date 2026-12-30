@@ -6,15 +6,6 @@
 const ExifTags = { 0x0112: 'orientation' };
 export const AvailableTags = Object.keys(ExifTags).map((key) => ExifTags[key]);
 
-export function findTagsInObjectURL(src, tags = AvailableTags) {
-    if (/^blob:/i.test(src)) {
-        return objectURLToBlob(src)
-            .then(readToBuffer)
-            .then((buffer) => findTagsInBuffer(buffer, tags));
-    }
-    return Promise.resolve(null);
-}
-
 export function base64ToArrayBuffer(dataUrl) {
     const base64 = dataUrl.replace(/^data:([^;]+);base64,/gmi, '');
     const binary = atob(base64);
@@ -53,6 +44,71 @@ function objectURLToBlob(url) {
     });
 }
 
+function getStringFromBuffer(buffer, start, length) {
+    let outstr = '';
+    for (let n = start; n < start + length; n++) {
+        outstr += String.fromCharCode(buffer.getUint8(n));
+    }
+    return outstr;
+}
+
+function readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd) {
+    const type = file.getUint16(entryOffset + 2, !bigEnd);
+    const numValues = file.getUint32(entryOffset + 4, !bigEnd);
+
+    switch (type) {
+        case 3:
+            if (numValues === 1) {
+                return file.getUint16(entryOffset + 8, !bigEnd);
+            }
+    }
+
+    return null;
+}
+
+function readTags(file, tiffStart, dirStart, strings, bigEnd) {
+    const entries = file.getUint16(dirStart, !bigEnd);
+    const tags = {};
+
+    for (let i = 0; i < entries; i++) {
+        const entryOffset = dirStart + i * 12 + 2;
+        const tag = strings[file.getUint16(entryOffset, !bigEnd)];
+        if (tag) {
+            tags[tag] = readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd);
+        }
+    }
+    return tags;
+}
+
+function readEXIFData(file, start, exifTags) {
+    if (getStringFromBuffer(file, start, 4) !== 'Exif') {
+        return false;
+    }
+
+    const tiffOffset = start + 6;
+    let bigEnd;
+
+    if (file.getUint16(tiffOffset) === 0x4949) {
+        bigEnd = false;
+    } else if (file.getUint16(tiffOffset) === 0x4D4D) {
+        bigEnd = true;
+    } else {
+        return false;
+    }
+
+    if (file.getUint16(tiffOffset + 2, !bigEnd) !== 0x002A) {
+        return false;
+    }
+
+    const firstIFDOffset = file.getUint32(tiffOffset + 4, !bigEnd);
+    if (firstIFDOffset < 0x00000008) {
+        return false;
+    }
+
+    const tags = readTags(file, tiffOffset, tiffOffset + firstIFDOffset, exifTags, bigEnd);
+    return tags;
+}
+
 export function findTagsInBuffer(file, selectedTags = AvailableTags) {
     const dataView = new DataView(file);
     const length = file.byteLength;
@@ -86,67 +142,11 @@ export function findTagsInBuffer(file, selectedTags = AvailableTags) {
     return false;
 }
 
-function readEXIFData(file, start, exifTags) {
-    if (getStringFromBuffer(file, start, 4) !== 'Exif') {
-        return false;
+export function findTagsInObjectURL(src, tags = AvailableTags) {
+    if (/^blob:/i.test(src)) {
+        return objectURLToBlob(src)
+            .then(readToBuffer)
+            .then((buffer) => findTagsInBuffer(buffer, tags));
     }
-
-    const tiffOffset = start + 6;
-    let bigEnd;
-
-    if (file.getUint16(tiffOffset) === 0x4949) {
-        bigEnd = false;
-    } else if (file.getUint16(tiffOffset) === 0x4D4D) {
-        bigEnd = true;
-    } else {
-        return false;
-    }
-
-    if (file.getUint16(tiffOffset + 2, !bigEnd) !== 0x002A) {
-        return false;
-    }
-
-    const firstIFDOffset = file.getUint32(tiffOffset + 4, !bigEnd);
-    if (firstIFDOffset < 0x00000008) {
-        return false;
-    }
-
-    const tags = readTags(file, tiffOffset, tiffOffset + firstIFDOffset, exifTags, bigEnd);
-    return tags;
-}
-
-function readTags(file, tiffStart, dirStart, strings, bigEnd) {
-    const entries = file.getUint16(dirStart, !bigEnd);
-    const tags = {};
-
-    for (let i = 0; i < entries; i++) {
-        const entryOffset = dirStart + i * 12 + 2;
-        const tag = strings[file.getUint16(entryOffset, !bigEnd)];
-        if (tag) {
-            tags[tag] = readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd);
-        }
-    }
-    return tags;
-}
-
-function readTagValue(file, entryOffset, tiffStart, dirStart, bigEnd) {
-    const type = file.getUint16(entryOffset + 2, !bigEnd);
-    const numValues = file.getUint32(entryOffset + 4, !bigEnd);
-
-    switch (type) {
-        case 3:
-            if (numValues === 1) {
-                return file.getUint16(entryOffset + 8, !bigEnd);
-            }
-    }
-
-    return null;
-}
-
-function getStringFromBuffer(buffer, start, length) {
-    let outstr = '';
-    for (let n = start; n < start + length; n++) {
-        outstr += String.fromCharCode(buffer.getUint8(n));
-    }
-    return outstr;
+    return Promise.resolve(null);
 }

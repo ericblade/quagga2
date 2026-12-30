@@ -328,7 +328,7 @@ class EANReader extends BarcodeReader {
         return null;
     }
 
-    public decode(row?: number[], start?: BarcodePosition | number): Barcode | null {
+    public decode(): Barcode | null {
         // console.warn('* decode', row);
         // console.warn('* decode', start);
         const result = new Array<number>();

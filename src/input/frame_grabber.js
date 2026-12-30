@@ -7,6 +7,8 @@ const Interp2D = require('ndarray-linear-interpolate').d2;
 
 const FrameGrabber = {};
 
+// Match the browser factory signature. Node reads pixels directly without a canvas.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 FrameGrabber.create = function (inputStream, canvas) {
     // console.warn('*** FrameGrabberNode create()');
     const _that = {};

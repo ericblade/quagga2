@@ -123,8 +123,6 @@ function boxFromPatches(patches) {
     let miny = Infinity;
     let maxx = -Infinity;
     let maxy = -Infinity;
-    let box;
-    let scale;
 
     // draw all patches which are to be taken into consideration
     for (i = 0; i < patches.length; i++) {
@@ -177,13 +175,13 @@ function boxFromPatches(patches) {
         }
     }
 
-    box = [[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy]];
+    const box = [[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy]];
 
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug.boxFromPatches.showTransformedBox) {
         ImageDebug.drawPath(box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, { color: '#ff0000', lineWidth: 2 });
     }
 
-    scale = _config.halfSample ? 2 : 1;
+    const scale = _config.halfSample ? 2 : 1;
     // reverse rotation;
     transMat = mat2.invert(transMat, transMat);
     for (j = 0; j < 4; j++) {
@@ -271,65 +269,6 @@ function binarizeImage() {
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showCanvas) {
         _binaryImageWrapper.show(_canvasContainer.dom.binary, 255);
     }
-}
-
-/**
- * Iterate over the entire image
- * extract patches
- */
-function findPatches() {
-    let i;
-    let j;
-    let x;
-    let y;
-    let moments;
-    let patchesFound = [];
-    let rasterizer;
-    let rasterResult;
-    let patch;
-    for (i = 0; i < _numPatches.x; i++) {
-        for (j = 0; j < _numPatches.y; j++) {
-            x = _subImageWrapper.size.x * i;
-            y = _subImageWrapper.size.y * j;
-
-            // seperate parts
-            skeletonize(x, y);
-
-            // Rasterize, find individual bars
-            _skelImageWrapper.zeroBorder();
-            ArrayHelper.init(_labelImageWrapper.data, 0);
-            rasterizer = Rasterizer.create(_skelImageWrapper, _labelImageWrapper);
-            rasterResult = rasterizer.rasterize(0);
-
-            if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showLabels) {
-                _labelImageWrapper.overlay(
-                    _canvasContainer.dom.binary,
-                    Math.floor(360 / rasterResult.count),
-                    { x, y },
-                );
-            }
-
-            // calculate moments from the skeletonized patch
-            moments = _labelImageWrapper.moments(rasterResult.count);
-
-            // extract eligible patches
-            patchesFound = patchesFound.concat(describePatch(moments, [i, j], x, y));
-        }
-    }
-
-    if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showFoundPatches) {
-        for (i = 0; i < patchesFound.length; i++) {
-            patch = patchesFound[i];
-            ImageDebug.drawRect(
-                patch.pos,
-                _subImageWrapper.size,
-                _canvasContainer.ctx.binary,
-                { color: '#99ff00', lineWidth: 2 },
-            );
-        }
-    }
-
-    return patchesFound;
 }
 
 /**
@@ -496,6 +435,65 @@ function describePatch(moments, patchPos, x, y) {
             }
         }
     }
+    return patchesFound;
+}
+
+/**
+ * Iterate over the entire image
+ * extract patches
+ */
+function findPatches() {
+    let i;
+    let j;
+    let x;
+    let y;
+    let moments;
+    let patchesFound = [];
+    let rasterizer;
+    let rasterResult;
+    let patch;
+    for (i = 0; i < _numPatches.x; i++) {
+        for (j = 0; j < _numPatches.y; j++) {
+            x = _subImageWrapper.size.x * i;
+            y = _subImageWrapper.size.y * j;
+
+            // seperate parts
+            skeletonize(x, y);
+
+            // Rasterize, find individual bars
+            _skelImageWrapper.zeroBorder();
+            ArrayHelper.init(_labelImageWrapper.data, 0);
+            rasterizer = Rasterizer.create(_skelImageWrapper, _labelImageWrapper);
+            rasterResult = rasterizer.rasterize(0);
+
+            if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showLabels) {
+                _labelImageWrapper.overlay(
+                    _canvasContainer.dom.binary,
+                    Math.floor(360 / rasterResult.count),
+                    { x, y },
+                );
+            }
+
+            // calculate moments from the skeletonized patch
+            moments = _labelImageWrapper.moments(rasterResult.count);
+
+            // extract eligible patches
+            patchesFound = patchesFound.concat(describePatch(moments, [i, j], x, y));
+        }
+    }
+
+    if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showFoundPatches) {
+        for (i = 0; i < patchesFound.length; i++) {
+            patch = patchesFound[i];
+            ImageDebug.drawRect(
+                patch.pos,
+                _subImageWrapper.size,
+                _canvasContainer.ctx.binary,
+                { color: '#99ff00', lineWidth: 2 },
+            );
+        }
+    }
+
     return patchesFound;
 }
 
@@ -673,7 +671,6 @@ export default {
     },
 
     checkImageConstraints(inputStream, config) {
-        let patchSize;
         let width = inputStream.getWidth();
         let height = inputStream.getHeight();
         const thisHalfSample = config.halfSample ? 0.5 : 1;
@@ -698,7 +695,7 @@ export default {
             y: Math.floor(height * thisHalfSample),
         };
 
-        patchSize = calculatePatchSize(config.patchSize, size);
+        const patchSize = calculatePatchSize(config.patchSize, size);
         if (typeof ENV !== 'undefined' && ENV.development && config.debug?.showPatchSize) {
             console.log(`Patch-Size: ${JSON.stringify(patchSize)}`);
         }

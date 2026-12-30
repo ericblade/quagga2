@@ -37,6 +37,21 @@ interface ResultCollector {
     addResult(data: ImageWrapper['data'], size: Pick<XYSize, 'x' | 'y'>, code: QuaggaJSCodeResult): void;
 }
 
+export class CanvasInfo<T> {
+    image?: T | null;
+    overlay?: T | null;
+}
+
+export class CanvasContainer {
+    public readonly ctx: CanvasInfo<CanvasRenderingContext2D>;
+    public readonly dom: CanvasInfo<HTMLCanvasElement>;
+
+    constructor() {
+        this.ctx = new CanvasInfo();
+        this.dom = new CanvasInfo();
+    }
+}
+
 export class QuaggaContext {
     public config?: QuaggaJSConfigObject;
 
@@ -67,19 +82,4 @@ export class QuaggaContext {
     public onUIThread = true;
 
     public readonly canvasContainer = new CanvasContainer();
-}
-
-export class CanvasInfo<T> {
-    image?: T | null;
-    overlay?: T | null;
-}
-
-export class CanvasContainer {
-    public readonly ctx: CanvasInfo<CanvasRenderingContext2D>;
-    public readonly dom: CanvasInfo<HTMLCanvasElement>;
-
-    constructor() {
-        this.ctx = new CanvasInfo();
-        this.dom = new CanvasInfo();
-    }
 }

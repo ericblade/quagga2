@@ -40,12 +40,11 @@ FrameGrabber.create = function (inputStream, canvas) {
     const topRight = inputStream.getTopRight();
     const _sx = topRight.x;
     const _sy = topRight.y;
-    let _canvas;
     let _ctx = null;
     let _data = null;
     const { willReadFrequently } = _streamConfig;
 
-    _canvas = canvas || document.createElement('canvas');
+    const _canvas = canvas || document.createElement('canvas');
     _canvas.width = _canvasSize.x;
     _canvas.height = _canvasSize.y;
     if (typeof ENV !== 'undefined' && ENV.development && _streamConfig.debug?.showImageDetails) {

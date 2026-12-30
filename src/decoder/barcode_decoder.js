@@ -116,10 +116,6 @@ export default {
         };
         let _barcodeReaders = [];
 
-        initCanvas();
-        initReaders(config.readers);
-        initConfig();
-
         function initCanvas() {
             if (typeof ENV !== 'undefined' && ENV.development && typeof document !== 'undefined') {
                 const $debug = document.querySelector('#debug.detection');
@@ -224,6 +220,14 @@ export default {
                     }
                 }
             }
+        }
+
+        initCanvas();
+        initReaders(config.readers);
+        initConfig();
+
+        function sampleLine(line) {
+            return Bresenham.getBarcodeLine(inputImageWrapper, line[0], line[1]);
         }
 
         function getLine(box) {
@@ -413,10 +417,6 @@ export default {
 
         const processors = resolveScanlineProcessors(config.scanlineProcessors);
         const extensions = resolveScanlineExtensions(config.scanlineExtensions);
-
-        function sampleLine(line) {
-            return Bresenham.getBarcodeLine(inputImageWrapper, line[0], line[1]);
-        }
 
         // A complete miss visits every line in order. Cache only on retries so
         // first-pass hits cost nothing extra. Readers may reverse the binary row.

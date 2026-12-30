@@ -341,9 +341,9 @@ function decodeBars(bars: number[], narrowWidth?: number): { pattern: string, va
     for (let i = 0; i < reversedBars.length; i++) {
         const isWide = reversedBars[i] > threshold;
         if (isWide) {
-            value += Math.pow(2, i + 1);
+            value += 2 ** (i + 1);
         } else {
-            value += Math.pow(2, i);
+            value += 2 ** i;
         }
     }
 
@@ -670,7 +670,7 @@ class PharmacodeReader extends BarcodeReader {
         return false;
     }
 
-    public decode(row?: number[], start?: BarcodePosition | number): Barcode | null {
+    public decode(): Barcode | null {
         // Find the start of the barcode
         const startInfo = this._findStart();
         if (!startInfo) {
@@ -761,7 +761,7 @@ class PharmacodeReader extends BarcodeReader {
         }
 
         // Build the decoded codes array for debugging/visualization
-        const decodedCodes: BarcodeInfo[] = bars.map((width, index) => ({
+        const decodedCodes: BarcodeInfo[] = bars.map((width) => ({
             code: width > (Math.min(...bars) * WIDE_BAR_THRESHOLD) ? 1 : 0,
             start: 0, // Could calculate actual positions if needed
             end: 0,

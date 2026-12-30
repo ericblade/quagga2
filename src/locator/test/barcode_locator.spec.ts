@@ -24,58 +24,39 @@ describe('Barcode Locator', () => {
     describe('checkImageConstraints', () => {
         let config: QuaggaJSConfigObject;
         let imageSize = { x: 0, y: 0 };
-        let inputStream = {
-            getWidth() {
-                return imageSize.x;
-            },
-            getHeight() {
-                return imageSize.y;
-            },
-            setWidth(width: number) {},
-            setHeight(height: number) {},
-            setTopRight() {},
-            setCanvasSize() {},
-            getConfig() {
-                return streamConfig;
-            },
-        };
-
         let streamConfig: Partial<AreaConfig>;
 
-        beforeEach(() => {
-            streamConfig = {};
-            imageSize = {
-                x: 640, y: 480,
-            };
-            config = merge({}, QuaggaConfig);
-            inputStream = {
+        function createInputStream() {
+            return {
                 getWidth() {
                     return imageSize.x;
                 },
                 getHeight() {
                     return imageSize.y;
                 },
-                setWidth() {},
-                setHeight() {},
+                setWidth(width: number) {
+                    imageSize.x = width;
+                },
+                setHeight(height: number) {
+                    imageSize.y = height;
+                },
                 setTopRight() {},
                 setCanvasSize() {},
                 getConfig() {
                     return streamConfig;
                 },
             };
-            sinon.stub(inputStream, 'setWidth').callsFake((width) => {
-                imageSize.x = width;
-            });
-            sinon.stub(inputStream, 'setHeight').callsFake((height) => {
-                imageSize.y = height;
-            });
+        }
+
+        let inputStream: ReturnType<typeof createInputStream>;
+
+        beforeEach(() => {
+            streamConfig = {};
+            imageSize = { x: 640, y: 480 };
+            config = merge({}, QuaggaConfig);
+            inputStream = createInputStream();
             sinon.stub(inputStream, 'setTopRight');
             sinon.stub(inputStream, 'setCanvasSize');
-        });
-
-        afterEach(() => {
-            ((inputStream.setWidth) as SinonSpy).restore();
-            ((inputStream.setHeight) as SinonSpy).restore();
         });
 
         it('should not adjust the image-size if not needed', () => {

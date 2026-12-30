@@ -235,7 +235,7 @@ class I2of5Reader extends BarcodeReader {
         return codes;
     }
 
-    public decode(row?: number[], start?: BarcodePosition | number): Barcode | null {
+    public decode(): Barcode | null {
         const result = new Array<string>();
         const decodedCodes = new Array<BarcodePosition>();
 

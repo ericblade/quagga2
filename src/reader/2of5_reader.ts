@@ -189,7 +189,7 @@ class TwoOfFiveReader extends BarcodeReader {
         return code;
     }
 
-    public decode(row?: number[], start?: BarcodePosition): Barcode | null {
+    public decode(): Barcode | null {
         const startInfo = this._findStart();
         if (!startInfo) {
             return null;

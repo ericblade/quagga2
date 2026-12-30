@@ -3,7 +3,7 @@ import ResultCollector from './analytics/result_collector';
 import Events from './common/events';
 import ImageDebug from './common/image_debug';
 import ImageWrapper from './common/image_wrapper';
-import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
+import './common/typedefs';
 import Config from './config/config';
 import validateAdjacentLineSettings from './decoder/adjacent_line_validation';
 import BarcodeDecoder from './decoder/barcode_decoder';

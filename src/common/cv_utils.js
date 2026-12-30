@@ -472,37 +472,6 @@ export function topGeneric(list, top, scoreFunc) {
     return queue;
 }
 
-export function grayArrayFromImage(htmlImage, offsetX, ctx, array) {
-    ctx.drawImage(htmlImage, offsetX, 0, htmlImage.width, htmlImage.height);
-    const ctxData = ctx.getImageData(offsetX, 0, htmlImage.width, htmlImage.height).data;
-    computeGray(ctxData, array);
-}
-
-export function grayArrayFromContext(ctx, size, offset, array) {
-    const ctxData = ctx.getImageData(offset.x, offset.y, size.x, size.y).data;
-    computeGray(ctxData, array);
-}
-
-export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, singleChannel = false) {
-    // Write directly into the caller’s grayscale buffer, which is reused between frames.
-    function gray(offset) {
-        if (canvasData[offset + 3] === 0) return 255;
-        if (singleChannel) return canvasData[offset];
-        return (0.299 * canvasData[offset]) + (0.587 * canvasData[offset + 1]) + (0.114 * canvasData[offset + 2]);
-    }
-
-    const stride = size.x * 4;
-    let out = 0;
-    for (let y = 0; y + 1 < size.y; y += 2) {
-        for (let x = 0; x + 1 < size.x; x += 2) {
-            const top = (y * stride) + (x * 4);
-            const bottom = top + stride;
-            // eslint-disable-next-line no-param-reassign
-            outArray[out++] = (gray(top) + gray(top + 4) + gray(bottom) + gray(bottom + 4)) / 4;
-        }
-    }
-}
-
 export function computeGray(imageData, outArray, config) {
     // Write directly into the caller’s grayscale buffer, which is reused between frames.
     const l = (imageData.length / 4) | 0;
@@ -531,6 +500,37 @@ export function computeGray(imageData, outArray, config) {
                     + (0.587 * imageData[(i * 4) + 1])
                     + (0.114 * imageData[(i * 4) + 2]);
             }
+        }
+    }
+}
+
+export function grayArrayFromImage(htmlImage, offsetX, ctx, array) {
+    ctx.drawImage(htmlImage, offsetX, 0, htmlImage.width, htmlImage.height);
+    const ctxData = ctx.getImageData(offsetX, 0, htmlImage.width, htmlImage.height).data;
+    computeGray(ctxData, array);
+}
+
+export function grayArrayFromContext(ctx, size, offset, array) {
+    const ctxData = ctx.getImageData(offset.x, offset.y, size.x, size.y).data;
+    computeGray(ctxData, array);
+}
+
+export function grayAndHalfSampleFromCanvasData(canvasData, size, outArray, singleChannel = false) {
+    // Write directly into the caller’s grayscale buffer, which is reused between frames.
+    function gray(offset) {
+        if (canvasData[offset + 3] === 0) return 255;
+        if (singleChannel) return canvasData[offset];
+        return (0.299 * canvasData[offset]) + (0.587 * canvasData[offset + 1]) + (0.114 * canvasData[offset + 2]);
+    }
+
+    const stride = size.x * 4;
+    let out = 0;
+    for (let y = 0; y + 1 < size.y; y += 2) {
+        for (let x = 0; x + 1 < size.x; x += 2) {
+            const top = (y * stride) + (x * 4);
+            const bottom = top + stride;
+            // eslint-disable-next-line no-param-reassign
+            outArray[out++] = (gray(top) + gray(top + 4) + gray(bottom) + gray(bottom + 4)) / 4;
         }
     }
 }
