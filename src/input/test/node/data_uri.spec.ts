@@ -1,7 +1,7 @@
-import { describe, it } from 'mocha';
-import { expect } from 'chai';
 import * as fs from 'fs';
 import * as path from 'path';
+import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import Quagga from '../../../quagga';
 
 /**
@@ -19,7 +19,7 @@ describe('Data URI Support (Node)', () => {
      * This validates the Data URL handling in input_stream.ts (lines 58-67).
      */
     describe('decodeSingle with Data URI', () => {
-        it('should decode a Code 128 barcode from a Data URI', async function() {
+        it('should decode a Code 128 barcode from a Data URI', async function () {
             this.timeout(20000); // Allow time for image processing
 
             // Read a test image and convert to Data URI
@@ -44,15 +44,15 @@ describe('Data URI Support (Node)', () => {
                 locate: true,
             };
 
-            const result = await Quagga.decodeSingle(config);
+            const result: unknown = await Quagga.decodeSingle(config);
 
             expect(result).to.be.an('Object');
-            expect(result.codeResult).to.be.an('Object');
-            expect(result.codeResult.code).to.equal('0001285112001000040801');
-            expect(result.codeResult.format).to.equal('code_128');
+            expect(result).to.have.property('codeResult').that.is.an('Object');
+            expect(result).to.have.nested.property('codeResult.code', '0001285112001000040801');
+            expect(result).to.have.nested.property('codeResult.format', 'code_128');
         });
 
-        it('should decode an EAN-13 barcode from a Data URI', async function() {
+        it('should decode an EAN-13 barcode from a Data URI', async function () {
             this.timeout(20000);
 
             // Read a test image and convert to Data URI
@@ -77,12 +77,12 @@ describe('Data URI Support (Node)', () => {
                 locate: true,
             };
 
-            const result = await Quagga.decodeSingle(config);
+            const result: unknown = await Quagga.decodeSingle(config);
 
             expect(result).to.be.an('Object');
-            expect(result.codeResult).to.be.an('Object');
-            expect(result.codeResult.code).to.equal('3574660239843');
-            expect(result.codeResult.format).to.equal('ean_13');
+            expect(result).to.have.property('codeResult').that.is.an('Object');
+            expect(result).to.have.nested.property('codeResult.code', '3574660239843');
+            expect(result).to.have.nested.property('codeResult.format', 'ean_13');
         });
     });
 });

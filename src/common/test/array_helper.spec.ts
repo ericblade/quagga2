@@ -1,6 +1,7 @@
-
-import { describe, it, before, after } from 'mocha';
 import { expect } from 'chai';
+import {
+    describe, it, before, after,
+} from 'mocha';
 import sinon from 'sinon';
 import ArrayHelper from '../array_helper';
 
@@ -17,7 +18,7 @@ describe('Array Helper', () => {
         let MathStub: sinon.SinonStub;
         before(() => {
             // presumably, this makes the shuffle deterministic so it can be tested
-            MathStub = sinon.stub(Math as any, 'random').returns(0.5); // TODO: remove as any, and fix this type def issue
+            MathStub = sinon.stub(Math, 'random').returns(0.5);
         });
 
         after(() => {

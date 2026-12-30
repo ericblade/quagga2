@@ -1,5 +1,5 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import Skeletonizer from '../../skeletonizer';
 
 describe('Skeletonizer (Node.js-only)', () => {
@@ -16,7 +16,7 @@ describe('Skeletonizer (Node.js-only)', () => {
             };
             process.on('warning', warningListener);
 
-            process.stderr.write = function(chunk: any): boolean {
+            process.stderr.write = function (chunk: string | Uint8Array): boolean {
                 stderrOutput += chunk.toString();
                 return true;
             };
@@ -28,7 +28,7 @@ describe('Skeletonizer (Node.js-only)', () => {
                 Skeletonizer(
                     { Math, Uint8Array },
                     { size: 8 },
-                    testBuffer
+                    testBuffer,
                 );
 
                 // Wait briefly for async V8 warnings to be emitted
