@@ -80,40 +80,40 @@ FrameGrabber.create = function (inputStream, canvas) {
         const y0 = Math.floor(y);
         const x1 = Math.min(x0 + 1, width - 1);
         const y1 = Math.min(y0 + 1, height - 1);
-        
+
         const fx = x - x0;
         const fy = y - y0;
-        
+
         const v00 = grayData[y0 * width + x0];
         const v10 = grayData[y0 * width + x1];
         const v01 = grayData[y1 * width + x0];
         const v11 = grayData[y1 * width + x1];
-        
+
         const v0 = v00 * (1 - fx) + v10 * fx;
         const v1 = v01 * (1 - fx) + v11 * fx;
-        
+
         return v0 * (1 - fy) + v1 * fy;
     }
 
     /**
      * Fetches a frame from the input-stream and puts into the frame-buffer.
      * The image-data is converted to gray-scale and then half-sampled if configured.
-     * 
+     *
      * For improved accuracy (matching Node's processing), non-half-sampled images
      * use bilinear interpolation on grayscale data instead of scaling RGB then converting.
-     * 
+     *
      * IMPORTANT: The image is ALWAYS drawn to the visible canvas for overlays and display.
      */
     _that.grab = function () {
         const frame = inputStream.getFrame();
         let drawable = frame;
         let drawAngle = 0;
-        
+
         if (drawable) {
             adjustCanvasSize(_canvas, _canvasSize, _streamConfig.debug);
             if (_streamConfig.type === 'ImageStream') {
                 drawable = frame.img;
-                if (frame.tags && frame.tags.orientation) {
+                if (frame.tags?.orientation) {
                     switch (frame.tags.orientation) {
                         case 6:
                             drawAngle = 90 * TO_RADIANS;
@@ -147,7 +147,7 @@ FrameGrabber.create = function (inputStream, canvas) {
                 tempCanvas.width = _videoSize.x;
                 tempCanvas.height = _videoSize.y;
                 const tempCtx = tempCanvas.getContext('2d');
-                
+
                 if (drawAngle !== 0) {
                     tempCtx.translate(_videoSize.x / 2, _videoSize.y / 2);
                     tempCtx.rotate(drawAngle);
@@ -165,21 +165,21 @@ FrameGrabber.create = function (inputStream, canvas) {
                 const scaledGrayData = new Uint8Array(_canvasSize.x * _canvasSize.y);
                 const stepSizeX = _videoSize.x / _canvasSize.x;
                 const stepSizeY = _videoSize.y / _canvasSize.y;
-                
+
                 for (let y = 0; y < _canvasSize.y; y++) {
                     for (let x = 0; x < _canvasSize.x; x++) {
                         const srcX = x * stepSizeX;
                         const srcY = y * stepSizeY;
                         scaledGrayData[y * _canvasSize.x + x] = bilinearInterpolate(
-                            grayData, 
-                            _videoSize.x, 
-                            _videoSize.y, 
-                            srcX, 
-                            srcY
+                            grayData,
+                            _videoSize.x,
+                            _videoSize.y,
+                            srcX,
+                            srcY,
                         ) | 0;
                     }
                 }
-                
+
                 // Crop to target region
                 for (let y = 0; y < _size.y; y++) {
                     for (let x = 0; x < _size.x; x++) {
@@ -188,7 +188,7 @@ FrameGrabber.create = function (inputStream, canvas) {
                     }
                 }
             }
-            
+
             return true;
         }
         return false;

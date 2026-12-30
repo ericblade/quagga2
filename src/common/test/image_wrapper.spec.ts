@@ -1,5 +1,5 @@
-import { describe, it, beforeEach } from 'mocha';
 import { expect } from 'chai';
+import { describe, it, beforeEach } from 'mocha';
 import ImageWrapper from '../image_wrapper';
 
 describe('Image Wrapper', () => {

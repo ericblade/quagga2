@@ -18,7 +18,7 @@ declare interface XYDefinition {
     y: keyof XYPosition;
 }
 
-declare type Path = Array<XYPosition>;
+declare type Path = XYPosition[];
 
 export default {
     drawRect(pos: XYPosition, size: XYSize, ctx: CanvasRenderingContext2D, style: CanvasStyle): void {
@@ -40,7 +40,7 @@ export default {
         ctx.closePath();
         ctx.stroke();
     },
-    drawImage(imageData: Array<number>, size: XYSize, ctx: CanvasRenderingContext2D): boolean {
+    drawImage(imageData: number[], size: XYSize, ctx: CanvasRenderingContext2D): boolean {
         const canvasData = ctx.getImageData(0, 0, size.x, size.y);
         const { data } = canvasData;
         let canvasDataPos = data.length;

@@ -1,5 +1,6 @@
 import { vec2, mat2 } from 'gl-matrix';
-import ImageWrapper from '../common/image_wrapper';
+import ArrayHelper from '../common/array_helper';
+import axialMean from '../common/axial_mean';
 import {
     calculatePatchSize,
     otsuThreshold,
@@ -11,15 +12,12 @@ import {
     halfSample,
     computeImageArea,
 } from '../common/cv_utils';
-import { supportsAngle, spansBarcode } from './refine';
-import axialMean from '../common/axial_mean';
-import ArrayHelper from '../common/array_helper';
 import ImageDebug from '../common/image_debug';
+import ImageWrapper from '../common/image_wrapper';
 import Rasterizer from './rasterizer';
-import Tracer from './tracer';
+import { supportsAngle, spansBarcode } from './refine';
 import skeletonizer from './skeletonizer';
-
-
+import Tracer from './tracer';
 
 let _config;
 let _currentImageWrapper;
@@ -46,9 +44,7 @@ let _skeletonizer;
 function initBuffers() {
     if (_config.halfSample) {
         _currentImageWrapper = new ImageWrapper({
-            // eslint-disable-next-line no-bitwise
             x: _inputImageWrapper.size.x / 2 | 0,
-            // eslint-disable-next-line no-bitwise
             y: _inputImageWrapper.size.y / 2 | 0,
         });
     } else {
@@ -57,9 +53,7 @@ function initBuffers() {
 
     _patchSize = calculatePatchSize(_config.patchSize, _currentImageWrapper.size);
 
-    // eslint-disable-next-line no-bitwise
     _numPatches.x = _currentImageWrapper.size.x / _patchSize.x | 0;
-    // eslint-disable-next-line no-bitwise
     _numPatches.y = _currentImageWrapper.size.y / _patchSize.y | 0;
 
     _binaryImageWrapper = new ImageWrapper(_currentImageWrapper.size, undefined, Uint8Array, false);
@@ -72,11 +66,16 @@ function initBuffers() {
     // Use minimum 64KB for optimal asm.js performance (avoids V8 warnings)
     const bufferSize = Math.max(65536, Math.pow(2, Math.ceil(Math.log2(skeletonImageDataSize))));
     const skeletonImageData = new ArrayBuffer(bufferSize);
-    _subImageWrapper = new ImageWrapper(_patchSize,
-        new Uint8Array(skeletonImageData, 0, _patchSize.x * _patchSize.y));
-    _skelImageWrapper = new ImageWrapper(_patchSize,
+    _subImageWrapper = new ImageWrapper(
+        _patchSize,
+        new Uint8Array(skeletonImageData, 0, _patchSize.x * _patchSize.y),
+    );
+    _skelImageWrapper = new ImageWrapper(
+        _patchSize,
         new Uint8Array(skeletonImageData, _patchSize.x * _patchSize.y * 3, _patchSize.x * _patchSize.y),
-        undefined, true);
+        undefined,
+        true,
+    );
     _skeletonizer = skeletonizer(
         { Math, Uint8Array },
         { size: _patchSize.x },
@@ -84,9 +83,7 @@ function initBuffers() {
     );
 
     _imageToPatchGrid = new ImageWrapper({
-        // eslint-disable-next-line no-bitwise
         x: (_currentImageWrapper.size.x / _subImageWrapper.size.x) | 0,
-        // eslint-disable-next-line no-bitwise
         y: (_currentImageWrapper.size.y / _subImageWrapper.size.y) | 0,
     }, undefined, Array, true);
     _patchGrid = new ImageWrapper(_imageToPatchGrid.size, undefined, undefined, true);
@@ -302,8 +299,11 @@ function findPatches() {
             rasterResult = rasterizer.rasterize(0);
 
             if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showLabels) {
-                _labelImageWrapper.overlay(_canvasContainer.dom.binary, Math.floor(360 / rasterResult.count),
-                    { x, y });
+                _labelImageWrapper.overlay(
+                    _canvasContainer.dom.binary,
+                    Math.floor(360 / rasterResult.count),
+                    { x, y },
+                );
             }
 
             // calculate moments from the skeletonized patch
@@ -317,8 +317,12 @@ function findPatches() {
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showFoundPatches) {
         for (i = 0; i < patchesFound.length; i++) {
             patch = patchesFound[i];
-            ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary,
-                { color: '#99ff00', lineWidth: 2 });
+            ImageDebug.drawRect(
+                patch.pos,
+                _subImageWrapper.size,
+                _canvasContainer.ctx.binary,
+                { color: '#99ff00', lineWidth: 2 },
+            );
         }
     }
 
@@ -335,7 +339,6 @@ function findBiggestConnectedAreas(maxLabel) {
     let sum;
     let labelHist = [];
     let topLabels = [];
-
 
     for (i = 0; i < maxLabel; i++) {
         labelHist.push(0);
@@ -394,8 +397,12 @@ function findBoxes(topLabels, maxLabel, groups) {
                     patch = patches[j];
                     hsv[0] = (topLabels[i].label / (maxLabel + 1)) * 360;
                     hsv2rgb(hsv, rgb);
-                    ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary,
-                        { color: `rgb(${rgb.join(',')})`, lineWidth: 2 });
+                    ImageDebug.drawRect(
+                        patch.pos,
+                        _subImageWrapper.size,
+                        _canvasContainer.ctx.binary,
+                        { color: `rgb(${rgb.join(',')})`, lineWidth: 2 },
+                    );
                 }
             }
         }
@@ -577,8 +584,12 @@ function rasterizeAngularSimilarity(patchesFound) {
                 patch = _imageToPatchGrid.data[j];
                 hsv[0] = (_patchLabelGrid.data[j] / (label + 1)) * 360;
                 hsv2rgb(hsv, rgb);
-                ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary,
-                    { color: `rgb(${rgb.join(',')})`, lineWidth: 2 });
+                ImageDebug.drawRect(
+                    patch.pos,
+                    _subImageWrapper.size,
+                    _canvasContainer.ctx.binary,
+                    { color: `rgb(${rgb.join(',')})`, lineWidth: 2 },
+                );
             }
         }
     }

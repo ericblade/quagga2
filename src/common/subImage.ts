@@ -1,5 +1,5 @@
-import type { ImageRef, SparseImageWrapper, XYSize } from '../../type-definitions/quagga.d';
 import ImageWrapper from './image_wrapper';
+import type { ImageRef, SparseImageWrapper, XYSize } from '../../type-definitions/quagga.d';
 
 // A window into a specific area of an ImageWrapper
 export class SubImage {
@@ -16,7 +16,7 @@ export class SubImage {
     // Construct representing a part of another {ImageWrapper}. Shares data between the parent and
     // child. Returns a shared part of the original image.
     constructor(from: ImageRef, size: XYSize, I: SparseImageWrapper = { data: null, size }) {
-        this.data = I.data as ImageWrapper['data'];
+        this.data = I.data!;
         this.originalSize = size;
         this.I = I;
         this.from = from;

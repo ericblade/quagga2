@@ -1,5 +1,5 @@
-import { describe, it, beforeEach } from 'mocha';
 import { expect } from 'chai';
+import { describe, it, beforeEach } from 'mocha';
 
 import sinon, { SinonSpy } from 'sinon';
 import Events from '../events';
@@ -107,7 +107,6 @@ describe('Events', () => {
 
             expect(callbackA.calledOnce).to.be.equal(true);
             expect(callbackB.calledOnce).to.be.equal(true);
-
 
             Events.unsubscribe('test', callbackB);
             Events.publish('test');

@@ -79,7 +79,7 @@ function deprecatedConstraints(videoConstraints: MediaTrackConstraintsWithDeprec
 export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDeprecated = {}): MediaStreamConstraints {
     const video = deprecatedConstraints(videoConstraints);
 
-    if (video && video.deviceId && video.facingMode) {
+    if (video?.deviceId && video.facingMode) {
         delete video.facingMode;
     }
     return { audio: false, video };
@@ -95,7 +95,7 @@ export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDepre
  */
 async function enumerateVideoDevices(
     videoConstraints?: MediaTrackConstraintsWithDeprecated,
-): Promise<Array<MediaDeviceInfo>> {
+): Promise<MediaDeviceInfo[]> {
     const devices = await enumerateDevices();
     const videoDevices = devices.filter((device: MediaDeviceInfo) => device.kind === 'videoinput');
 
@@ -105,7 +105,7 @@ async function enumerateVideoDevices(
     }
 
     // Filter devices based on constraints by trying to get a media stream for each
-    const constrainedDevices: Array<MediaDeviceInfo> = [];
+    const constrainedDevices: MediaDeviceInfo[] = [];
 
     // Process constraints but exclude deviceId since we'll set it ourselves for each device
     const processedConstraints = deprecatedConstraints(videoConstraints);

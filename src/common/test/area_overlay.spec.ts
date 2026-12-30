@@ -1,19 +1,21 @@
-import { describe, it, beforeEach } from 'mocha';
 import { expect } from 'chai';
+import { describe, it, beforeEach } from 'mocha';
 import * as sinon from 'sinon';
+import { type XYSize } from '../../../type-definitions/quagga.d';
 import {
     calculateAreaRect,
     isAreaDefined,
     shouldDrawAreaOverlay,
     drawAreaOverlay,
 } from '../area_overlay';
-import { type XYSize } from '../../../type-definitions/quagga.d';
 
 describe('Area Overlay', () => {
     describe('calculateAreaRect', () => {
         it('should calculate correct rect with default area (0%)', () => {
             const canvasSize: XYSize = { x: 800, y: 600, type: 'XYSize' };
-            const area = { top: '0%', right: '0%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '0%', left: '0%',
+            };
 
             const result = calculateAreaRect(canvasSize, area);
 
@@ -25,7 +27,9 @@ describe('Area Overlay', () => {
 
         it('should calculate correct rect with 10% padding on all sides', () => {
             const canvasSize: XYSize = { x: 800, y: 600, type: 'XYSize' };
-            const area = { top: '10%', right: '10%', bottom: '10%', left: '10%' };
+            const area = {
+                top: '10%', right: '10%', bottom: '10%', left: '10%',
+            };
 
             const result = calculateAreaRect(canvasSize, area);
 
@@ -37,7 +41,9 @@ describe('Area Overlay', () => {
 
         it('should calculate correct rect with 25% horizontal center strip', () => {
             const canvasSize: XYSize = { x: 640, y: 480, type: 'XYSize' };
-            const area = { top: '25%', right: '0%', bottom: '25%', left: '0%' };
+            const area = {
+                top: '25%', right: '0%', bottom: '25%', left: '0%',
+            };
 
             const result = calculateAreaRect(canvasSize, area);
 
@@ -66,27 +72,37 @@ describe('Area Overlay', () => {
         });
 
         it('should return false for default area (all 0%)', () => {
-            const area = { top: '0%', right: '0%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '0%', left: '0%',
+            };
             expect(isAreaDefined(area)).to.be.false;
         });
 
         it('should return true if top is non-zero', () => {
-            const area = { top: '10%', right: '0%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '10%', right: '0%', bottom: '0%', left: '0%',
+            };
             expect(isAreaDefined(area)).to.be.true;
         });
 
         it('should return true if right is non-zero', () => {
-            const area = { top: '0%', right: '10%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '0%', right: '10%', bottom: '0%', left: '0%',
+            };
             expect(isAreaDefined(area)).to.be.true;
         });
 
         it('should return true if bottom is non-zero', () => {
-            const area = { top: '0%', right: '0%', bottom: '10%', left: '0%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '10%', left: '0%',
+            };
             expect(isAreaDefined(area)).to.be.true;
         });
 
         it('should return true if left is non-zero', () => {
-            const area = { top: '0%', right: '0%', bottom: '0%', left: '10%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '0%', left: '10%',
+            };
             expect(isAreaDefined(area)).to.be.true;
         });
 
@@ -145,7 +161,9 @@ describe('Area Overlay', () => {
 
         it('should draw rectangle with default style', () => {
             const canvasSize: XYSize = { x: 800, y: 600, type: 'XYSize' };
-            const area = { top: '10%', right: '10%', bottom: '10%', left: '10%' };
+            const area = {
+                top: '10%', right: '10%', bottom: '10%', left: '10%',
+            };
 
             drawAreaOverlay(mockCtx as unknown as CanvasRenderingContext2D, canvasSize, area);
 
@@ -157,7 +175,9 @@ describe('Area Overlay', () => {
 
         it('should draw rectangle with custom style', () => {
             const canvasSize: XYSize = { x: 100, y: 100, type: 'XYSize' };
-            const area = { top: '0%', right: '0%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '0%', left: '0%',
+            };
 
             drawAreaOverlay(mockCtx as unknown as CanvasRenderingContext2D, canvasSize, area, 'red', 5);
 
@@ -167,7 +187,9 @@ describe('Area Overlay', () => {
 
         it('should not draw stroke when borderWidth is 0', () => {
             const canvasSize: XYSize = { x: 100, y: 100, type: 'XYSize' };
-            const area = { top: '0%', right: '0%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '0%', left: '0%',
+            };
 
             drawAreaOverlay(mockCtx as unknown as CanvasRenderingContext2D, canvasSize, area, 'red', 0);
 
@@ -176,7 +198,9 @@ describe('Area Overlay', () => {
 
         it('should draw background fill when backgroundColor is provided', () => {
             const canvasSize: XYSize = { x: 100, y: 100, type: 'XYSize' };
-            const area = { top: '10%', right: '10%', bottom: '10%', left: '10%' };
+            const area = {
+                top: '10%', right: '10%', bottom: '10%', left: '10%',
+            };
 
             drawAreaOverlay(
                 mockCtx as unknown as CanvasRenderingContext2D,
@@ -194,12 +218,13 @@ describe('Area Overlay', () => {
 
         it('should not draw background fill when backgroundColor is not provided', () => {
             const canvasSize: XYSize = { x: 100, y: 100, type: 'XYSize' };
-            const area = { top: '0%', right: '0%', bottom: '0%', left: '0%' };
+            const area = {
+                top: '0%', right: '0%', bottom: '0%', left: '0%',
+            };
 
             drawAreaOverlay(mockCtx as unknown as CanvasRenderingContext2D, canvasSize, area, 'red', 2);
 
             expect((mockCtx.fillRect as sinon.SinonStub).called).to.be.false;
         });
     });
-
 });

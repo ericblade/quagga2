@@ -1,7 +1,7 @@
 import { getScanAxis } from './bresenham';
+import clipScanline from './clip_scanline';
 import type { AdjacentLineOptions, QuaggaJSConfigObject } from '../../type-definitions/quagga';
 import type { Barcode } from '../reader/barcode_reader';
-import clipScanline from './clip_scanline';
 
 type Line = Parameters<typeof clipScanline>[0];
 type Point = Line[0];
@@ -35,7 +35,10 @@ function scanOrder([a, b]: Line) {
 }
 
 export function confirmAdjacentLines(
-    line: Line, size: Point, result: Read, requiredMatches: number,
+    line: Line,
+    size: Point,
+    result: Read,
+    requiredMatches: number,
     decode: (adjacent: Line, reverseSamples: boolean) => Read | null,
     { spacing = 'dominantAxis', startTolerance = 0 }: AdjacentLineOptions = {},
 ): boolean {

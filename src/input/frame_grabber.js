@@ -73,7 +73,6 @@ FrameGrabber.create = function (inputStream, canvas) {
         // 2. interpolate
         for (let y = 0; y < _canvasSize.y; y++) {
             for (let x = 0; x < _canvasSize.x; x++) {
-                // eslint-disable-next-line no-bitwise
                 _canvasImageArray.set(x, y, (Interp2D(_grayImageArray, x * _stepSizeX, y * _stepSizeY)) | 0);
             }
         }

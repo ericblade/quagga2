@@ -2,14 +2,14 @@
 import { TypedArray } from '../../type-definitions/quagga';
 
 export default {
-    init(arr: TypedArray | Array<number>, val: number) {
+    init(arr: TypedArray | number[], val: number) {
         arr.fill(val);
     },
 
     /**
      * IN-PLACE Shuffles the content of an array
      */
-    shuffle(arr: Array<number>) {
+    shuffle(arr: number[]) {
         // Durstenfeld shuffle algorithm
         // https://stackoverflow.com/questions/2450954/how-to-randomize-shuffle-a-javascript-array
         for (let i = arr.length - 1; i > 0; i--) {
@@ -19,12 +19,12 @@ export default {
         return arr;
     },
 
-    toPointList(arr: Array<Array<number>>) {
+    toPointList(arr: number[][]) {
         const rows = arr.reduce((p, n) => {
             const row = `[${n.join(',')}]`;
             p.push(row);
             return p;
-        }, [] as Array<string>);
+        }, [] as string[]);
         return `[${rows.join(',\r\n')}]`;
     },
 
@@ -32,8 +32,8 @@ export default {
      * returns the elements which's score is bigger than the threshold
      */
     // eslint-disable-next-line no-unused-vars
-    threshold(arr: Array<number>, threshold: number, scoreFunc: ((score: number) => number)) {
-        const queue = arr.reduce((prev: Array<number>, next) => {
+    threshold(arr: number[], threshold: number, scoreFunc: ((score: number) => number)) {
+        const queue = arr.reduce((prev: number[], next) => {
             if (scoreFunc.apply(arr, [next]) >= threshold) {
                 prev.push(next);
             }
@@ -42,7 +42,7 @@ export default {
         return queue;
     },
 
-    maxIndex(arr: Array<number>) {
+    maxIndex(arr: number[]) {
         let max = 0;
         for (let i = 0; i < arr.length; i++) {
             if (arr[i] > arr[max]) {
@@ -52,7 +52,7 @@ export default {
         return max;
     },
 
-    max(arr: Array<number>) {
+    max(arr: number[]) {
         let max = 0;
         for (let i = 0; i < arr.length; i++) {
             if (arr[i] > max) {
@@ -62,7 +62,7 @@ export default {
         return max;
     },
 
-    sum(arr: Array<number> | TypedArray): number {
+    sum(arr: number[] | TypedArray): number {
         let { length } = arr;
         let sum = 0;
 

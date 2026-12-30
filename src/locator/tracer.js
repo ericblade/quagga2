@@ -64,7 +64,7 @@ const Tracer = {
                 P.next = null;
                 Cv = P;
 
-                let totalPixelCount = imageWrapper.size.x * imageWrapper.size.y;
+                const totalPixelCount = imageWrapper.size.x * imageWrapper.size.y;
                 let pixelCounter = 0;
                 do {
                     current.dir = (current.dir + 6) % 8;

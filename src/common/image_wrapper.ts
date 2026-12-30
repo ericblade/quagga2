@@ -18,7 +18,7 @@ function assertNumberPositive(val: number): asserts val is PositiveNumber {
 }
 
 class ImageWrapper implements SparseImageWrapper {
-    data: TypedArray | Array<number>;
+    data: TypedArray | number[];
 
     size: XYSize;
 
@@ -28,7 +28,7 @@ class ImageWrapper implements SparseImageWrapper {
     // manipulation are contained within.
     constructor(
         size: XYSize,
-        data?: TypedArray | Array<number>,
+        data?: TypedArray | number[],
         ArrayType: TypedArrayConstructor | ArrayConstructor = Uint8Array,
         initialize?: boolean,
     ) {
@@ -124,7 +124,7 @@ class ImageWrapper implements SparseImageWrapper {
     // TODO: this function is entirely too large for me to reason out right at this moment that i'm handling
     // all the rest of it, so this is a verbatim copy of the javascript source, with only tweaks
     // necessary to get it to run, no thought put into it yet.
-    moments(labelCount: number): Array<Moment> {
+    moments(labelCount: number): Moment[] {
         const { data } = this;
         let x;
         let y;
@@ -132,7 +132,7 @@ class ImageWrapper implements SparseImageWrapper {
         const width = this.size.x;
         let val;
         let ysq;
-        const labelSum: Array<Moment> = [];
+        const labelSum: Moment[] = [];
         let i;
         let label;
         let mu11;
@@ -141,7 +141,7 @@ class ImageWrapper implements SparseImageWrapper {
         let x_;
         let y_;
         let tmp;
-        const result: Array<Moment> = [];
+        const result: Moment[] = [];
         const { PI } = Math;
         const PI_4 = PI / 4;
 

@@ -1,5 +1,3 @@
-/* eslint-disable import/no-cycle */
-
 /**
  * Barcode Decoder Module
  *
@@ -29,9 +27,8 @@
  */
 
 import ImageDebug from '../common/image_debug';
-import { BarcodeDirection } from '../reader/barcode_reader';
-import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
 import TwoOfFiveReader from '../reader/2of5_reader';
+import { BarcodeDirection } from '../reader/barcode_reader';
 import CodabarReader from '../reader/codabar_reader';
 import Code128Reader from '../reader/code_128_reader';
 import Code32Reader from '../reader/code_32_reader';
@@ -46,10 +43,11 @@ import I2of5Reader from '../reader/i2of5_reader';
 import PharmacodeReader from '../reader/pharmacode_reader';
 import UPCEReader from '../reader/upc_e_reader';
 import UPCReader from '../reader/upc_reader';
-import clipScanline from './clip_scanline';
+import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
 import Bresenham from './bresenham';
-import { resolveScanlineProcessors } from './scanline_processors';
+import clipScanline from './clip_scanline';
 import resolveScanlineExtensions from './scanline_extensions';
+import { resolveScanlineProcessors } from './scanline_processors';
 
 const READERS = {
     code_128_reader: Code128Reader,
@@ -257,8 +255,14 @@ export default {
                 }
                 return reader.decodePattern(scanlineProcessor(samples).line);
             };
-            return confirmAdjacentLines(line, inputImageWrapper.size, result, requiredMatches,
-                decodeNeighbor, reader.constructor.adjacentLineOptions);
+            return confirmAdjacentLines(
+                line,
+                inputImageWrapper.size,
+                result,
+                requiredMatches,
+                decodeNeighbor,
+                reader.constructor.adjacentLineOptions,
+            );
         }
 
         /**
@@ -429,7 +433,9 @@ export default {
                 const samples = [];
                 for (let i = 0; i < processors.length; i++) {
                     const sample = i === 0 || processors.length === 2 ? sampleLine : cachedSampler(samples);
-                    const result = decode({ processor: processors[i], sample, extension, slices });
+                    const result = decode({
+                        processor: processors[i], sample, extension, slices,
+                    });
                     if (result) {
                         return result;
                     }

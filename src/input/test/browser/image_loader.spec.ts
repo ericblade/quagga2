@@ -15,9 +15,9 @@ describe('generateImageFilename', () => {
 describe('ImageLoader (browser)', () => {
     it('should load a regular image by URL', (done) => {
         const imgUrl = '../../../../test/fixtures/code_128/image-001.jpg';
-        ImageLoader.load(imgUrl, (images: Array<{ img: HTMLImageElement }>) => {
+        ImageLoader.load(imgUrl, (images: { img: HTMLImageElement }[]) => {
             expect(images).to.have.lengthOf(1);
-            const img = images[0].img;
+            const { img } = images[0];
             expect(img).to.be.instanceOf(Image);
             expect(img.complete).to.be.true;
             expect(img.naturalWidth).to.be.greaterThan(0);
@@ -27,7 +27,7 @@ describe('ImageLoader (browser)', () => {
 
     it('should load an image with spaces in the filename', (done) => {
         const imgUrl = '../../../../test/fixtures/test image with spaces.jpg';
-        ImageLoader.load(imgUrl, (images: Array<{ img: HTMLImageElement }>) => {
+        ImageLoader.load(imgUrl, (images: { img: HTMLImageElement }[]) => {
             expect(images).to.have.lengthOf(1);
             const img = images[0]?.img;
             expect(img).to.be.instanceOf(Image);
@@ -39,7 +39,7 @@ describe('ImageLoader (browser)', () => {
 
     it('should handle load errors gracefully', (done) => {
         const badUrl = '../../../../test/fixtures/does-not-exist.jpg';
-        ImageLoader.load(badUrl, (images: Array<{ img: HTMLImageElement }>) => {
+        ImageLoader.load(badUrl, (images: { img: HTMLImageElement }[]) => {
             expect(images).to.have.lengthOf(1);
             const img = images[0]?.img;
             expect(img).to.be.instanceOf(Image);
@@ -51,7 +51,7 @@ describe('ImageLoader (browser)', () => {
 
     it('should load an image via Blob URL', (done) => {
         // Valid 1x1 PNG image
-        const base64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/wIAAgMBApUeD5cAAAAASUVORK5CYII=";
+        const base64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/wIAAgMBApUeD5cAAAAASUVORK5CYII=';
         const binary = atob(base64);
         const array = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) {
@@ -59,7 +59,7 @@ describe('ImageLoader (browser)', () => {
         }
         const blob = new Blob([array], { type: 'image/png' });
         const url = URL.createObjectURL(blob);
-        ImageLoader.load(url, (images: Array<{ img: HTMLImageElement }>) => {
+        ImageLoader.load(url, (images: { img: HTMLImageElement }[]) => {
             expect(images).to.have.lengthOf(1);
             const img = images[0]?.img;
             expect(img).to.be.instanceOf(Image);
@@ -72,12 +72,12 @@ describe('ImageLoader (browser)', () => {
 });
 
 describe('ImageLoader sequence integration (code_128 sequence)', () => {
-    it('should load images 1-10 from code_128 fixture', function(done) {
+    it('should load images 1-10 from code_128 fixture', (done) => {
         const directory = '../../../../test/fixtures/code_128/';
-        ImageLoader.load(directory, (images: Array<{ img: HTMLImageElement }>) => {
+        ImageLoader.load(directory, (images: { img: HTMLImageElement }[]) => {
             expect(images).to.have.lengthOf(10);
             images.forEach((imgObj, idx) => {
-                const img = imgObj.img;
+                const { img } = imgObj;
                 expect(img).to.be.instanceOf(Image);
                 expect(img.complete).to.be.true;
                 expect(img.naturalWidth).to.be.greaterThan(0);
