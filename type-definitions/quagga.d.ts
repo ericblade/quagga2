@@ -458,43 +458,31 @@ export declare module Readers {
 
 }
 
+type InitCallback = (err?: Error) => void;
+
 export interface QuaggaJSStatic {
     ScanlineProcessors: typeof ScanlineProcessors;
     /**
-     * This method initializes the library for a given
-     * configuration config (see below) and invokes the callback when Quagga is
-     * ready to start. The initialization process also requests for camera
-     * access if real-time detection is configured.
+     * Initialize the scanner and request camera access for live streams.
+     * Without a callback, the promise resolves when the scanner is ready.
      */
-    init(
-        config: QuaggaJSConfigObject,
-        callback?: (err: any) => void
-    ): Promise<void>;
-
-    init(
-        config: QuaggaJSConfigObject,
-        callback: (err: any) => void,
-        imageWrapper: ImageWrapper,
-    ): Promise<void>;
+    init(config: QuaggaJSConfigObject, callback?: undefined, imageWrapper?: ImageWrapper): Promise<void>;
+    /** With a callback, completion and errors are reported through the callback. */
+    init(config: QuaggaJSConfigObject, callback: InitCallback, imageWrapper?: ImageWrapper): void;
+    init(config: QuaggaJSConfigObject, callback?: InitCallback, imageWrapper?: ImageWrapper): Promise<void> | void;
 
     /**
-     * When the library is initialized, the start()
-     * method starts the video-stream and begins locating and decoding the
-     * images.
-     *
-     * Optionally, you can pass a config object to start(), which will
-     * call init() and then start() for convenience.
-     *
-     * If start() is called without init() having been completed first,
-     * and no config is provided, an error will be thrown.
+     * Start or resume an initialized scanner. Live scanning starts synchronously.
+     * A single update can return a promise for the frame being decoded.
+     * Throws if initialization has not completed.
      */
-    start(): void;
+    start(): Promise<void> | void;
 
-    /**
-     * Combines init() and start() into a single call. Pass a config object
-     * and optionally a callback. If no callback is provided, returns a Promise.
-     */
-    start(config: QuaggaJSConfigObject, callback?: (err: any) => void): Promise<void>;
+    /** Initialize and start scanning. Resolves on startup, before any asynchronous decode finishes. */
+    start(config: QuaggaJSConfigObject, callback?: undefined): Promise<void>;
+    /** Report startup through the callback. */
+    start(config: QuaggaJSConfigObject, callback: InitCallback): void;
+    start(config: QuaggaJSConfigObject, callback?: InitCallback): Promise<void> | void;
 
     /**
      * If the decoder is currently running, after calling
