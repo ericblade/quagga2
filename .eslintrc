@@ -87,6 +87,12 @@
         "no-plusplus": "off",
         "no-trailing-spaces": "error",
         "no-underscore-dangle": "off",
+        // Keep the Airbnb formats, allowing the existing leading underscore on local helpers and state.
+        "@typescript-eslint/naming-convention": ["error",
+            { "selector": "variable", "format": ["camelCase", "PascalCase", "UPPER_CASE"], "leadingUnderscore": "allow" },
+            { "selector": "function", "format": ["camelCase", "PascalCase"], "leadingUnderscore": "allow" },
+            { "selector": "typeLike", "format": ["PascalCase"] }
+        ],
         "strict": "off",
         "wrap-iife": [ "error", "outside" ],
         "import/no-named-as-default": "off",

@@ -138,8 +138,6 @@ class ImageWrapper implements SparseImageWrapper {
         let mu11;
         let mu02;
         let mu20;
-        let x_;
-        let y_;
         let tmp;
         const result: Moment[] = [];
         const { PI } = Math;
@@ -182,11 +180,11 @@ class ImageWrapper implements SparseImageWrapper {
             label = labelSum[i];
             // eslint-disable-next-line no-restricted-globals
             if (!isNaN(label.m00) && label.m00 !== 0) {
-                x_ = label.m10 / label.m00;
-                y_ = label.m01 / label.m00;
-                mu11 = label.m11 / label.m00 - x_ * y_;
-                mu02 = label.m02 / label.m00 - y_ * y_;
-                mu20 = label.m20 / label.m00 - x_ * x_;
+                const centroidX = label.m10 / label.m00;
+                const centroidY = label.m01 / label.m00;
+                mu11 = label.m11 / label.m00 - centroidX * centroidY;
+                mu02 = label.m02 / label.m00 - centroidY * centroidY;
+                mu20 = label.m20 / label.m00 - centroidX * centroidX;
                 tmp = (mu02 - mu20) / (2 * mu11);
                 tmp = 0.5 * Math.atan(tmp) + (mu11 >= 0 ? PI_4 : -PI_4) + PI;
                 // eslint-disable-next-line no-mixed-operators
