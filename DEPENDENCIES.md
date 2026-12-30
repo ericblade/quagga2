@@ -138,7 +138,7 @@ These packages are **only used during build/development** and are **not bundled 
 - **`ndarray-pixels`** (^5.0.1)
   - **Platform**: Node.js only
   - **Purpose**: Image decoding for `decodeSingle` in Node.js
-  - **Usage**: Required for Node.js `decodeSingle()` support; install with `npm install ndarray-pixels sharp`
+  - **Usage**: Required for Node.js `decodeSingle()` support; install with `npm install ndarray-pixels sharp`. Loaded when an image is decoded, not when Quagga is imported
   - **Note**: Marked external in Node webpack build; not bundled into `lib/quagga.js`
 
 - **`sharp`** (^0.34.0)

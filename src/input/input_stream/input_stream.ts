@@ -7,7 +7,6 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
 import { URL } from 'url';
-import { getPixels } from 'ndarray-pixels';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
 import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
 
@@ -101,6 +100,14 @@ const inputStreamFactory: InputStreamFactory = {
                 throw createError(ErrorCode.IMAGE_LOAD_FAILED, 'error decoding pixels in loadImages', err);
             }
 
+            let getPixels: typeof import('ndarray-pixels').getPixels;
+            try {
+                // ndarray-pixels and sharp are optional, so load them only when there is an image to decode.
+                ({ getPixels } = await import(/* webpackMode: "eager" */ 'ndarray-pixels'));
+            } catch (err) {
+                throw createError(ErrorCode.MISSING_DEPENDENCY, 'missing dependencies: npm install ndarray-pixels sharp', err);
+            }
+
             try {
                 // Determine the mime type
                 let mimeType = 'image/jpeg';
@@ -147,9 +154,6 @@ const inputStreamFactory: InputStreamFactory = {
                     publishEvent('canrecord', []);
                 }, 0);
             } catch (err) {
-                if (err instanceof Error && err.message.includes('Cannot find module')) {
-                    throw createError(ErrorCode.MISSING_DEPENDENCY, 'missing dependencies: npm install ndarray-pixels sharp', err);
-                }
                 if (process.env.NODE_ENV !== 'test') {
                     console.error('**** quagga loadImages error:', err);
                 }

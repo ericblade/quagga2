@@ -34,3 +34,5 @@ module.exports.plugins = [
 module.exports.devtool = undefined;
 module.exports.output.path = __dirname + '/../lib';
 module.exports.output.filename = 'quagga.js';
+// Without this, a missing ndarray-pixels only throws the first time it is loaded, and is empty after that
+module.exports.output.strictModuleExceptionHandling = true;
