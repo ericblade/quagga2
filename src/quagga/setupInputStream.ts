@@ -24,7 +24,7 @@ export default function setupInputStream(type: InputStreamType = 'LiveStream', v
             }
             return {
                 video,
-                inputStream: inputStreamFactory.createLiveStream(video as HTMLVideoElement),
+                inputStream: inputStreamFactory.createLiveStream(video!),
             };
         }
         default:

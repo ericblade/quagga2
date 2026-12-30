@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { expect } from 'chai';
 import { describe, it, beforeEach } from 'mocha';
-import Quagga from '../quagga';
+import InputStream from '../../input/input_stream/input_stream';
 import QuaggaStatic from '../../quagga';
-import type { Box } from '../transform';
+import Quagga from '../quagga';
+import type { Box, Line } from '../transform';
 
 describe('src/quagga/quagga.ts', () => {
     describe('transformResult', () => {
@@ -13,14 +14,19 @@ describe('src/quagga/quagga.ts', () => {
             quagga = new Quagga();
             // Mock the input stream with a non-zero top-right offset
             quagga.context.inputStream = {
-                getTopRight: () => ({ x: 100, y: 50 }),
-            } as any;
+                ...InputStream.createImageStream(),
+                getTopRight: () => ({ type: 'Point', x: 100, y: 50 }),
+            };
         });
 
         it('scales a shared half-sampled box once before adding the canvas offset', () => {
-            quagga.context.inputStream.sampleScale = 2;
+            quagga.context.inputStream = {
+                ...InputStream.createImageStream(),
+                sampleScale: 2,
+                getTopRight: () => ({ type: 'Point', x: 100, y: 50 }),
+            };
             const box: Box = [[1, 2], [1, 12], [21, 12], [21, 2]];
-            const line = [{ x: 1, y: 7 }, { x: 21, y: 7 }];
+            const line: Line = [{ x: 1, y: 7 }, { x: 21, y: 7 }];
             quagga.transformResult({ boxes: [box], barcodes: [{ box, line }] });
             expect(box).to.deep.equal([[102, 54], [102, 74], [142, 74], [142, 54]]);
             expect(line).to.deep.equal([{ x: 102, y: 64 }, { x: 142, y: 64 }]);
@@ -53,7 +59,7 @@ describe('src/quagga/quagga.ts', () => {
             const sharedBox: Box = [[0, 0], [320, 0], [320, 240], [0, 240]];
             const result = {
                 box: sharedBox,
-                boxes: [sharedBox],  // Same reference as result.box
+                boxes: [sharedBox], // Same reference as result.box
             };
 
             quagga.transformResult(result);
@@ -70,7 +76,7 @@ describe('src/quagga/quagga.ts', () => {
             const box2: Box = [[10, 10], [310, 10], [310, 230], [10, 230]];
             const result = {
                 box: box1,
-                boxes: [box2],  // Different reference from result.box
+                boxes: [box2], // Different reference from result.box
             };
 
             quagga.transformResult(result);
@@ -81,8 +87,9 @@ describe('src/quagga/quagga.ts', () => {
 
         it('should not transform anything when offset is zero', () => {
             quagga.context.inputStream = {
-                getTopRight: () => ({ x: 0, y: 0 }),
-            } as any;
+                ...InputStream.createImageStream(),
+                getTopRight: () => ({ type: 'Point', x: 0, y: 0 }),
+            };
 
             const result = {
                 box: [[0, 0], [320, 0], [320, 240], [0, 240]] as Box,
@@ -101,7 +108,7 @@ describe('src/quagga/quagga.ts', () => {
                 line: [
                     { x: 10, y: 20 },
                     { x: 100, y: 200 },
-                ],
+                ] satisfies Line,
             };
 
             quagga.transformResult(result);
@@ -117,10 +124,10 @@ describe('src/quagga/quagga.ts', () => {
             const box1: Box = [[0, 0], [320, 0], [320, 240], [0, 240]];
             const box2: Box = [[10, 10], [310, 10], [310, 230], [10, 230]];
             const result = {
-                boxes: [box1, box2],  // Parent has all boxes
+                boxes: [box1, box2], // Parent has all boxes
                 barcodes: [
-                    { box: box1, codeResult: { code: '123' } },  // Same reference as boxes[0]
-                    { box: box2, codeResult: { code: '456' } },  // Same reference as boxes[1]
+                    { box: box1, codeResult: { code: '123' } }, // Same reference as boxes[0]
+                    { box: box2, codeResult: { code: '456' } }, // Same reference as boxes[1]
                 ],
             };
 
@@ -140,7 +147,7 @@ describe('src/quagga/quagga.ts', () => {
             const quagga = new Quagga();
             quagga.context.config = { inputStream: { type: 'LiveStream', target: '#missing' } };
             quagga.getViewPort = () => null;
-            const errors: Array<Error | undefined> = [];
+            const errors: (Error | undefined)[] = [];
             quagga.initInputStream((err) => errors.push(err));
             expect(errors).to.have.lengthOf(1);
             expect(errors[0]).to.be.instanceOf(Error);
@@ -210,7 +217,11 @@ describe('src/quagga/quagga.ts', () => {
         });
 
         it('should not set initAborted when framegrabber is initialized', async () => {
-            quagga.context.framegrabber = {}; // mock framegrabber
+            quagga.context.framegrabber = {
+                attachData: () => undefined,
+                getSize: () => ({ x: 640, y: 480 }),
+                grab: () => false,
+            };
             quagga.context.initAborted = false;
             await quagga.stop();
             expect(quagga.context.initAborted).to.be.false;
@@ -220,12 +231,12 @@ describe('src/quagga/quagga.ts', () => {
     describe('drawScannerArea', () => {
         it('exposes drawScannerArea as a function', () => {
             expect(QuaggaStatic).to.be.an('object');
-            expect((QuaggaStatic as any).drawScannerArea).to.be.a('function');
+            expect(QuaggaStatic).to.have.property('drawScannerArea').that.is.a('function');
         });
 
         it('calling drawScannerArea without init does not throw', () => {
             // Should be a no-op when not configured
-            expect(() => (QuaggaStatic as any).drawScannerArea()).to.not.throw();
+            expect(() => QuaggaStatic.drawScannerArea()).to.not.throw();
         });
     });
 });

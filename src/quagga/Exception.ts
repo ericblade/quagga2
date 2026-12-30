@@ -13,7 +13,7 @@ export default class Exception extends Error {
      * so JSON.stringify would only include {code: -1} without this method.
      * This ensures consumers receive meaningful error information.
      */
-    toJSON(): { message: string; code?: number; name: string } {
+    toJSON(): { code?: number; message: string; name: string } {
         return {
             name: this.name,
             message: this.message,

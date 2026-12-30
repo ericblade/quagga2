@@ -7,17 +7,15 @@ interface Subscription {
 }
 
 interface EventData {
-    subscribers: Array<Subscription>;
+    subscribers: Subscription[];
 }
 
-interface Events {
-    [key: string]: EventData;
-}
+type Events = Record<string, EventData>;
 
 interface EventInterface {
-    subscribe(event: EventName, callback: Function | Subscription, async?: boolean): void;
-    publish(eventName: EventName, data?: never): void;
     once(event: EventName, callback: Function, async?: boolean): void;
+    publish(eventName: EventName, data?: unknown): void;
+    subscribe(event: EventName, callback: Function | Subscription, async?: boolean): void;
     unsubscribe(eventName?: EventName, callback?: Function | Subscription): void;
 }
 
@@ -37,7 +35,7 @@ export default (function EventInterface(): EventInterface {
         events = {};
     }
 
-    function publishSubscription(subscription: Subscription, data: never): void {
+    function publishSubscription(subscription: Subscription, data: unknown): void {
         if (subscription.async) {
             setTimeout(() => {
                 subscription.callback(data);
@@ -69,13 +67,13 @@ export default (function EventInterface(): EventInterface {
         subscribe(event: EventName, callback: Function | Subscription, async?: boolean): void {
             return _subscribe(event, callback, async);
         },
-        publish(eventName: EventName, data?: never): void {
+        publish(eventName: EventName, data?: unknown): void {
             const event = getEvent(eventName);
             const { subscribers } = event;
 
             // Publish one-time subscriptions
             subscribers.filter((subscriber) => !!subscriber.once).forEach((subscriber) => {
-                publishSubscription(subscriber, data as never);
+                publishSubscription(subscriber, data);
             });
 
             // remove them from the subscriber
@@ -83,7 +81,7 @@ export default (function EventInterface(): EventInterface {
 
             // publish the rest
             event.subscribers.forEach((subscriber) => {
-                publishSubscription(subscriber, data as never);
+                publishSubscription(subscriber, data);
             });
         },
         once(event: EventName, callback: Function, async = false): void {

@@ -1,18 +1,18 @@
 import merge from 'lodash/merge';
-import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
+import ResultCollector from './analytics/result_collector';
+import Events from './common/events';
+import ImageDebug from './common/image_debug';
 import ImageWrapper from './common/image_wrapper';
+import TypeDefs from './common/typedefs'; // eslint-disable-line no-unused-vars
+import Config from './config/config';
 import validateAdjacentLineSettings from './decoder/adjacent_line_validation';
 import BarcodeDecoder from './decoder/barcode_decoder';
-import { ScanlineProcessors, resolveScanlineProcessors } from './decoder/scanline_processors';
 import resolveScanlineExtensions from './decoder/scanline_extensions';
-import * as Readers from './reader/index';
-import Events from './common/events';
+import { ScanlineProcessors, resolveScanlineProcessors } from './decoder/scanline_processors';
 import CameraAccess from './input/camera_access';
-import ImageDebug from './common/image_debug';
-import ResultCollector from './analytics/result_collector';
-import Config from './config/config';
 
 import Quagga from './quagga/quagga';
+import * as Readers from './reader/index';
 
 const instance = new Quagga();
 const _context = instance.context;
@@ -22,11 +22,13 @@ const QuaggaJSStaticInterface = {
      * @param {(err?: Error) => void} [cb]
      * @param {ImageWrapper} [imageWrapper]
      */
-    init: function (config, cb, imageWrapper, quaggaInstance = instance) {
+    init(config, cb, imageWrapper, quaggaInstance = instance) {
         let promise;
         if (!cb) {
             promise = new Promise((resolve, reject) => {
-                cb = (err) => { err ? reject(err) : resolve(); };
+                cb = (err) => {
+                    err ? reject(err) : resolve();
+                };
             });
         }
         /** @type {import('../type-definitions/quagga').QuaggaJSConfigObject} */
@@ -58,13 +60,15 @@ const QuaggaJSStaticInterface = {
         }
         return promise;
     },
-    start: function (config, cb) {
+    start(config, cb) {
         // If config is provided, call init() then start()
         if (config) {
             let promise;
             if (!cb) {
                 promise = new Promise((resolve, reject) => {
-                    cb = (err) => { err ? reject(err) : resolve(); };
+                    cb = (err) => {
+                        err ? reject(err) : resolve();
+                    };
                 });
             }
             this.init(config, (err) => {
@@ -88,40 +92,40 @@ const QuaggaJSStaticInterface = {
         }
         return instance.start();
     },
-    stop: function () {
+    stop() {
         return instance.stop();
     },
-    pause: function () {
+    pause() {
         _context.stopped = true;
     },
-    onDetected: function (callback) {
+    onDetected(callback) {
         if (!callback || (typeof callback !== 'function' && (typeof callback !== 'object' || !callback.callback))) {
             console.trace('* warning: Quagga.onDetected called with invalid callback, ignoring');
             return;
         }
         Events.subscribe('detected', callback);
     },
-    offDetected: function (callback) {
+    offDetected(callback) {
         Events.unsubscribe('detected', callback);
     },
-    onProcessed: function (callback) {
+    onProcessed(callback) {
         if (!callback || (typeof callback !== 'function' && (typeof callback !== 'object' || !callback.callback))) {
             console.trace('* warning: Quagga.onProcessed called with invalid callback, ignoring');
             return;
         }
         Events.subscribe('processed', callback);
     },
-    offProcessed: function (callback) {
+    offProcessed(callback) {
         Events.unsubscribe('processed', callback);
     },
-    setReaders: function (readers) {
+    setReaders(readers) {
         if (!readers) {
             console.trace('* warning: Quagga.setReaders called with no readers, ignoring');
             return;
         }
         instance.setReaders(readers);
     },
-    registerReader: function (name, reader) {
+    registerReader(name, reader) {
         if (!name) {
             console.trace('* warning: Quagga.registerReader called with no name, ignoring');
             return;
@@ -132,7 +136,7 @@ const QuaggaJSStaticInterface = {
         }
         instance.registerReader(name, reader);
     },
-    registerResultCollector: function (resultCollector) {
+    registerResultCollector(resultCollector) {
         if (resultCollector && typeof resultCollector.addResult === 'function') {
             _context.resultCollector = resultCollector;
         }
@@ -140,10 +144,10 @@ const QuaggaJSStaticInterface = {
     get canvas() {
         return _context.canvasContainer;
     },
-    drawScannerArea: function () {
+    drawScannerArea() {
         return instance.drawScannerArea();
     },
-    decodeSingle: function (config, resultCallback) {
+    decodeSingle(config, resultCallback) {
         const quaggaInstance = new Quagga();
         config = merge({
             inputStream: {

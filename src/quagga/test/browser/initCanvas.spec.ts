@@ -1,5 +1,8 @@
-import { describe, it, beforeEach, afterEach } from 'mocha';
 import { expect } from 'chai';
+import {
+    describe, it, beforeEach, afterEach,
+} from 'mocha';
+import InputStream from '../../../input/input_stream/input_stream';
 import { QuaggaContext } from '../../../QuaggaContext';
 import initCanvas from '../../initCanvas';
 
@@ -15,6 +18,7 @@ describe('initCanvas (browser)', () => {
         context = new QuaggaContext();
         // Mock the input stream
         context.inputStream = {
+            ...InputStream.createImageStream(),
             getCanvasSize: () => ({ type: 'XYSize' as const, x: 640, y: 480 }),
         };
 

@@ -1,22 +1,26 @@
 import { vec2 } from 'gl-matrix';
 import ImageWrapper from '../common/image_wrapper';
-import type { InputStream } from '../input/input_stream/input_stream.d';
 import BarcodeLocator from '../locator/barcode_locator';
+import type { QuaggaJSConfigObject } from '../../type-definitions/quagga';
+import type { InputStream } from '../input/input_stream/input_stream.d';
 
-// TODO: need typescript def for BarcodeLocator
 export default function initBuffers(
-    inputStream: InputStream,
+    inputStream: InputStream | null | undefined,
     imageWrapper: ImageWrapper | undefined,
-    locator: any,
+    locator: QuaggaJSConfigObject['locator'],
 ) {
-    const inputImageWrapper = imageWrapper || new ImageWrapper({
-        x: inputStream.getWidth(),
-        y: inputStream.getHeight(),
-        type: 'XYSize',
-    });
+    let inputImageWrapper = imageWrapper;
+    if (!inputImageWrapper) {
+        if (!inputStream) return null;
+        inputImageWrapper = new ImageWrapper({
+            x: inputStream.getWidth(),
+            y: inputStream.getHeight(),
+            type: 'XYSize',
+        });
+    }
 
-    if (typeof ENV !== 'undefined' && ENV.development && (locator as any).config?.debug?.showImageDetails) {
-        console.log(`image wrapper size ${inputImageWrapper.size}`);
+    if (typeof ENV !== 'undefined' && ENV.development && locator?.debug?.showImageDetails) {
+        console.log(`image wrapper size ${inputImageWrapper.size.x}x${inputImageWrapper.size.y}`);
     }
     const boxSize = [
         vec2.clone([0, 0]),

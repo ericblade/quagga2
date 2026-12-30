@@ -1,9 +1,11 @@
 /* eslint-disable no-param-reassign */
 import type { Point } from '../../type-definitions/quagga.d';
+import type { vec2 } from 'gl-matrix';
 
-export type Box = Array<[ number, number ]>;
+export type Box = vec2[];
 
-export type Line = [ Point, Point ];
+type Endpoint = Pick<Point, 'x' | 'y'> & { type?: 'Point' };
+export type Line = [Endpoint, Endpoint];
 
 export function moveBox(box: Box, xOffset: number, yOffset: number, scale = 1): void {
     let corner = box.length;

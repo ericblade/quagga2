@@ -1,5 +1,5 @@
 import { vec2 } from 'gl-matrix';
-import { QuaggaJSResultObject, QuaggaJSReaderConfig, BarcodeReaderConstructor } from '../../type-definitions/quagga.d';
+import { BarcodeReaderConstructor } from '../../type-definitions/quagga.d';
 import Events from '../common/events';
 import ImageWrapper from '../common/image_wrapper';
 import BarcodeDecoder from '../decoder/barcode_decoder';
@@ -7,14 +7,13 @@ import CameraAccess from '../input/camera_access';
 import FrameGrabber from '../input/frame_grabber.js';
 import InputStream from '../input/input_stream/input_stream';
 import BarcodeLocator from '../locator/barcode_locator';
-import { QuaggaContext } from '../QuaggaContext';
-import { BarcodeInfo } from '../reader/barcode_reader';
+import { QuaggaContext, type ReaderList, type ScanResult } from '../QuaggaContext';
 import _getViewPort from './getViewPort';
 import _initBuffers from './initBuffers';
 import _initCanvas from './initCanvas';
 import * as QWorkers from './qworker';
 import setupInputStream from './setupInputStream';
-import { moveLine, moveBox } from './transform';
+import { type Box, moveLine, moveBox } from './transform';
 import type { LocatorPatch } from '../locator/refine';
 
 export default class Quagga {
@@ -24,13 +23,14 @@ export default class Quagga {
         if (!this.context.config) {
             return;
         }
-        const { inputImageWrapper, boxSize } = _initBuffers(
+        const buffers = _initBuffers(
             this.context.inputStream,
             imageWrapper,
             this.context.config.locator,
         );
-        this.context.inputImageWrapper = inputImageWrapper;
-        this.context.boxSize = boxSize;
+        if (!buffers) return;
+        this.context.inputImageWrapper = buffers.inputImageWrapper;
+        this.context.boxSize = buffers.boxSize;
     }
 
     initializeData(imageWrapper?: ImageWrapper): void {
@@ -38,11 +38,12 @@ export default class Quagga {
             return;
         }
         this.initBuffers(imageWrapper);
+        if (!this.context.inputImageWrapper) return;
         this.context.decoder = BarcodeDecoder.create(this.context.config.decoder, this.context.inputImageWrapper);
     }
 
     getViewPort(): Element | null {
-        if (!this.context.config || !this.context.config.inputStream) {
+        if (!this.context.config?.inputStream) {
             return null;
         }
         const { target } = this.context.config.inputStream;
@@ -50,7 +51,7 @@ export default class Quagga {
     }
 
     ready(callback: () => void): void {
-        this.context.inputStream.play();
+        this.context.inputStream?.play();
         callback();
     }
 
@@ -107,7 +108,7 @@ export default class Quagga {
     };
 
     initInputStream(callback: (err?: Error) => void): void {
-        if (!this.context.config || !this.context.config.inputStream) {
+        if (!this.context.config?.inputStream) {
             return;
         }
         const { type: inputType, constraints } = this.context.config.inputStream;
@@ -124,42 +125,37 @@ export default class Quagga {
         }
         const { video, inputStream } = setupInputStream(inputType, viewport, InputStream);
 
-        if (inputType === 'LiveStream' && video) {
+        const onInputError = (err: unknown) => {
+            if (err instanceof Error) {
+                callback(err);
+                return;
+            }
+            const message = err && typeof err === 'object' && 'message' in err ? err.message : err;
+            callback(new Error(String(message)));
+        };
+        if (inputType === 'LiveStream' && video && inputStream) {
             CameraAccess.request(video, constraints)
                 .then(() => inputStream.trigger('canrecord'))
-                .catch((err) => callback(err));
+                .catch(onInputError);
         }
 
         if (inputStream) {
             inputStream.setAttribute('preload', 'auto');
-            const setInputStreamPromise = inputStream.setInputStream(this.context.config.inputStream);
-            if (setInputStreamPromise && typeof setInputStreamPromise.catch === 'function') {
-                setInputStreamPromise.catch((err: unknown) => {
-                    const message = err && typeof err === 'object' && 'message' in err
-                        ? String((err as { message?: unknown }).message)
-                        : String(err);
-                    callback(err instanceof Error ? err : new Error(message));
-                });
-            }
+            inputStream.setInputStream(this.context.config.inputStream).catch(onInputError);
             inputStream.addEventListener('canrecord', this.canRecord.bind(undefined, callback));
         }
 
         this.context.inputStream = inputStream;
     }
 
-    getBoundingBoxes(groups?: LocatorPatch[][]): Array<Array<Array<number>>> | null {
-        return this.context.config?.locate ? BarcodeLocator.locate(groups)
-            : [[
-                vec2.clone(this.context.boxSize[0]),
-                vec2.clone(this.context.boxSize[1]),
-                vec2.clone(this.context.boxSize[2]),
-                vec2.clone(this.context.boxSize[3]),
-            ]] as unknown as Array<Array<Array<number>>>;
+    getBoundingBoxes(groups?: LocatorPatch[][]): Box[] | null {
+        if (this.context.config?.locate) return BarcodeLocator.locate(groups);
+        const { boxSize } = this.context;
+        return boxSize ? [boxSize.map((corner) => vec2.clone(corner))] : null;
     }
 
-    // TODO: need a typescript type for result here.
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-    transformResult(result: any, transformedBoxes: Set<any> = new Set()): void {
+    transformResult(result: ScanResult, transformedBoxes = new Set<Box>()): void {
+        if (!this.context.inputStream) return;
         const topRight = this.context.inputStream.getTopRight();
         const xOffset = topRight.x;
         const yOffset = topRight.y;
@@ -170,8 +166,7 @@ export default class Quagga {
         }
 
         if (result.barcodes) {
-            // TODO: BarcodeInfo may not be the right type here.
-            result.barcodes.forEach((barcode: BarcodeInfo) => this.transformResult(barcode, transformedBoxes));
+            result.barcodes.forEach((barcode) => this.transformResult(barcode, transformedBoxes));
         }
 
         if (result.line && result.line.length === 2) {
@@ -194,47 +189,38 @@ export default class Quagga {
         }
     }
 
-    addResult(result: QuaggaJSResultObject, imageData: Array<number>): void {
-        if (!imageData || !this.context.resultCollector) {
-            return;
-        }
+    addResult(result: ScanResult, imageData?: ImageWrapper['data']): void {
+        const { resultCollector, inputStream, framegrabber } = this.context;
+        if (!imageData || !resultCollector || !inputStream) return;
 
-        // TODO: Figure out what data structure holds a "barcodes" result, if any...
         if (result.barcodes) {
-            result.barcodes.filter((barcode: QuaggaJSResultObject) => barcode.codeResult)
-                .forEach((barcode: QuaggaJSResultObject) => this.addResult(barcode, imageData));
+            result.barcodes.forEach((barcode) => this.addResult(barcode, imageData));
         } else if (result.codeResult) {
-            this.context.resultCollector.addResult(
-                imageData,
-                this.context.inputStream.sampleScale === 2
-                    ? this.context.framegrabber.getSize()
-                    : this.context.inputStream.getCanvasSize(),
-                result.codeResult,
-            );
+            const size = inputStream.sampleScale === 2 && framegrabber
+                ? framegrabber.getSize() : inputStream.getCanvasSize();
+            resultCollector.addResult(imageData, size, result.codeResult);
         }
     }
 
     // eslint-disable-next-line class-methods-use-this
-    hasCodeResult(result: QuaggaJSResultObject): boolean {
+    hasCodeResult(result: ScanResult | null): boolean {
         return !!(result && (result.barcodes
             ? result.barcodes.some((barcode) => barcode.codeResult)
             : result.codeResult));
     }
 
-    // eslint-disable-next-line @typescript-eslint/explicit-module-boundary-types
-    publishResult(result: QuaggaJSResultObject | null = null, imageData?: any): void {
-        let resultToPublish: Array<QuaggaJSResultObject> | QuaggaJSResultObject | null = result;
+    publishResult(result: ScanResult | null = null, imageData?: ImageWrapper['data']): void {
+        let resultToPublish: ScanResult[] | ScanResult | null = result;
 
         if (result && this.context.onUIThread) {
             this.transformResult(result);
             this.addResult(result, imageData);
-            // @ts-ignore
-            resultToPublish = result?.barcodes?.length > 0 ? result.barcodes : result;
+            resultToPublish = result.barcodes?.length ? result.barcodes : result;
         }
 
-        Events.publish('processed', resultToPublish as never);
-        if (this.hasCodeResult(result as QuaggaJSResultObject)) {
-            Events.publish('detected', resultToPublish as never);
+        Events.publish('processed', resultToPublish);
+        if (this.hasCodeResult(result)) {
+            Events.publish('detected', resultToPublish);
         }
 
         // Redraw scanner area each frame when locate is false via public API.
@@ -244,9 +230,10 @@ export default class Quagga {
         }
     }
 
-    private async decodeBoxes(boxes: number[][][], groups?: LocatorPatch[][]) {
+    private async decodeBoxes(boxes: Box[], groups?: LocatorPatch[][]): Promise<ScanResult> {
         const { decoder, inputImageWrapper } = this.context;
-        const first = (await decoder.decodeFromBoundingBoxes(boxes)) || {};
+        if (!decoder || !inputImageWrapper) return {};
+        const first = await decoder.decodeFromBoundingBoxes(boxes);
         if (!groups?.length || this.hasCodeResult(first)) return first;
 
         const candidates = BarcodeLocator.refine(boxes, groups, inputImageWrapper);
@@ -262,9 +249,12 @@ export default class Quagga {
             if (match) boxes[match.index] = match.box;
             return retry;
         }
+        const original = first.barcodes;
+        const recovered = retry.barcodes;
+        if (!original) return first;
         candidates.forEach(({ index, box }, i) => {
-            if (retry.barcodes[i].codeResult) {
-                first.barcodes[index] = retry.barcodes[i];
+            if (recovered[i]?.codeResult) {
+                original[index] = recovered[i];
                 boxes[index] = box;
             }
         });
@@ -272,17 +262,18 @@ export default class Quagga {
     }
 
     async locateAndDecode(): Promise<void> {
-        const { config } = this.context;
+        const { config, decoder, inputImageWrapper } = this.context;
+        if (!decoder || !inputImageWrapper) return;
         const groups: LocatorPatch[][] | undefined = config?.locate && config.locator?.refineOnMiss ? [] : undefined;
         const boxes = this.getBoundingBoxes(groups);
         if (boxes) {
             const decodeResult = await this.decodeBoxes(boxes, groups);
             decodeResult.boxes = boxes;
-            this.publishResult(decodeResult, this.context.inputImageWrapper?.data);
+            this.publishResult(decodeResult, inputImageWrapper.data);
         } else {
-            const imageResult = await this.context.decoder.decodeFromImage(this.context.inputImageWrapper);
+            const imageResult = await decoder.decodeFromImage(inputImageWrapper);
             if (imageResult) {
-                this.publishResult(imageResult, this.context.inputImageWrapper?.data);
+                this.publishResult(imageResult, inputImageWrapper.data);
             } else {
                 this.publishResult();
             }
@@ -290,21 +281,13 @@ export default class Quagga {
     }
 
     update = (): Promise<void> | void => {
-        if (this.context.onUIThread) {
-            const workersUpdated = QWorkers.updateWorkers(this.context.framegrabber);
-            if (!workersUpdated) {
-                this.context.framegrabber.attachData(this.context.inputImageWrapper?.data);
-                if (this.context.framegrabber.grab()) {
-                    if (!workersUpdated) {
-                        return this.locateAndDecode();
-                    }
-                }
-            }
-        } else {
-            this.context.framegrabber.attachData(this.context.inputImageWrapper?.data);
-            this.context.framegrabber.grab();
-            return this.locateAndDecode();
-        }
+        const { framegrabber, inputImageWrapper, onUIThread } = this.context;
+        if (!framegrabber) return undefined;
+        if (onUIThread && QWorkers.updateWorkers(framegrabber)) return undefined;
+        if (!inputImageWrapper) return undefined;
+        framegrabber.attachData(inputImageWrapper.data);
+        const grabbed = framegrabber.grab();
+        return grabbed || !onUIThread ? this.locateAndDecode() : undefined;
     };
 
     startContinuousUpdate(): void {
@@ -353,7 +336,7 @@ export default class Quagga {
         }
     }
 
-    setReaders(readers: Array<QuaggaJSReaderConfig>): void {
+    setReaders(readers: ReaderList): void {
         if (this.context.decoder) {
             this.context.decoder.setReaders(readers);
         }
@@ -374,8 +357,9 @@ export default class Quagga {
      * to match the real scanning area after patch alignment.
      * Only draws when locate is false and an area is configured with styling.
      */
-    private _cachedStyleValues?: { borderColor?: string; borderWidth?: number; backgroundColor?: string };
-    private _resolvedStyle?: { color: string; width: number; bg?: string };
+    private _cachedStyleValues?: { backgroundColor?: string, borderColor?: string; borderWidth?: number; };
+    private _resolvedStyle?: { bg?: string, color: string; width: number; };
+
     drawScannerArea(): void {
         const area = this.context.config?.inputStream?.area;
         if (!area) return;
@@ -392,7 +376,7 @@ export default class Quagga {
         if (!hasAnyStyle) return;
 
         // When locate is false, use the actual adjusted boxSize that matches the scanning area
-        if (!this.context.boxSize) return;
+        if (!this.context.boxSize || !this.context.inputStream) return;
 
         // Get the offset for the constrained area
         const topRightOffset = this.context.inputStream.getTopRight();
