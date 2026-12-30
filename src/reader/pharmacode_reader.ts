@@ -131,7 +131,7 @@ function validateSpaces(spaces: number[]): boolean {
     }
 
     // Calculate coefficient of variation
-    const variance = spaces.reduce((sum, s) => sum + Math.pow(s - mean, 2), 0) / spaces.length;
+    const variance = spaces.reduce((sum, s) => sum + ((s - mean) ** 2), 0) / spaces.length;
     const stdDev = Math.sqrt(variance);
     const cv = stdDev / mean;
 
@@ -290,7 +290,7 @@ function validatePeriodicity(bars: number[], spaces: number[]): boolean {
     // Calculate coefficient of variation for bars
     if (bars.length > 0) {
         const barMean = bars.reduce((a, b) => a + b, 0) / bars.length;
-        const barVariance = bars.reduce((a, b) => a + Math.pow(b - barMean, 2), 0) / bars.length;
+        const barVariance = bars.reduce((a, b) => a + ((b - barMean) ** 2), 0) / bars.length;
         const barStdDev = Math.sqrt(barVariance);
         const barCV = barMean !== 0 ? barStdDev / barMean : 0;
 
@@ -304,7 +304,7 @@ function validatePeriodicity(bars: number[], spaces: number[]): boolean {
     // Calculate coefficient of variation for spaces
     if (spaces.length > 0) {
         const spaceMean = spaces.reduce((a, b) => a + b, 0) / spaces.length;
-        const spaceVariance = spaces.reduce((a, b) => a + Math.pow(b - spaceMean, 2), 0) / spaces.length;
+        const spaceVariance = spaces.reduce((a, b) => a + ((b - spaceMean) ** 2), 0) / spaces.length;
         const spaceStdDev = Math.sqrt(spaceVariance);
         const spaceCV = spaceMean !== 0 ? spaceStdDev / spaceMean : 0;
 

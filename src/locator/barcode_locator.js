@@ -64,7 +64,7 @@ function initBuffers() {
     const skeletonImageDataSize = _patchSize.x * _patchSize.y * 4;
     // Round up to next power of 2 for asm.js heap requirement
     // Use minimum 64KB for optimal asm.js performance (avoids V8 warnings)
-    const bufferSize = Math.max(65536, Math.pow(2, Math.ceil(Math.log2(skeletonImageDataSize))));
+    const bufferSize = Math.max(65536, 2 ** Math.ceil(Math.log2(skeletonImageDataSize)));
     const skeletonImageData = new ArrayBuffer(bufferSize);
     _subImageWrapper = new ImageWrapper(
         _patchSize,
