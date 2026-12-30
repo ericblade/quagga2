@@ -8,7 +8,9 @@ import * as https from 'https';
 import { URL } from 'url';
 import { getPixels } from 'ndarray-pixels';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
-import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
+import type {
+    InputStreamFactory, InputStream, EventHandlerList, StreamEventArgs,
+} from './input_stream.d';
 
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(): never {
@@ -24,10 +26,8 @@ const inputStreamFactory: InputStreamFactory = {
         let width = 0;
         let height = 0;
         let loaded = false;
-        // TODO: frame should be a type NdArray, but NdArray doesn't have ts definitions
-        // TODO: there is a ts-ndarray that might work, though
-        let frame: any = null;
-        let baseUrl: string = '';
+        let frame: Awaited<ReturnType<typeof getPixels>> | null = null;
+        let baseUrl = '';
         const ended = false;
         let calculatedWidth: number;
         let calculatedHeight: number;
@@ -77,7 +77,7 @@ const inputStreamFactory: InputStreamFactory = {
                     }
 
                     const chunks: Buffer[] = [];
-                    response.on('data', (chunk) => chunks.push(chunk));
+                    response.on('data', (chunk: Buffer) => chunks.push(chunk));
                     response.on('end', () => resolve(Buffer.concat(chunks)));
                     response.on('error', reject);
                 }).on('error', reject);
@@ -153,13 +153,13 @@ const inputStreamFactory: InputStreamFactory = {
             }
         }
 
-        function publishEvent(eventName: string, args: Array<any>): void {
+        function publishEvent(eventName: string, args: StreamEventArgs = []): void {
             const handlers = _eventHandlers[eventName];
 
             if (handlers && handlers.length > 0) {
                 for (let j = 0; j < handlers.length; j++) {
                     // eslint-disable-next-line @typescript-eslint/no-use-before-define
-                    handlers[j].apply(inputStream, args as any);
+                    handlers[j].apply(inputStream, args);
                 }
             }
         }
@@ -244,7 +244,6 @@ const inputStreamFactory: InputStreamFactory = {
                 Object.keys(_eventHandlers).forEach((ind) => delete _eventHandlers[ind]);
             },
 
-
             setTopRight(topRight) {
                 _topRight.x = topRight.x;
                 _topRight.y = topRight.y;
@@ -267,7 +266,6 @@ const inputStreamFactory: InputStreamFactory = {
                 if (!loaded) {
                     return null;
                 }
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-return
                 return frame;
             },
         };

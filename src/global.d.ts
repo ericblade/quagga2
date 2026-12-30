@@ -7,5 +7,5 @@ interface QuaggaBuildEnvironment {
 declare const ENV: QuaggaBuildEnvironment;
 
 declare module 'ndarray-pixels' {
-    export function getPixels(data: Uint8Array, mimeType?: string): Promise<any>;
+    export function getPixels(data: Uint8Array, mimeType: string): Promise<import('ndarray').NdArray<Uint8Array>>;
 }

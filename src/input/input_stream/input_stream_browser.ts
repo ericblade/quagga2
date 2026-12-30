@@ -1,13 +1,22 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import ImageLoader from '../image_loader';
 import { XYSize, Point } from '../../../type-definitions/quagga.d';
-import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
+import ImageLoader from '../image_loader';
+import type {
+    InputStreamFactory, InputStream, EventHandlerList, StreamEventArgs,
+} from './input_stream.d';
+
+interface VideoStreamConfig {
+    halfSample?: boolean;
+    size?: number;
+    src?: string;
+    type?: string;
+}
 
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(video): InputStream {
         console.debug('**** InputStreamBrowser createVideoStream');
-        let _config: { halfSample?: boolean; size: number; type: string } | null = null;
+        let _config: VideoStreamConfig | null = null;
         const _eventNames = ['canrecord', 'ended'];
         const _eventHandlers: EventHandlerList = {};
         let _calculatedWidth: number;
@@ -52,10 +61,8 @@ const inputStreamFactory: InputStreamFactory = {
                 _calculatedHeight = height;
             },
 
-            setInputStream(config) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            setInputStream(config: VideoStreamConfig) {
                 _config = config;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                 this.setAttribute('src', (typeof config.src !== 'undefined') ? config.src : '');
                 return Promise.resolve();
             },
@@ -115,9 +122,8 @@ const inputStreamFactory: InputStreamFactory = {
                 });
             },
 
-            trigger(eventName, args) {
+            trigger(eventName, args = []) {
                 let j;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                 const handlers = _eventHandlers[eventName];
 
                 if (eventName === 'canrecord') {
@@ -167,7 +173,7 @@ const inputStreamFactory: InputStreamFactory = {
     },
     createImageStream(): InputStream {
         // console.warn('**** InputStreamBrowser createImageStream');
-        let _config: { halfSample?: boolean; size: number; sequence: any } | null = null;
+        let _config: { halfSample?: boolean; sequence: any, size: number; } | null = null;
 
         let width = 0;
         let height = 0;
@@ -194,15 +200,15 @@ const inputStreamFactory: InputStreamFactory = {
                         reject(new Error('Image source (src) is required in stream configuration'));
                         return;
                     }
-                    ImageLoader.load(baseUrl, (imgs: Array<{ tags: any; img: HTMLImageElement}>) => {
+                    ImageLoader.load(baseUrl, (imgs: { img: HTMLImageElement, tags: any; }[]) => {
                         try {
-                            if (!imgs || imgs.length === 0 || !imgs[0] || !imgs[0].img) {
+                            if (!imgs || imgs.length === 0 || !imgs[0]?.img) {
                                 reject(new Error('Image load failed'));
                                 return;
                             }
                             imgArray = imgs;
                             // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-                            if (imgs[0].tags && imgs[0].tags.orientation) {
+                            if (imgs[0].tags?.orientation) {
                                 // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                                 switch (imgs[0].tags.orientation) {
                                     case 6:
@@ -241,14 +247,14 @@ const inputStreamFactory: InputStreamFactory = {
             });
         }
 
-        function publishEvent(eventName: string, args: Array<any>): void {
+        function publishEvent(eventName: string, args: StreamEventArgs = []): void {
             let j;
             const handlers = _eventHandlers[eventName];
 
             if (handlers && handlers.length > 0) {
                 for (j = 0; j < handlers.length; j++) {
                     // eslint-disable-next-line @typescript-eslint/no-use-before-define
-                    handlers[j].apply(inputStream, args as any); // TODO: typescript complains that any[] is not valid for a second arg for apply?!
+                    handlers[j].apply(inputStream, args);
                 }
             }
         }
