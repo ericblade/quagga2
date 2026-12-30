@@ -4,6 +4,7 @@ import { describe, it, afterEach } from 'mocha';
 import sinon from 'sinon';
 import BarcodeDecoder from '../decoder/barcode_decoder';
 import QuaggaJSStaticInterface from '../quagga';
+import Quagga from '../quagga/quagga';
 
 const { ErrorCode } = QuaggaJSStaticInterface;
 
@@ -159,31 +160,90 @@ describe('src/quagga.js', () => {
             });
         });
 
-        it('start(config, callback) returns undefined and calls callback', (done) => {
-            // Stub init to immediately call its callback with no error
-            const initStub = sinon.stub(QuaggaJSStaticInterface, 'init');
-            initStub.callsFake((_config: unknown, cb?: (err?: Error) => void) => {
-                // Simulate successful init by calling callback with no error
-                cb?.();
-                return undefined;
+        describe('combined initialization and startup', () => {
+            function stubStartup() {
+                sinon.stub(QuaggaJSStaticInterface, 'init').callsFake((_config, cb?: (err?: Error) => void) => {
+                    cb?.();
+                });
+                return sinon.stub(Quagga.prototype, 'start');
+            }
+
+            function delayedFrame() {
+                let resolve!: () => void;
+                let reject!: (err: Error) => void;
+                const promise = new Promise<void>((success, failure) => {
+                    resolve = success;
+                    reject = failure;
+                });
+                stubStartup().returns(promise);
+                return { promise, resolve, reject };
+            }
+
+            [false, true].forEach((fails) => {
+                const outcome = fails ? 'rejection' : 'success';
+                it(`waits for delayed ${outcome} before settling the promise`, async () => {
+                    const frame = delayedFrame();
+                    const error = new Error('decode failed');
+                    const done = sinon.spy();
+                    const pending = QuaggaJSStaticInterface.start({})!.then(() => {
+                        done();
+                    }, (err: unknown) => {
+                        done(err);
+                    });
+                    await Promise.resolve();
+                    expect(done.called).to.equal(false);
+                    if (fails) {
+                        frame.reject(error);
+                    } else {
+                        frame.resolve();
+                    }
+                    await pending;
+                    expect(done.calledOnce).to.equal(true);
+                    expect(done.firstCall.args[0]).to.equal(fails ? error : undefined);
+                });
+
+                it(`calls back once after delayed ${outcome}`, async () => {
+                    const frame = delayedFrame();
+                    const error = new Error('decode failed');
+                    const done = sinon.spy();
+                    expect(QuaggaJSStaticInterface.start({}, done)).to.equal(undefined);
+                    expect(done.called).to.equal(false);
+                    if (fails) {
+                        frame.reject(error);
+                    } else {
+                        frame.resolve();
+                    }
+                    await frame.promise.catch(() => undefined);
+                    expect(done.calledOnce).to.equal(true);
+                    expect(done.firstCall.args[0]).to.equal(fails ? error : undefined);
+                });
             });
 
-            const callback = sinon.spy((err: unknown) => {
-                // Callback should be called after init succeeds
-                // An error is expected because instance.start() will fail without proper setup
-                expect(callback.called).to.be.true;
-                // Verify that an error was passed to the callback
-                expect(err).to.not.be.undefined;
-                expect(err).to.not.be.null;
-                done();
+            it('reports synchronous startup failures through either API', async () => {
+                const error = new Error('startup failed');
+                stubStartup().throws(error);
+                const done = sinon.spy();
+                expect(QuaggaJSStaticInterface.start({}, done)).to.equal(undefined);
+                expect(done.calledOnceWithExactly(error)).to.equal(true);
+                expect(await QuaggaJSStaticInterface.start({})!.catch((err: unknown) => err)).to.equal(error);
             });
 
-            // Pass the spy function directly (not invoked) - sinon spies are callable
-            const result = QuaggaJSStaticInterface.start(
-                { inputStream: { type: 'ImageStream' } },
-                callback,
-            );
-            expect(result).to.equal(undefined);
+            it('reports live startup immediately and completes without a frame promise', async () => {
+                stubStartup().returns(undefined);
+                const done = sinon.spy();
+                const config = { inputStream: { type: 'LiveStream' as const } };
+                expect(QuaggaJSStaticInterface.start(config, done)).to.equal(undefined);
+                expect(done.calledOnceWithExactly()).to.equal(true);
+                await QuaggaJSStaticInterface.start(config);
+            });
+
+            it('does not call a throwing success callback twice', () => {
+                stubStartup().returns(undefined);
+                const error = new Error('callback failed');
+                const done = sinon.stub().throws(error);
+                expect(() => QuaggaJSStaticInterface.start({}, done)).to.throw(error);
+                expect(done.callCount).to.equal(1);
+            });
         });
     });
 });

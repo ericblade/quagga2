@@ -502,9 +502,9 @@ export interface QuaggaJSStatic {
      */
     start(): Promise<void> | void;
 
-    /** Initialize and start scanning. Resolves on startup, before any asynchronous decode finishes. */
+    /** Resolves when live scanning starts or the single-frame update finishes. */
     start(config: QuaggaJSConfigObject, callback?: undefined): Promise<void>;
-    /** Report startup through the callback. */
+    /** Reports startup or single-frame completion, including decoding errors. */
     start(config: QuaggaJSConfigObject, callback: InitCallback): void;
     start(config: QuaggaJSConfigObject, callback?: InitCallback): Promise<void> | void;
 
