@@ -1,5 +1,5 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import Code128Reader from '../code_128_reader';
 
 const MODULE = 3;

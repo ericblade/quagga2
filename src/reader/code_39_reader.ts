@@ -22,7 +22,6 @@ class Code39Reader extends BarcodeReader {
         let isWhite = false;
 
         for (let i = offset; i < this._row.length; i++) {
-            // eslint-disable-next-line no-bitwise
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos]++;
             } else {
@@ -67,7 +66,6 @@ class Code39Reader extends BarcodeReader {
             let pattern = 0;
             for (let i = 0; i < numCounters; i++) {
                 if (counters[i] > maxNarrowWidth) {
-                    // eslint-disable-next-line no-bitwise
                     pattern |= 1 << (numCounters - 1 - i);
                     numWideBars++;
                     wideBarWidth += counters[i];
@@ -122,7 +120,7 @@ class Code39Reader extends BarcodeReader {
 
     public decode(): Barcode | null {
         let counters = new Uint16Array([0, 0, 0, 0, 0, 0, 0, 0, 0]);
-        const result: Array<string> = [];
+        const result: string[] = [];
         const start = this._findStart();
 
         if (!start) {

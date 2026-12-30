@@ -1,5 +1,5 @@
-import BarcodeReader from './barcode_reader';
 import TwoOfFiveReader from './2of5_reader';
+import BarcodeReader from './barcode_reader';
 import NewCodabarReader from './codabar_reader';
 import Code128Reader from './code_128_reader';
 import Code32Reader from './code_32_reader';
@@ -31,5 +31,5 @@ export {
     I2of5Reader,
     PharmacodeReader,
     UPCEReader,
-    UPCReader,    
-}
+    UPCReader,
+};

@@ -1,5 +1,5 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import EAN8Reader from '../ean_8_reader';
 
 const MODULE = 4;

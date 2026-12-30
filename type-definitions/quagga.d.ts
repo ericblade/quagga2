@@ -246,8 +246,6 @@ export declare module Readers {
 
         protected _findEnd(): BarcodePosition | null;
 
-        protected _verifyCounterLength(counters: Array<number>): boolean;
-
         protected _decodeCode(counter: ReadonlyArray<number>): BarcodeInfo | null;
 
         protected _decodePayload(counters: ReadonlyArray<number>, result: Array<string>, decodedCodes: Array<BarcodeInfo | BarcodePosition>): BarcodeInfo | null;
@@ -262,19 +260,13 @@ export declare module Readers {
 
         protected _toPattern(offset: number): number;
 
-        protected _isStartEnd(pattern: number): boolean;
-
         protected _sumCounters(start: number, end: number): number;
 
         protected _findStart(): BarcodePosition | null;
 
-        protected _patternToChar(pattern: number): string | null;
-
         protected _calculatePatternLength(offset: number): number;
 
         protected _verifyWhitespace(startCounter: number, endCounter: number): boolean;
-
-        protected _charToPattern(char: string): number;
 
         protected _thresholdResultPattern(result: ReadonlyArray<string>, startCounter: number): Threshold;
 
@@ -313,8 +305,6 @@ export declare module Readers {
 
         decode(row?: Array<number>, start?: BarcodePosition): Barcode | null;
 
-        calculateCorrection(expected: ReadonlyArray<number>, normalized: ReadonlyArray<number>, indices: ReadonlyArray<number>): number;
-
         protected _decodeCode(start: number, correction?: BarcodeCorrection): BarcodeInfo | null;
 
         protected _correct(counter: Array<number>, correction: BarcodeCorrection): void;
@@ -344,10 +334,6 @@ export declare module Readers {
         FORMAT: string;
 
         decode(row?: Array<number>, start?: BarcodePosition): Barcode | null;
-
-        protected _decodeCode32(code: string): string | null;
-
-        protected _checkChecksum(code: string): boolean;
     }
 
     export class Code39VINReader extends Code39Reader {
@@ -363,19 +349,9 @@ export declare module Readers {
 
         decode(row?: Array<number>, start?: BarcodePosition | number | null): Barcode | null;
 
-        protected _patternToChar(pattern: number): string | null;
-
-        protected _toPattern(counters: Uint16Array): number;
-
         protected _findStart(): BarcodePosition | null;
 
         protected _verifyEnd(lastStart: number, nextStart: number): boolean;
-
-        protected _decodeExtended(charArray: Array<string>): string[] | null;
-
-        protected _matchCheckChar(charArray: Array<string>, index: number, maxWeight: number): boolean;
-
-        protected _verifyChecksums(charArray: Array<string>): boolean;
     }
 
     export class EANReader extends BarcodeReader {
@@ -454,8 +430,6 @@ export declare module Readers {
         protected _decodeCode(counter: Array<number>): BarcodeInfo | null;
 
         protected _decodePayload(counters: ReadonlyArray<number>, result: Array<string>, decodedCodes: Array<BarcodeInfo | BarcodePosition>): Array<BarcodeInfo> | null;
-
-        protected _verifyCounterLength(counters: Array<number>): boolean;
     }
 
     export class UPCEReader extends EANReader {
@@ -468,8 +442,6 @@ export declare module Readers {
         protected _decodePayload(inCode: BarcodePosition, result: Array<number>, decodedCodes: Array<BarcodePosition>): BarcodeInfo | null;
 
         protected _determineParity(codeFrequency: number, result: Array<number>): boolean;
-
-        protected _convertToUPCA(result: Array<number>): number[];
 
         protected _checksum(result: Array<number>): boolean;
 

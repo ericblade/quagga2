@@ -1,7 +1,10 @@
 // TODO: i2of5_reader and 2of5_reader share very similar code, make use of that
 
-import BarcodeReader, { BarcodeReaderConfig, BarcodeInfo, BarcodePosition, Barcode } from './barcode_reader';
 import merge from 'lodash/merge';
+import verifyCounterLength from './2of5_utils';
+import BarcodeReader, {
+    BarcodeReaderConfig, BarcodeInfo, BarcodePosition, Barcode,
+} from './barcode_reader';
 
 const N = 1;
 const W = 3;
@@ -38,7 +41,7 @@ class I2of5Reader extends BarcodeReader {
         return this;
     }
 
-    protected _matchPattern(counter: Array<number>, code: ReadonlyArray<number>): number {
+    protected _matchPattern(counter: number[], code: readonly number[]): number {
         if (this.config.normalizeBarSpaceWidth) {
             const counterSum = [0, 0];
             const codeSum = [0, 0];
@@ -61,9 +64,9 @@ class I2of5Reader extends BarcodeReader {
             }
         }
         return super._matchPattern(counter, code);
-    };
+    }
 
-    protected _findPattern(pattern: ReadonlyArray<number>, offset?: number, isWhite: boolean = false, tryHarder: boolean = false): BarcodePosition | null {
+    protected _findPattern(pattern: readonly number[], offset?: number, isWhite = false, tryHarder = false): BarcodePosition | null {
         const counter = new Array<number>(pattern.length).fill(0);
         let counterPos = 0;
         const bestMatch: BarcodePosition = {
@@ -112,7 +115,7 @@ class I2of5Reader extends BarcodeReader {
             }
         }
         return null;
-    };
+    }
 
     protected _findStart(): BarcodePosition | null {
         let leadingWhitespaceStart = 0;
@@ -136,7 +139,7 @@ class I2of5Reader extends BarcodeReader {
             startInfo = null;
         }
         return null;
-    };
+    }
 
     protected _verifyTrailingWhitespace(endInfo: BarcodePosition): BarcodePosition | null {
         const trailingWhitespaceEnd = endInfo.end + ((endInfo.end - endInfo.start) / 2);
@@ -146,7 +149,7 @@ class I2of5Reader extends BarcodeReader {
             }
         }
         return null;
-    };
+    }
 
     protected _findEnd(): BarcodePosition | null {
         this._row.reverse();
@@ -163,10 +166,10 @@ class I2of5Reader extends BarcodeReader {
         endInfo.end = this._row.length - tmp;
 
         return endInfo !== null ? this._verifyTrailingWhitespace(endInfo) : null;
-    };
+    }
 
-    protected _decodePair(counterPair: Array<Array<number>>): Array<BarcodeInfo> | null {
-        const codes: Array<BarcodeInfo> = [];
+    protected _decodePair(counterPair: number[][]): BarcodeInfo[] | null {
+        const codes: BarcodeInfo[] = [];
 
         for (let i = 0; i < counterPair.length; i++) {
             const code = this._decodeCode(counterPair[i]);
@@ -176,9 +179,9 @@ class I2of5Reader extends BarcodeReader {
             codes.push(code);
         }
         return codes;
-    };
+    }
 
-    protected _decodeCode(counter: Array<number>): BarcodeInfo | null {
+    protected _decodeCode(counter: number[]): BarcodeInfo | null {
         const epsilon = this.AVG_CODE_ERROR;
 
         const bestMatch: BarcodeInfo = {
@@ -199,9 +202,9 @@ class I2of5Reader extends BarcodeReader {
             return bestMatch;
         }
         return null;
-    };
+    }
 
-    protected _decodePayload(counters: ReadonlyArray<number>, result: Array<string>, decodedCodes: Array<BarcodeInfo | BarcodePosition>): Array<BarcodeInfo> | null {
+    protected _decodePayload(counters: readonly number[], result: string[], decodedCodes: (BarcodeInfo | BarcodePosition)[]): BarcodeInfo[] | null {
         let pos = 0;
         const counterLength = counters.length;
         const counterPair = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];
@@ -218,20 +221,16 @@ class I2of5Reader extends BarcodeReader {
                 return null;
             }
             for (let i = 0; i < codes.length; i++) {
-                result.push(codes[i].code + '');
+                result.push(`${codes[i].code}`);
                 decodedCodes.push(codes[i]);
             }
         }
         return codes;
-    };
+    }
 
-    protected _verifyCounterLength(counters: Array<number>) {
-        return (counters.length % 10 === 0);
-    };
-
-    public decode(row?: Array<number>, start?: BarcodePosition | number): Barcode | null {
-        var result = new Array<string>();
-        var decodedCodes = new Array<BarcodePosition>();
+    public decode(row?: number[], start?: BarcodePosition | number): Barcode | null {
+        const result = new Array<string>();
+        const decodedCodes = new Array<BarcodePosition>();
 
         const startInfo = this._findStart();
         if (!startInfo) {
@@ -245,15 +244,15 @@ class I2of5Reader extends BarcodeReader {
         }
 
         const counters = this._fillCounters(startInfo.end, endInfo.start, false);
-        if (!this._verifyCounterLength(counters)) {
+        if (!verifyCounterLength(counters)) {
             return null;
         }
         const code = this._decodePayload(counters, result, decodedCodes);
         if (!code) {
             return null;
         }
-        if (result.length % 2 !== 0 ||
-                result.length < 6) {
+        if (result.length % 2 !== 0
+                || result.length < 6) {
             return null;
         }
 
@@ -262,11 +261,11 @@ class I2of5Reader extends BarcodeReader {
             code: result.join(''),
             start: startInfo.start,
             end: endInfo.end,
-            startInfo: startInfo,
-            decodedCodes: decodedCodes,
+            startInfo,
+            decodedCodes,
             format: this.FORMAT,
         };
-    };
+    }
 }
 
 export default I2of5Reader;

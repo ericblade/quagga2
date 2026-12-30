@@ -8,7 +8,7 @@ import Code128Reader from './code_128_reader';
 /**
  * TestExternalCode128Reader - A simple wrapper around Code128Reader
  * that demonstrates the external reader plugin API.
- * 
+ *
  * In a real-world scenario, this could add:
  * - Custom preprocessing
  * - Additional validation

@@ -1,3 +1,4 @@
+import verifyCounterLength from './2of5_utils';
 import BarcodeReader, { Barcode, BarcodeInfo, BarcodePosition } from './barcode_reader';
 
 const N = 1;
@@ -27,7 +28,7 @@ class TwoOfFiveReader extends BarcodeReader {
 
     AVG_CODE_ERROR = 0.30;
 
-    protected _findPattern(pattern: ReadonlyArray<number>, offset: number, isWhite = false, tryHarder = false): BarcodeInfo | null {
+    protected _findPattern(pattern: readonly number[], offset: number, isWhite = false, tryHarder = false): BarcodeInfo | null {
         const counter = [];
         let counterPos = 0;
         const bestMatch = {
@@ -137,11 +138,7 @@ class TwoOfFiveReader extends BarcodeReader {
         return endInfo !== null ? this._verifyTrailingWhitespace(endInfo) : null;
     }
 
-    protected _verifyCounterLength(counters: Array<number>) {
-        return (counters.length % 10 === 0);
-    }
-
-    protected _decodeCode(counter: ReadonlyArray<number>): BarcodeInfo | null {
+    protected _decodeCode(counter: readonly number[]): BarcodeInfo | null {
         const epsilon = this.AVG_CODE_ERROR;
         const bestMatch = {
             error: Number.MAX_VALUE,
@@ -152,18 +149,18 @@ class TwoOfFiveReader extends BarcodeReader {
 
         for (let code = 0; code < CODE_PATTERN.length; code++) {
             const error = this._matchPattern(counter, CODE_PATTERN[code]);
-            if (error < bestMatch.error!) {
+            if (error < bestMatch.error) {
                 bestMatch.code = code;
                 bestMatch.error = error;
             }
         }
-        if (bestMatch.error! < epsilon) {
+        if (bestMatch.error < epsilon) {
             return bestMatch;
         }
         return null;
     }
 
-    protected _decodePayload(counters: ReadonlyArray<number>, result: Array<string>, decodedCodes: Array<BarcodeInfo | BarcodePosition>): BarcodeInfo | null {
+    protected _decodePayload(counters: readonly number[], result: string[], decodedCodes: (BarcodeInfo | BarcodePosition)[]): BarcodeInfo | null {
         let pos = 0;
         const counterLength = counters.length;
         const counter = [0, 0, 0, 0, 0];
@@ -184,8 +181,7 @@ class TwoOfFiveReader extends BarcodeReader {
         return code;
     }
 
-
-    public decode(row?: Array<number>, start?: BarcodePosition): Barcode | null {
+    public decode(row?: number[], start?: BarcodePosition): Barcode | null {
         const startInfo = this._findStart();
         if (!startInfo) {
             return null;
@@ -197,13 +193,13 @@ class TwoOfFiveReader extends BarcodeReader {
         }
 
         const counters = this._fillCounters(startInfo.end, endInfo.start, false);
-        if (!this._verifyCounterLength(counters)) {
+        if (!verifyCounterLength(counters)) {
             return null;
         }
         const decodedCodes = [];
         decodedCodes.push(startInfo);
 
-        const result: Array<string> = [];
+        const result: string[] = [];
         const code = this._decodePayload(counters, result, decodedCodes);
         if (!code) {
             return null;

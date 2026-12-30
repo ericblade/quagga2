@@ -1,5 +1,5 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import Code39VINReader from '../code_39_vin_reader';
 
 const NARROW = 2;
