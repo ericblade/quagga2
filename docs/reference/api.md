@@ -365,7 +365,9 @@ for custom functions and named built-ins.
   - `result` (Object) - Same format as `onDetected` callback
 
 Returns a promise for the processing result. Invalid processor settings reject
-the promise before scanning starts.
+the promise before scanning starts. After decoding, Quagga starts cleanup
+without delaying the callback or promise. If cleanup fails, Quagga logs a
+warning and preserves the original result or decoding error.
 
 By default, `decodeSingle()` scales the longest side of an image to 800 pixels.
 Set [`inputStream.size`](configuration.md#inputstream-size) to `0` to keep the
