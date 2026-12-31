@@ -175,7 +175,7 @@ Registers a callback that is triggered when a barcode is successfully located an
 **Parameters**:
 
 - `callback` (Function) - Handler function: `callback(data)`
-  - `data` (Object) - Result object containing decoded barcode information
+  - `data` (Object or Array) - A match or a list containing at least one match
 
 **Returns**: `void`
 
@@ -183,13 +183,12 @@ Registers a callback that is triggered when a barcode is successfully located an
 
 ```javascript
 Quagga.onDetected(function(result) {
-  const code = result.codeResult.code;
-  const format = result.codeResult.format;
-
-  console.log(`Detected ${format} barcode: ${code}`);
-
-  // Process the barcode
-  processBarcode(code);
+  for (const item of Array.isArray(result) ? result : [result]) {
+    if (!item.codeResult) continue;
+    const { code, format } = item.codeResult;
+    console.log(`Detected ${format} barcode: ${code}`);
+    processBarcode(code);
+  }
 });
 ```
 
@@ -209,23 +208,23 @@ Registers a callback that is called for each processed frame, regardless of dete
 **Parameters**:
 
 - `callback` (Function) - Handler function: `callback(data)`
-  - `data` (Object) - Processing result with detailed information
+  - `data` (Object, Array or null) - The [processed frame](#result-object), including misses
 
 **Returns**: `void`
 
 **Example**:
 
 ```javascript
-Quagga.onProcessed(function(result) {
+Quagga.onProcessed(function(frame) {
   const drawingCtx = Quagga.canvas.ctx.overlay;
   const drawingCanvas = Quagga.canvas.dom.overlay;
 
-  if (result) {
+  if (!drawingCtx || !drawingCanvas) return;
+  drawingCtx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+  if (!frame) return;
+  for (const result of Array.isArray(frame) ? frame : [frame]) {
     // Draw boxes and lines for visualization
     if (result.boxes) {
-      drawingCtx.clearRect(0, 0,
-        drawingCanvas.width, drawingCanvas.height);
-
       result.boxes.forEach(function(box) {
         Quagga.ImageDebug.drawPath(box, {x: 0, y: 1},
           drawingCtx, {color: "blue", lineWidth: 2});
@@ -306,7 +305,9 @@ Removes a previously registered `onDetected` handler.
 
 ```javascript
 function myHandler(result) {
-  console.log(result.codeResult.code);
+  for (const item of Array.isArray(result) ? result : [result]) {
+    if (item.codeResult) console.log(item.codeResult.code);
+  }
 }
 
 Quagga.onDetected(myHandler);
@@ -363,7 +364,7 @@ for custom functions and named built-ins.
 
 - `config` (Object) - Configuration object (subset of full config)
 - `callback` (Function, optional) - Result handler: `callback(result)`
-  - `result` (Object) - Same format as `onDetected` callback
+  - `result` (Object, Array or null) - The same processed frame as the returned promise
 
 Returns a promise for the processing result. Invalid processor settings reject
 the promise before scanning starts.
@@ -442,7 +443,34 @@ Quagga.decodeSingle({
 
 ## Result Object {#result-object}
 
-The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` callbacks contains detailed information about the detection and decoding process.
+### Handling scan results in TypeScript
+
+When upgrading, replace callback parameters annotated as `QuaggaJSResultObject`
+with `QuaggaJSProcessedResult` or `QuaggaJSDetectedResult`, or let TypeScript
+infer the parameter. The runtime behavior is unchanged.
+
+- `onProcessed` and both forms of `decodeSingle` receive a processed frame.
+  A frame with no match can be `null`, an object with `barcodes: []` and
+  `boxes`, or an array of undecoded boxes.
+- `onDetected` only fires for a match. A single result has `codeResult`.
+  In an array, check each entry because some boxes may have no match.
+- Quagga publishes a nonempty `barcodes` list as the array itself.
+  Whole-image readers can omit geometry such as `line` and `box`.
+
+```typescript
+import Quagga, { type QuaggaJSProcessedResult } from '@ericblade/quagga2';
+
+function showCodes(frame: QuaggaJSProcessedResult) {
+  if (!frame) return;
+  for (const item of Array.isArray(frame) ? frame : [frame]) {
+    if (item.codeResult) console.log(item.codeResult.code);
+    if (item.box) console.log(item.box);
+  }
+}
+
+Quagga.onProcessed(showCodes);
+Quagga.decodeSingle({ src: 'barcode.jpg' }).then(showCodes);
+```
 
 ### Complete Result Structure {#result-structure}
 
@@ -510,11 +538,11 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `codeResult.supplement` | Object | (Optional) Supplement barcode data for EAN-13/UPC-A with EAN-2 or EAN-5 extensions |
 | `codeResult.supplement.code` | String | The decoded supplement value (2 or 5 digits) |
 | `codeResult.supplement.format` | String | Supplement format: "ean_2" or "ean_5" |
-| `line` | Array | Two points defining the scan line |
-| `angle` | Number | Barcode rotation angle (radians) |
-| `pattern` | Array | Binary pattern from the [scanline processor](configuration.md#decoder-scanline-processors). The reader interprets `0` (light) as a space and `1` (dark) as a bar. |
-| `box` | Array | Bounding box coordinates (4 corner points) |
-| `boxes` | Array | All candidate boxes found during localization. When `locate` is `false`, this contains a single box representing the actual adjusted scanning area (after patch alignment) |
+| `line` | Array | Optional pair of points defining the scan line |
+| `angle` | Number | Optional barcode rotation angle in radians |
+| `pattern` | Array | Optional binary pattern from the [scanline processor](configuration.md#decoder-scanline-processors). The reader interprets `0` (light) as a space and `1` (dark) as a bar. |
+| `box` | Array | Four corner points, when the reader supplies a bounding box |
+| `boxes` | Array | Candidate boxes on a single frame, when available. Array entries normally carry only their own `box`. With `locate: false`, the single box covers the adjusted scanning area. |
 
 When [nearby line confirmation](configuration.md#decoder-adjacent-line-checks)
 is enabled, `line` and `pattern` describe the original accepted scan. Quagga
@@ -539,7 +567,7 @@ A failed retry leaves the original outline in place.
 >
 > ```javascript
 > Quagga.onProcessed(function(result) {
->   if (result.boxes && result.boxes.length > 0) {
+>   if (result && !Array.isArray(result) && result.boxes?.length) {
 >     // When locate=false, boxes[0] is the actual scanning area
 >     const scanArea = result.boxes[0];
 >     console.log("Scanning area corners:", scanArea);
@@ -555,7 +583,7 @@ A failed retry leaves the original outline in place.
 > // Scale coordinates to original video size
 > const scaleX = video.videoWidth / Quagga.canvas.dom.image.width;
 > const scaleY = video.videoHeight / Quagga.canvas.dom.image.height;
-> const scaledBox = result.box.map(p => [p[0] * scaleX, p[1] * scaleY]);
+> const scaledBox = result.box?.map(p => [p[0] * scaleX, p[1] * scaleY]);
 > ```
 >
 > See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md) for complete examples.
@@ -593,8 +621,11 @@ for an EAN-8 example.
 
 ```javascript
 Quagga.onDetected(function(result) {
-  // Always check if codeResult exists
-  if (result && result.codeResult && result.codeResult.code) {
+  if (Array.isArray(result)) {
+    for (const item of result) {
+      if (item.codeResult) console.log("Detected:", item.codeResult.code);
+    }
+  } else {
     console.log("Detected:", result.codeResult.code);
   }
 });
@@ -616,8 +647,8 @@ Quagga.init({
 });
 
 Quagga.onDetected(function(result) {
-  // result is an array of result objects
-  result.forEach(function(item) {
+  const items = Array.isArray(result) ? result : [result];
+  items.forEach(function(item) {
     if (item.codeResult) {
       console.log("Code:", item.codeResult.code);
       console.log("Box:", item.box);
@@ -704,12 +735,13 @@ Quagga.onProcessed(function(result) {
   const ctx = Quagga.canvas.ctx.overlay;
   const canvas = Quagga.canvas.dom.overlay;
 
-  // Clear previous drawings
+  if (!ctx || !canvas) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!result) return;
 
-  // Draw box directly - coordinates already match the overlay canvas
-  if (result && result.box) {
-    Quagga.ImageDebug.drawPath(result.box, {x: 0, y: 1}, ctx, {
+  for (const item of Array.isArray(result) ? result : [result]) {
+    if (!item.box) continue;
+    Quagga.ImageDebug.drawPath(item.box, {x: 0, y: 1}, ctx, {
       color: "green", lineWidth: 2
     });
   }
@@ -782,7 +814,9 @@ Quagga.init({
 
 // Handle detections
 Quagga.onDetected(function(result) {
-  console.log("Barcode detected:", result.codeResult.code);
+  for (const item of Array.isArray(result) ? result : [result]) {
+    if (item.codeResult) console.log("Barcode detected:", item.codeResult.code);
+  }
 
   // Stop after first detection
   Quagga.stop();
@@ -797,10 +831,12 @@ Quagga.onProcessed(function(result) {
   const ctx = Quagga.canvas.ctx.overlay;
   const canvas = Quagga.canvas.dom.overlay;
 
+  if (!ctx || !canvas) return;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  if (result && result.box) {
-    Quagga.ImageDebug.drawPath(result.box, {x: 0, y: 1}, ctx, {
+  if (!result) return;
+  for (const item of Array.isArray(result) ? result : [result]) {
+    if (!item.box) continue;
+    Quagga.ImageDebug.drawPath(item.box, {x: 0, y: 1}, ctx, {
       color: "green",
       lineWidth: 2
     });
