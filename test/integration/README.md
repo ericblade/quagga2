@@ -79,7 +79,7 @@ includes the +88 offset that helps Quagga read the faint bars in this image.
 
 ```bash
 # Run all integration tests in Node
-npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
+npx ts-mocha -p test/tsconfig.json "test/integration/**/*.spec.ts"
 
 # Run all tests (including integration tests)
 npm run test:node
