@@ -70,11 +70,29 @@ module.exports = (on, config) => {
     }
 
     if (process.env.NODE_ENV === 'test' || process.env.NODE_ENV === 'development') {
+        const base = require('../../configs/webpack.config');
+        // Webpack 4 cannot resolve package exports or parse optional chaining in coverage v4.
+        const support = require.resolve('@cypress/code-coverage/support');
         const webpackOptions = {
-            webpackOptions: require('../../configs/webpack.config'),
-            watchOptions: {},
+            ...base,
+            resolve: {
+                ...base.resolve,
+                alias: { ...base.resolve.alias, '@cypress/code-coverage/support$': support },
+            },
+            module: {
+                ...base.module,
+                rules: [
+                    ...base.module.rules,
+                    {
+                        test: /\.js$/,
+                        include: path.dirname(support),
+                        loader: 'babel-loader',
+                        options: { plugins: ['@babel/plugin-proposal-optional-chaining'] },
+                    },
+                ],
+            },
         };
-        on('file:preprocessor', webpack(webpackOptions));
+        on('file:preprocessor', webpack({ webpackOptions, watchOptions: {} }));
     }
 
     // on('file:preprocessor', require('@cypress/code-coverage/use-babelrc'));
