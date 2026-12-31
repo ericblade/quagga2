@@ -92,12 +92,17 @@ npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
 npx ts-mocha -p test/tsconfig.json test/integration/decoders/ean_8.spec.ts
 ```
 
-**Reading coverage reports**
+### Reading coverage reports
 
 Open `coverage-node/index.html` for Node or `coverage/index.html` for Cypress.
 Each directory also contains `coverage-summary.json`. In the pull request workflow,
 the Node 24 Ubuntu job uploads these directories as `coverage-node` and
 `coverage-browser`. Download and extract an artifact, then open its `index.html`.
+
+The [documentation homepage](index.md#test-coverage) links to the latest
+successful reports for master. The Pages workflow builds the docs and reports
+together. If a test or build fails, the previous site stays online. Maintainers
+can rerun **Publish documentation and coverage** from the Actions tab on master.
 
 Each report measures the source files loaded by that suite. The browser and Node
 loaders differ, so the totals can differ too. The reports exclude test specs

@@ -1,0 +1,86 @@
+name: Publish documentation and coverage
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+    paths:
+      - .github/workflows/pages.yml
+      - .github/scripts/pages-coverage.mjs
+      - docs/index.md
+      - docs/_config.yml
+  # The release bot pushes the version and example bundles with GITHUB_TOKEN,
+  # so that commit does not trigger another push workflow.
+  workflow_run:
+    workflows: [Deploy New Version]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-coverage-${{ github.event.pull_request.number || 'master' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        id: source
+        with:
+          # A release can have advanced master since the triggering run.
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'master' }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run coverage:node
+      - run: npm run coverage
+        env:
+          NODE_OPTIONS: --openssl-legacy-provider
+      - name: Prepare homepage coverage data
+        run: node .github/scripts/pages-coverage.mjs
+        env:
+          COMMIT_SHA: ${{ steps.source.outputs.commit }}
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs
+          destination: ./docs/_site
+      - name: Assemble and check the site
+        run: |
+          # Keep Jekyll from processing the generated source listings.
+          mkdir -p site/coverage
+          cp -R docs/_site/. site/
+          cp -R coverage-node site/coverage/node
+          cp -R coverage site/coverage/browser
+          for report in node browser; do
+            grep -Fq "href=\"coverage/$report/\"" site/index.html
+            test -s "site/coverage/$report/index.html"
+            test -s "site/coverage/$report/base.css"
+          done
+          grep -Fq "$(git rev-parse HEAD)" site/index.html
+          test -s site/examples/dist/quagga.min.js
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

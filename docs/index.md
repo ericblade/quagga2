@@ -1,3 +1,8 @@
+---
+layout: default
+title: Quagga2 Documentation
+---
+
 # Quagga2 Documentation
 
 
@@ -12,6 +17,22 @@ Welcome to the Quagga2 documentation! Quagga2 is a JavaScript barcode scanner li
 - [Changelog](https://github.com/ericblade/quagga2/releases)
 - [npm Package](https://www.npmjs.com/package/@ericblade/quagga2)
 - [Live Examples](examples/)
+
+{% if site.data.coverage %}
+## Test Coverage
+
+Select an environment to explore coverage by file and line.
+
+| Environment | Statements | Branches | Functions | Lines |
+|:------------|-----------:|---------:|----------:|------:|
+{% for report in site.data.coverage.reports -%}
+| [{{ report.name }}]({{ report.path }}) | {{ report.percentages | join: " | " }} |
+{% endfor %}
+
+Tested on {{ site.data.coverage.date }} UTC at
+[`{{ site.data.coverage.commit | slice: 0, 7 }}`](https://github.com/ericblade/quagga2/commit/{{ site.data.coverage.commit }}).
+Each suite measures the source files it loads. [How coverage is measured](contributing.md#reading-coverage-reports)
+{% endif %}
 
 ## Getting Started
 
@@ -115,5 +136,3 @@ Quagga2 is used by developers worldwide in various applications, including inven
 ## About This Documentation
 
 This documentation is maintained alongside the Quagga2 codebase. If you find errors or have suggestions for improvement, please [open an issue](https://github.com/ericblade/quagga2/issues) or submit a pull request.
-
-**Last Updated**: November 2025
