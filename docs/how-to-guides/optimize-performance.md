@@ -138,7 +138,10 @@ display refresh rate or the scan limit may hide differences in processing time.
 ## Processing Frequency {#processing-frequency}
 
 Quagga defaults to [60 scans per second](../reference/configuration.md#frequency)
-for live camera input. Lower the rate to reduce CPU usage.
+for live camera input. Lower the rate to reduce CPU usage. Quagga skips missed
+scans and waits for the current decode to finish before reusing its image buffer.
+At 10 scans per second, the 100 ms interval includes time the browser needs for
+rendering and other application work.
 
 ```javascript
 Quagga.init({

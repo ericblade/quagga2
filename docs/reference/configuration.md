@@ -11,6 +11,7 @@ The configuration object passed to `Quagga.init()` defines all aspects of barcod
   locate: true,
   inputStream: { ... },
   frequency: 10,
+  liveErrorAction: 'continue',
   decoder: { ... },
   locator: { ... },
   debug: false
@@ -78,6 +79,16 @@ Quagga checks the time on each `requestAnimationFrame` callback and scans at
 most once per callback. The display refresh rate and processing time can limit
 throughput. A scan can also reuse a camera frame if the camera is slower.
 
+Quagga waits for a scan to finish before reusing its image buffer. The minimum
+interval runs from the start of the scan. Missed scans are skipped. At 10 scans
+per second, a scan that takes 80 ms leaves about 20 ms before the next one is
+eligible. If it takes 250 ms, scanning can resume on the next animation frame.
+An asynchronous reader must settle its promise to release the buffer.
+
+For example, on a 90 Hz display, animation frames arrive about 11 ms apart.
+At the default 60 scans per second, the next frame arrives too soon for
+another scan. Scanning every second frame gives about 45 scans per second.
+
 Omitting `frequency` or setting it to `0` selects 60. There is no dedicated
 unlimited setting. For benchmarks, choose a value at least as high as the
 display refresh rate. This setting has no effect on `decodeSingle()`.
@@ -95,6 +106,38 @@ Quagga.init({
 - Limit CPU usage on long-running sessions
 - Reduce battery drain on mobile devices
 - Throttle processing when high frame rate isn't needed
+
+### `liveErrorAction` {#liveerroraction}
+
+**Type** `'continue' | 'pause' | 'stop'`
+
+**Default** `'continue'`
+
+Choose what happens when processing a live camera frame throws or rejects.
+For example, a custom scan-line processor may throw or a whole-image reader
+may reject its promise. A missing frame or a scan without a barcode is normal
+and does not trigger this option.
+
+| Value | What happens | How to resume |
+| --- | --- | --- |
+| `'continue'` | Skip the failed scan and try the next eligible frame. | Automatic |
+| `'pause'` | Suspend scanning and leave the camera open. | Call `Quagga.start()` after addressing the error. |
+| `'stop'` | Stop scanning and release the camera. | Initialize the camera again before starting. |
+
+```javascript
+await Quagga.init({
+  inputStream: { type: 'LiveStream', target: document.querySelector('#scanner') },
+  liveErrorAction: 'pause',
+  decoder: { readers: ['ean_reader'] }
+});
+Quagga.start();
+```
+
+Quagga logs the original error to the console once per consecutive series of
+failed updates. The next successful update resets that limit, even if no barcode
+was found. The option applies to the live update itself. Initialization errors,
+`decodeSingle()` failures and asynchronous work launched independently by
+application event handlers keep their existing behavior.
 
 ### `decoder` {#decoder}
 

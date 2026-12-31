@@ -977,6 +977,13 @@ export interface QuaggaJSConfigObject {
     frequency?: number;
 
     /**
+     * What to do when a live frame throws or rejects. Pause keeps the camera open.
+     * Stop releases it. A frame without a barcode is a normal scan.
+     * @default 'continue'
+     */
+    liveErrorAction?: 'continue' | 'pause' | 'stop';
+
+    /**
      * Canvas configuration options for controlling overlay and debug canvases.
      */
     canvas?: {

@@ -120,7 +120,7 @@ Quagga.stop().then(() => {
 
 **Behavior**:
 
-- Stops processing new frames
+- Stops processing new frames and discards results from unfinished live scans
 - If using live camera: disconnects and releases camera
 - Does not remove event listeners (use `offDetected()` / `offProcessed()` for that)
 - Returns a Promise that resolves when camera release is complete
@@ -149,6 +149,9 @@ Quagga.start();
 - **Does not stop the camera** - the video stream continues running
 - **Does not release resources** - the camera remains connected
 - Can be resumed by calling `Quagga.start()`
+- Discards the pending live result even if you resume immediately. A reader still using the image buffer must finish before Quagga can reuse it.
+
+Use [`liveErrorAction`](configuration.md#liveerroraction) to automatically pause or stop on a live frame error.
 
 **Use Cases**:
 

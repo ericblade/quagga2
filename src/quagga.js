@@ -132,7 +132,7 @@ const QuaggaJSStaticInterface = {
         return instance.stop();
     },
     pause() {
-        _context.stopped = true;
+        instance.pause();
     },
     onDetected(callback) {
         if (!callback || (typeof callback !== 'function' && (typeof callback !== 'object' || !callback.callback))) {
