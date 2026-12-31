@@ -13,7 +13,6 @@ const N = 1;
 const W = 3;
 
 class I2of5Reader extends BarcodeReader {
-    private barSpaceRatio = [1, 1];
     SINGLE_CODE_ERROR = 0.78;
     AVG_CODE_ERROR = 0.38;
 
@@ -43,7 +42,8 @@ class I2of5Reader extends BarcodeReader {
         this.config = opts;
     }
 
-    protected _matchPattern(counter: number[], code: readonly number[]): number {
+    // Only start and stop patterns alternate between bars and spaces.
+    private _matchGuardPattern(counter: readonly number[], code: readonly number[]): number {
         if (this.config.normalizeBarSpaceWidth) {
             const counterSum = [0, 0];
             const codeSum = [0, 0];
@@ -60,10 +60,9 @@ class I2of5Reader extends BarcodeReader {
 
             correction[0] = Math.max(Math.min(correction[0], correctionRatio), correctionRatioInverse);
             correction[1] = Math.max(Math.min(correction[1], correctionRatio), correctionRatioInverse);
-            this.barSpaceRatio = correction;
-            return super._matchPattern(counter.map((value, i) => value * correction[i % 2]), code);
+            return this._matchPattern(counter.map((value, i) => value * correction[i % 2]), code);
         }
-        return super._matchPattern(counter, code);
+        return this._matchPattern(counter, code);
     }
 
     protected _findPattern(
@@ -92,7 +91,7 @@ class I2of5Reader extends BarcodeReader {
             } else {
                 if (counterPos === counter.length - 1) {
                     const sum = counter.reduce((prev, next) => prev + next, 0);
-                    const error = this._matchPattern(counter, pattern);
+                    const error = this._matchGuardPattern(counter, pattern);
                     if (error < epsilon) {
                         bestMatch.error = error;
                         bestMatch.start = i - sum;
@@ -217,9 +216,11 @@ class I2of5Reader extends BarcodeReader {
         let codes: BarcodeInfo[] | null = null;
 
         while (pos < counterLength) {
+            // Each digit is all bars or all spaces. The matcher scales each group
+            // independently, so keep the relative widths within each group intact.
             for (let i = 0; i < 5; i++) {
-                counterPair[0][i] = counters[pos] * this.barSpaceRatio[0];
-                counterPair[1][i] = counters[pos + 1] * this.barSpaceRatio[1];
+                counterPair[0][i] = counters[pos];
+                counterPair[1][i] = counters[pos + 1];
                 pos += 2;
             }
             codes = this._decodePair(counterPair);

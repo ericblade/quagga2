@@ -22,11 +22,6 @@ describe('Interleaved 2 of 5 Decoder Tests', () => {
     ];
     for (const normalizeBarSpaceWidth of [false, true]) {
         describe(`normalizeBarSpaceWidth: ${normalizeBarSpaceWidth}`, () => {
-            // Keep the original normalization regression cases at 1375px.
-            // At 800px Node still misreads image-002 as 2167361339 with halfSample off.
-            const fixtures = normalizeBarSpaceWidth
-                ? i2of5TestSet.map(sample => ({ ...sample, settings: () => ({ inputStream: { size: 1375 } }) }))
-                : i2of5TestSet;
             runDecoderTestBothHalfSample('i2of5', (halfSample) => generateConfig({
                 inputStream: { singleChannel: false },
                 locator: {
@@ -39,7 +34,7 @@ describe('Interleaved 2 of 5 Decoder Tests', () => {
                         config: { normalizeBarSpaceWidth },
                     }],
                 },
-            }), fixtures);
+            }), i2of5TestSet);
         });
     }
 });
