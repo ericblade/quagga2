@@ -1,6 +1,9 @@
 import merge from 'lodash/merge';
 import BarcodeReader, {
-    BarcodeReaderConfig, BarcodeInfo, BarcodePosition, Barcode,
+    BarcodeReaderConfig,
+    BarcodeInfo,
+    BarcodePosition,
+    Barcode,
 } from './barcode_reader';
 import type { AdjacentLineOptions } from '../../type-definitions/quagga';
 

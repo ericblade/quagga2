@@ -1,6 +1,9 @@
 import { expect } from 'chai';
 import {
-    describe, it, afterEach, beforeEach,
+    describe,
+    it,
+    afterEach,
+    beforeEach,
 } from 'mocha';
 import sinon from 'sinon';
 import CameraAccess from '../../../input/camera_access';

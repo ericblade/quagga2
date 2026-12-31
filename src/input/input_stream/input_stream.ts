@@ -9,7 +9,11 @@ import { URL } from 'url';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
 import Exception, { createError, ErrorCode } from '../../quagga/Exception';
 import type {
-    InputStreamFactory, InputStream, EventHandlerList, InputStreamConfig, StreamEventArgs,
+    InputStreamFactory,
+    InputStream,
+    EventHandlerList,
+    InputStreamConfig,
+    StreamEventArgs,
 } from './input_stream.d';
 
 let pixelLoaderPromise: Promise<typeof import('ndarray-pixels')> | undefined;

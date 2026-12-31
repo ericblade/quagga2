@@ -3,7 +3,10 @@
 import merge from 'lodash/merge';
 import verifyCounterLength from './2of5_utils';
 import BarcodeReader, {
-    BarcodeReaderConfig, BarcodeInfo, BarcodePosition, Barcode,
+    BarcodeReaderConfig,
+    BarcodeInfo,
+    BarcodePosition,
+    Barcode,
 } from './barcode_reader';
 
 const N = 1;

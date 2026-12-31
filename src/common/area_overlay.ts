@@ -38,7 +38,10 @@ export function calculateAreaRect(
     const height = canvasHeight - canvasHeight * bottom - y;
 
     return {
-        x, y, width, height,
+        x,
+        y,
+        width,
+        height,
     };
 }
 

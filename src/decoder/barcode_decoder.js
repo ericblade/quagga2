@@ -446,7 +446,10 @@ export default {
                 for (let i = 0; i < processors.length; i++) {
                     const sample = i === 0 || processors.length === 2 ? sampleLine : cachedSampler(samples);
                     const result = decode({
-                        processor: processors[i], sample, extension, slices,
+                        processor: processors[i],
+                        sample,
+                        extension,
+                        slices,
                     });
                     if (result) {
                         return result;

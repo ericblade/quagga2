@@ -850,16 +850,28 @@ describe('CV Utils', () => {
         it('should cluster points based on threshold', () => {
             const points = [
                 {
-                    x: 10, y: 10, rad: 1.0, vec: [10, 10],
+                    x: 10,
+                    y: 10,
+                    rad: 1.0,
+                    vec: [10, 10],
                 },
                 {
-                    x: 11, y: 10, rad: 1.1, vec: [11, 10],
+                    x: 11,
+                    y: 10,
+                    rad: 1.1,
+                    vec: [11, 10],
                 },
                 {
-                    x: 50, y: 50, rad: 1.0, vec: [50, 50],
+                    x: 50,
+                    y: 50,
+                    rad: 1.0,
+                    vec: [50, 50],
                 },
                 {
-                    x: 51, y: 50, rad: 1.1, vec: [51, 50],
+                    x: 51,
+                    y: 50,
+                    rad: 1.1,
+                    vec: [51, 50],
                 },
             ];
             const clusters = cluster(points, 0.5, 'rad');
@@ -870,10 +882,16 @@ describe('CV Utils', () => {
         it('should use "rad" as default property', () => {
             const points = [
                 {
-                    x: 10, y: 10, rad: 1.0, vec: [10, 10],
+                    x: 10,
+                    y: 10,
+                    rad: 1.0,
+                    vec: [10, 10],
                 },
                 {
-                    x: 10, y: 10, rad: 1.05, vec: [10, 10],
+                    x: 10,
+                    y: 10,
+                    rad: 1.05,
+                    vec: [10, 10],
                 },
             ];
             const clusters = cluster(points, 0.1);

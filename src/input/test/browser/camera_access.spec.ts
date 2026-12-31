@@ -76,7 +76,11 @@ describe('CameraAccess (browser)', () => {
 
         it('should allow deprecated constraints to be used', async () => {
             await Quagga.CameraAccess.request(requestVideo, {
-                width: 320, height: 240, facing: 'user', minAspectRatio: 2, maxAspectRatio: 100,
+                width: 320,
+                height: 240,
+                facing: 'user',
+                minAspectRatio: 2,
+                maxAspectRatio: 100,
             });
             const activeTrack = Quagga.CameraAccess.getActiveTrack();
             const constraints = activeTrack?.getConstraints() as MediaTrackConstraintsWithDeprecated;

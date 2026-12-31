@@ -1,6 +1,9 @@
 import { expect } from 'chai';
 import {
-    describe, it, before, after,
+    describe,
+    it,
+    before,
+    after,
 } from 'mocha';
 import sinon from 'sinon';
 import ArrayHelper from '../array_helper';

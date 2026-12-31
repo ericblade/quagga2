@@ -172,18 +172,30 @@ class NewCodabarReader extends BarcodeReader {
         const categorization: Threshold = {
             space: {
                 narrow: {
-                    size: 0, counts: 0, min: 0, max: Number.MAX_VALUE,
+                    size: 0,
+                    counts: 0,
+                    min: 0,
+                    max: Number.MAX_VALUE,
                 },
                 wide: {
-                    size: 0, counts: 0, min: 0, max: Number.MAX_VALUE,
+                    size: 0,
+                    counts: 0,
+                    min: 0,
+                    max: Number.MAX_VALUE,
                 },
             },
             bar: {
                 narrow: {
-                    size: 0, counts: 0, min: 0, max: Number.MAX_VALUE,
+                    size: 0,
+                    counts: 0,
+                    min: 0,
+                    max: Number.MAX_VALUE,
                 },
                 wide: {
-                    size: 0, counts: 0, min: 0, max: Number.MAX_VALUE,
+                    size: 0,
+                    counts: 0,
+                    min: 0,
+                    max: Number.MAX_VALUE,
                 },
             },
         };
@@ -283,7 +295,7 @@ class NewCodabarReader extends BarcodeReader {
             end,
             startInfo: start,
             decodedCodes: result,
-            // TODO: Is this required when BarcodeReader already sets the format?
+            // Public decode() must return a complete Barcode even when called directly.
             format: this.FORMAT,
         };
     }

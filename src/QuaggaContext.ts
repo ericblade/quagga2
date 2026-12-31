@@ -1,6 +1,11 @@
 import type ImageWrapper from './common/image_wrapper';
 import type {
-    Barcode, BarcodeReaderConstructor, QuaggaJSConfigObject, QuaggaJSReaderConfig, QuaggaJSCodeResult, XYSize,
+    Barcode,
+    BarcodeReaderConstructor,
+    QuaggaJSConfigObject,
+    QuaggaJSReaderConfig,
+    QuaggaJSCodeResult,
+    XYSize,
 } from '../type-definitions/quagga';
 import type { InputStream } from './input/input_stream/input_stream.d';
 import type { QWorkerThread } from './quagga/qworker';

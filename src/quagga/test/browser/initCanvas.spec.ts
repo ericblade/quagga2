@@ -1,6 +1,9 @@
 import { expect } from 'chai';
 import {
-    describe, it, beforeEach, afterEach,
+    describe,
+    it,
+    beforeEach,
+    afterEach,
 } from 'mocha';
 import InputStream from '../../../input/input_stream/input_stream';
 import { QuaggaContext } from '../../../QuaggaContext';

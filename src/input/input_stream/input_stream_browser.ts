@@ -2,7 +2,12 @@ import { XYSize, Point } from '../../../type-definitions/quagga.d';
 import { createError, ErrorCode } from '../../quagga/Exception';
 import ImageLoader from '../image_loader';
 import type {
-    InputStreamFactory, InputStream, EventHandlerList, ImageFrame, InputStreamConfig, StreamEventArgs,
+    InputStreamFactory,
+    InputStream,
+    EventHandlerList,
+    ImageFrame,
+    InputStreamConfig,
+    StreamEventArgs,
 } from './input_stream.d';
 
 function scaledDimensions(width: number, height: number, size?: number): [number, number] {

@@ -3,7 +3,13 @@ import { expect } from 'chai';
 import sinon from 'sinon';
 import ImageWrapper from '../../common/image_wrapper';
 import {
-    EANReader, EAN8Reader, UPCReader, UPCEReader, PharmacodeReader, Code128Reader, Code39Reader,
+    EANReader,
+    EAN8Reader,
+    UPCReader,
+    UPCEReader,
+    PharmacodeReader,
+    Code128Reader,
+    Code39Reader,
 } from '../../reader';
 import { confirmAdjacentLines } from '../adjacent_line_validation';
 import BarcodeDecoder from '../barcode_decoder';
@@ -321,8 +327,12 @@ describe('Rotated Pharmacode confirmation', () => {
 
         // Rotate the box with the bars. Leave white space at both ends so the
         // reader can find the symbol. Supplying the box bypasses the locator.
-        const box = [[-75, -12], [-75, 12], [75, 12], [75, -12]]
-            .map(([x, y]) => [center + x * cos - y * sin, center + x * sin + y * cos]);
+        const box = [
+            [-75, -12],
+            [-75, 12],
+            [75, 12],
+            [75, -12],
+        ].map(([x, y]) => [center + x * cos - y * sin, center + x * sin + y * cos]);
         const decoder = BarcodeDecoder.create({ readers: ['pharmacode_reader'], debug: {} }, image);
         return decoder.decodeFromBoundingBox(box);
     }

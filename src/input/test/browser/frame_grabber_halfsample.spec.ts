@@ -70,7 +70,10 @@ describe('FrameGrabber Browser inputStream.halfSample', () => {
                     size: 0,
                     halfSample,
                     area: {
-                        top: '10%', left: '5%', right: '5%', bottom: '10%',
+                        top: '10%',
+                        left: '5%',
+                        right: '5%',
+                        bottom: '10%',
                     },
                 },
                 decoder: { readers: ['code_128_reader'] },

@@ -177,7 +177,12 @@ function boxFromPatches(patches) {
         }
     }
 
-    const box = [[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy]];
+    const box = [
+        [minx, miny],
+        [maxx, miny],
+        [maxx, maxy],
+        [minx, maxy],
+    ];
 
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug.boxFromPatches.showTransformedBox) {
         ImageDebug.drawPath(box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, { color: '#ff0000', lineWidth: 2 });
