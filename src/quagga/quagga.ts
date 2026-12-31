@@ -311,9 +311,14 @@ export default class Quagga {
 
     update = (): Promise<void> | void => {
         const { framegrabber, inputImageWrapper, onUIThread } = this.context;
-        if (!framegrabber) return undefined;
+        if (!framegrabber) {
+            throw createError(ErrorCode.NOT_INITIALIZED, 'Frame grabber not initialized');
+        }
+        // A worker uses its own pixels and does not need the local image buffer.
         if (onUIThread && QWorkers.updateWorkers(framegrabber)) return undefined;
-        if (!inputImageWrapper) return undefined;
+        if (!inputImageWrapper) {
+            throw createError(ErrorCode.NOT_INITIALIZED, 'Image buffer not initialized');
+        }
         framegrabber.attachData(inputImageWrapper.data);
         const grabbed = framegrabber.grab();
         return grabbed || !onUIThread ? this.locateAndDecode() : undefined;

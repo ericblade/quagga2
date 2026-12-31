@@ -4,6 +4,7 @@ import { describe, it, beforeEach } from 'mocha';
 import ImageWrapper from '../../common/image_wrapper';
 import InputStream from '../../input/input_stream/input_stream';
 import QuaggaStatic from '../../quagga';
+import { ErrorCode } from '../Exception';
 import Quagga from '../quagga';
 import type { Box, Line } from '../transform';
 
@@ -32,7 +33,25 @@ describe('src/quagga/quagga.ts', () => {
         it('fails initialization if neither a stream nor pixels are available', () => {
             const scanner = new Quagga();
             scanner.context.config = {};
-            expect(() => scanner.initializeData()).to.throw('Input stream not initialized');
+            expect(() => scanner.initializeData()).to.throw('Input stream not initialized')
+                .with.property('code', ErrorCode.NOT_INITIALIZED);
+        });
+
+        it('reports a missing frame grabber before attempting a scan', () => {
+            const scanner = new Quagga();
+            expect(() => scanner.update()).to.throw('Frame grabber not initialized')
+                .with.property('code', ErrorCode.NOT_INITIALIZED);
+        });
+
+        it('reports a missing local image buffer before grabbing pixels', () => {
+            const scanner = new Quagga();
+            scanner.context.framegrabber = {
+                attachData: () => expect.fail('Unexpected buffer attachment'),
+                getSize: () => ({ x: 320, y: 240 }),
+                grab: () => expect.fail('Unexpected frame grab'),
+            };
+            expect(() => scanner.update()).to.throw('Image buffer not initialized')
+                .with.property('code', ErrorCode.NOT_INITIALIZED);
         });
 
         [true, false].forEach((onUIThread) => {
