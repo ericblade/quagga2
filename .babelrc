@@ -16,6 +16,9 @@
         "add-module-exports"
       ]
     },
+    "coverage": {
+      "plugins": ["istanbul"]
+    },
     "test": {
       "plugins": [
         "add-module-exports",

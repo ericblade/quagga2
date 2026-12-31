@@ -48,6 +48,12 @@ npm run test:parallel
 # Node tests only
 npm run test:node
 
+# Node tests with coverage
+npm run coverage:node
+
+# Cypress tests with coverage, including the examples server
+npm run coverage
+
 # Browser tests only (requires Cypress)
 npm run test:browser-all
 
@@ -85,6 +91,19 @@ npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
 # Specific decoder integration tests
 npx ts-mocha -p test/tsconfig.json test/integration/decoders/ean_8.spec.ts
 ```
+
+**Reading coverage reports**
+
+Open `coverage-node/index.html` for Node or `coverage/index.html` for Cypress.
+Each directory also contains `coverage-summary.json`. In the pull request workflow,
+the Node 24 Ubuntu job uploads these directories as `coverage-node` and
+`coverage-browser`. Download and extract an artifact, then open its `index.html`.
+
+Each report measures the source files loaded by that suite. The browser and Node
+loaders differ, so the totals can differ too. The reports exclude test specs
+and type declarations. We also skip the skeletonizer because coverage counters
+can invalidate its asm.js syntax. The examples and separate bundle smoke test
+use uninstrumented bundles.
 
 **Adding Integration Tests**:
 

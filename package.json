@@ -71,12 +71,13 @@
   "scripts": {
     "check-types": "tsc && tsc -p test/tsconfig.json",
     "precoverage": "npx rimraf .nyc_output coverage",
-    "coverage:node": "// DOES NOT WORK YET // npx cross-env NODE_ENV=test BUILD_ENV=development nyc --no-clean ts-mocha -p test/tsconfig.json src/**/test/node/*.spec.* src/**/test/*.spec.*",
-    "coverage": "npm run cypress:run",
+    "coverage:node": "cross-env NODE_ENV=test BUILD_ENV=development TS_NODE_PROJECT=test/tsconfig.json nyc --temp-dir=.nyc_node --report-dir=coverage-node --instrument=true --source-map=true --require=ts-mocha node node_modules/mocha/bin/_mocha \"src/**/test/node/*.spec.*\" \"src/**/test/*.spec.*\" \"test/integration/**/*.spec.ts\"",
+    "coverage": "npx cross-env BABEL_ENV=coverage npx start-server-and-test server:examples http://localhost:8080 cypress:run",
+    "cypress:coverage": "npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress run --browser electron --env BUILD_ENV=development --config specPattern=\"cypress/e2e/**/!(browser-bundle).cy.ts\"",
     "server:examples": "npx http-server docs/examples -p 8080",
     "cypress:open": "npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress open --env BUILD_ENV=development --browser electron --config specPattern='cypress/e2e/**/!(browser-bundle).cy.ts'",
     "cypress:open:e2e": "npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress open --e2e --env BUILD_ENV=development --config specPattern=\"cypress/e2e/examples.cy.ts\" --browser electron",
-    "cypress:run": "npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress run --env BUILD_ENV=development --config specPattern='cypress/e2e/**/!(browser-bundle).cy.ts'",
+    "cypress:run": "npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress run --browser electron --env BUILD_ENV=development --config specPattern=\"cypress/e2e/**/!(browser-bundle).cy.ts\"",
     "cypress:run:e2e": "npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress run --env BUILD_ENV=development --spec \"cypress/e2e/examples.cy.ts\"",
     "test:e2e": "npx start-server-and-test server:examples http://localhost:8080 cypress:run:e2e",
     "test:e2e:open": "npx start-server-and-test server:examples http://localhost:8080 cypress:open:e2e",
@@ -177,21 +178,20 @@
       "src/**/*.jsx"
     ],
     "exclude": [
-      "**/*.spec.*"
+      "**/*.spec.*",
+      "**/*.d.ts",
+      "src/locator/skeletonizer.js"
     ],
-    "all": true,
+    "all": false,
     "extension": [
       ".js",
       ".jsx",
       ".ts",
       ".tsx"
     ],
-    "require": [
-      "ts-node/register",
-      "babel-register"
-    ],
     "reporter": [
       "text-summary",
+      "json-summary",
       "html"
     ],
     "sourceMap": false,
