@@ -92,10 +92,10 @@ Starts or resumes scanning. Live scanning requires camera permission.
 | Call | Return value | When it completes |
 | --- | --- | --- |
 | `start()` | `void \| Promise<void>` | A live stream starts synchronously. A single update can return a promise for the frame being decoded, or return immediately if there is no frame to process. |
-| `start(config)` | `Promise<void>` | Resolves once initialization succeeds and scanning starts. Rejects on initialization or synchronous startup errors. |
-| `start(config, callback)` | `void` | Calls the callback on startup, passing an error if startup fails. |
+| `start(config)` | `Promise<void>` | Resolves when live scanning starts or a single-frame update finishes. Rejects on initialization, startup, or single-frame decoding errors. |
+| `start(config, callback)` | `void` | Uses the same completion timing as the promise form. Calls the callback once with any error. |
 
-Calling `start()` before initialization completes throws synchronously. Both forms that take a configuration initialize Quagga for you. They report startup and can complete before the first frame finishes decoding. Use [`onDetected`](#quagga-ondetected) to receive successful reads.
+Calling `start()` before initialization completes throws synchronously. Both forms that take a configuration initialize Quagga for you. For image streams they now wait for the first update to finish, including asynchronous decoding. Live streams still report startup immediately without waiting for a detection. Use [`onDetected`](#quagga-ondetected) to receive successful reads.
 
 ### `Quagga.stop()` {#quagga-stop}
 
