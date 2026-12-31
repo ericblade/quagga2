@@ -1,12 +1,72 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import { expect } from 'chai';
 import { describe, it, beforeEach } from 'mocha';
+import ImageWrapper from '../../common/image_wrapper';
 import InputStream from '../../input/input_stream/input_stream';
 import QuaggaStatic from '../../quagga';
 import Quagga from '../quagga';
 import type { Box, Line } from '../transform';
 
 describe('src/quagga/quagga.ts', () => {
+    describe('initialization and frame processing', () => {
+        it('uses supplied pixels without a stream and clones the four corners on each frame', () => {
+            const scanner = new Quagga();
+            scanner.context.config = { locate: false, locator: { patchSize: 'medium', debug: {} } };
+            const image = new ImageWrapper({ x: 320, y: 240, type: 'XYSize' });
+            scanner.initBuffers(image);
+            expect(scanner.context.inputImageWrapper).to.equal(image);
+            const first = scanner.getBoundingBoxes()![0];
+            const second = scanner.getBoundingBoxes()![0];
+            expect(first.map(([x, y]) => [x, y])).to.deep.equal([
+                [0, 0],
+                [0, 240],
+                [320, 240],
+                [320, 0],
+            ]);
+            first.forEach((corner, i) => {
+                expect(corner).not.to.equal(second[i]);
+                expect(corner).not.to.equal(scanner.context.boxSize![i]);
+            });
+        });
+
+        it('fails initialization if neither a stream nor pixels are available', () => {
+            const scanner = new Quagga();
+            scanner.context.config = {};
+            expect(() => scanner.initializeData()).to.throw('Input stream not initialized');
+        });
+
+        [true, false].forEach((onUIThread) => {
+            [true, false].forEach((grabbed) => {
+                it(`preserves the update order for onUIThread=${onUIThread} and grab=${grabbed}`, async () => {
+                    const scanner = new Quagga();
+                    const calls: string[] = [];
+                    const image = new ImageWrapper({ x: 320, y: 240, type: 'XYSize' });
+                    scanner.context.inputImageWrapper = image;
+                    scanner.context.onUIThread = onUIThread;
+                    scanner.context.framegrabber = {
+                        attachData(data) {
+                            expect(data).to.equal(image.data);
+                            calls.push('attach');
+                        },
+                        getSize: () => image.size,
+                        grab() {
+                            calls.push('grab');
+                            return grabbed;
+                        },
+                    };
+                    scanner.locateAndDecode = () => {
+                        calls.push('decode');
+                        return Promise.resolve();
+                    };
+                    await scanner.update();
+                    const expected = ['attach', 'grab'];
+                    if (!onUIThread || grabbed) expected.push('decode');
+                    expect(calls).to.deep.equal(expected);
+                });
+            });
+        });
+    });
+
     describe('transformResult', () => {
         let quagga: Quagga;
 

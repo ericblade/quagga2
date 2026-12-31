@@ -24,14 +24,13 @@ export default class Quagga {
         if (!this.context.config) {
             return;
         }
-        const buffers = _initBuffers(
+        const { inputImageWrapper, boxSize } = _initBuffers(
             this.context.inputStream,
             imageWrapper,
             this.context.config.locator,
         );
-        if (!buffers) return;
-        this.context.inputImageWrapper = buffers.inputImageWrapper;
-        this.context.boxSize = buffers.boxSize;
+        this.context.inputImageWrapper = inputImageWrapper;
+        this.context.boxSize = boxSize;
     }
 
     initializeData(imageWrapper?: ImageWrapper): void {
@@ -129,7 +128,7 @@ export default class Quagga {
         }
         const { video, inputStream } = setupInputStream(inputType, viewport, InputStream);
 
-        const onInputError = (err: unknown) => {
+        const onImageError = (err: unknown) => {
             if (err instanceof Error) {
                 callback(err);
                 return;
@@ -140,12 +139,12 @@ export default class Quagga {
         if (inputType === 'LiveStream' && video && inputStream) {
             CameraAccess.request(video, constraints)
                 .then(() => inputStream.trigger('canrecord'))
-                .catch(onInputError);
+                .catch(callback);
         }
 
         if (inputStream) {
             inputStream.setAttribute('preload', 'auto');
-            inputStream.setInputStream(this.context.config.inputStream).catch(onInputError);
+            inputStream.setInputStream(this.context.config.inputStream)?.catch(onImageError);
             inputStream.addEventListener('canrecord', this.canRecord.bind(undefined, callback));
         }
 
@@ -155,7 +154,14 @@ export default class Quagga {
     getBoundingBoxes(groups?: LocatorPatch[][]): Box[] | null {
         if (this.context.config?.locate) return BarcodeLocator.locate(groups);
         const { boxSize } = this.context;
-        return boxSize ? [boxSize.map((corner) => vec2.clone(corner))] : null;
+        if (!boxSize) return null;
+        // Decoding may transform the corners. Keep the original box for the next frame.
+        return [[
+            vec2.clone(boxSize[0]),
+            vec2.clone(boxSize[1]),
+            vec2.clone(boxSize[2]),
+            vec2.clone(boxSize[3]),
+        ]];
     }
 
     transformResult(result: ScanResult, transformedBoxes = new Set<Box>()): void {
@@ -198,7 +204,8 @@ export default class Quagga {
         if (!imageData || !resultCollector || !inputStream) return;
 
         if (result.barcodes) {
-            result.barcodes.forEach((barcode) => this.addResult(barcode, imageData));
+            result.barcodes.filter((barcode) => barcode.codeResult)
+                .forEach((barcode) => this.addResult(barcode, imageData));
         } else if (result.codeResult) {
             const size = inputStream.sampleScale === 2 && framegrabber
                 ? framegrabber.getSize() : inputStream.getCanvasSize();
