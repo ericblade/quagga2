@@ -1,7 +1,7 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
-import { enumerateDevices, getUserMedia } from '../../mediaDevices';
+import { describe, it } from 'mocha';
 import Exception from '../../../quagga/Exception';
+import { enumerateDevices, getUserMedia } from '../../mediaDevices';
 
 describe('mediaDevices (node)', () => {
     it('enumerateDevices rejects', async () => {
@@ -33,10 +33,10 @@ describe('mediaDevices (node)', () => {
             expect.fail('Should have thrown');
         } catch (err: unknown) {
             const json = JSON.stringify(err);
-            const parsed = JSON.parse(json);
-            expect(parsed.message).to.include('enumerateDevices is not defined');
-            expect(parsed.message).to.include('iOS');
-            expect(parsed.code).to.equal(-1);
+            const parsed: unknown = JSON.parse(json);
+            expect(parsed).to.have.property('message').that.includes('enumerateDevices is not defined');
+            expect(parsed).to.have.property('message').that.includes('iOS');
+            expect(parsed).to.have.property('code', -1);
         }
     });
     it('getUserMedia error includes helpful description when serialized', async () => {
@@ -46,10 +46,10 @@ describe('mediaDevices (node)', () => {
             expect.fail('Should have thrown');
         } catch (err: unknown) {
             const json = JSON.stringify(err);
-            const parsed = JSON.parse(json);
-            expect(parsed.message).to.include('getUserMedia is not defined');
-            expect(parsed.message).to.include('iOS');
-            expect(parsed.code).to.equal(-1);
+            const parsed: unknown = JSON.parse(json);
+            expect(parsed).to.have.property('message').that.includes('getUserMedia is not defined');
+            expect(parsed).to.have.property('message').that.includes('iOS');
+            expect(parsed).to.have.property('code', -1);
         }
     });
 });

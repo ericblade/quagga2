@@ -1,16 +1,122 @@
+import { expect } from 'chai';
+import sinon from 'sinon';
+import BarcodeLocator from '../../src/locator/barcode_locator';
 import Quagga from '../../src/quagga';
+import BarcodeReader from '../../src/reader/barcode_reader';
 import TestExternalCode128Reader from '../../src/reader/test_external_code_128_reader';
 import { runDecoderTestBothHalfSample, generateConfig } from './helpers';
 
+describe('Whole-image reader fallback', () => {
+    const readImage = sinon.stub();
+    const readSecondImage = sinon.stub();
+    const readerName = 'external_image_reader';
+    const secondName = 'second_image_reader';
+    const imageReaders = [{ format: readerName, config: {} }, { format: secondName, config: {} }];
+    const src = (typeof window === 'undefined' ? '' : '/') + 'test/fixtures/code_39/image-010.jpg';
+
+    class ImageReader extends BarcodeReader {
+        decodeImage = readImage;
+
+        decode() {
+            return null;
+        }
+    }
+
+    class SecondImageReader extends ImageReader {
+        decodeImage = readSecondImage;
+    }
+
+    before(() => {
+        Quagga.registerReader(readerName, ImageReader);
+        Quagga.registerReader(secondName, SecondImageReader);
+    });
+    beforeEach(() => {
+        readImage.reset();
+        readSecondImage.reset();
+        readSecondImage.resolves(null);
+        readImage.resolves({ codeResult: { code: 'image', format: 'test' } });
+    });
+
+    for (const locate of [true, false]) {
+        it(`awaits the image reader once after a scan-line miss with locate=${locate}`, async () => {
+            const result = await Quagga.decodeSingle({
+                src, locate, numOfWorkers: 0, decoder: { readers: imageReaders },
+            });
+            expect(readImage.calledOnce).to.equal(true);
+            expect(readSecondImage.called).to.equal(false);
+            expect(readImage.firstCall.args[0].data.length).to.be.greaterThan(0);
+            expect(result?.codeResult?.code).to.equal('image');
+            expect(result?.boxes).to.have.length.greaterThan(0);
+        });
+    }
+
+    it('still tries image decoding when scan-line processing is disabled', async () => {
+        const result = await Quagga.decodeSingle({
+            src, locate: false, numOfWorkers: 0,
+            decoder: { readers: [{ format: readerName, config: {} }], scanlineProcessors: [] },
+        });
+        expect(readImage.calledOnce).to.equal(true);
+        expect(result?.codeResult?.code).to.equal('image');
+    });
+
+    it('keeps a successful scan-line result without calling the image reader', async () => {
+        const result = await Quagga.decodeSingle({
+            src, locate: true, numOfWorkers: 0, decoder: { readers: [{ format: readerName, config: {} }, 'code_39_reader'] },
+        });
+        expect(result?.codeResult?.code).to.equal('CODE39');
+        expect(readImage.called).to.equal(false);
+    });
+
+    it('collects all image matches after a scan-line hit in multiple mode, including duplicates', async () => {
+        const duplicate = { codeResult: { code: 'CODE39', format: 'code_39' } };
+        const other = { codeResult: { code: 'second', format: 'test' } };
+        readSecondImage.resolves({ barcodes: [duplicate, other] });
+        const results = await Quagga.decodeSingle({
+            src, locate: true, numOfWorkers: 0,
+            decoder: { multiple: true, readers: [...imageReaders, 'code_39_reader'] },
+        });
+        expect(readImage.calledOnce).to.equal(true);
+        expect(readSecondImage.calledOnce).to.equal(true);
+        expect(readSecondImage.calledAfter(readImage)).to.equal(true);
+        expect(Array.isArray(results)).to.equal(true);
+        expect(results[0].codeResult.code).to.equal('CODE39');
+        expect(results.slice(-3)).to.deep.equal([{ codeResult: { code: 'image', format: 'test' } }, duplicate, other]);
+    });
+
+    it('keeps the missed box and continues past an unsuccessful image reader in multiple mode', async () => {
+        readImage.resolves(null);
+        const hit = { codeResult: { code: 'second', format: 'test' } };
+        readSecondImage.resolves(hit);
+        const results = await Quagga.decodeSingle({
+            src, locate: false, numOfWorkers: 0, decoder: { multiple: true, readers: imageReaders },
+        });
+        expect(results).to.have.length(2);
+        expect(results[0]).to.have.keys('box');
+        expect(results[1]).to.deep.equal(hit);
+    });
+
+    it('returns only image matches when the locator finds no boxes in multiple mode', async () => {
+        const locate = sinon.stub(BarcodeLocator, 'locate').returns(null);
+        try {
+            const results = await Quagga.decodeSingle({
+                src, locate: true, numOfWorkers: 0, decoder: { multiple: true, readers: imageReaders },
+            });
+            expect(results).to.deep.equal([{ codeResult: { code: 'image', format: 'test' } }]);
+            expect(readSecondImage.calledOnce).to.equal(true);
+        } finally {
+            locate.restore();
+        }
+    });
+});
+
 describe('External Reader Test, using test external code_128 reader', () => {
     // NOTE: This test demonstrates the external reader plugin API.
-    // There is a known issue where external readers may fail intermittently in TypeScript
-    // test environments. The .allowFail mechanism handles this by skipping failing tests
-    // rather than failing the build. This issue does not occur in production (compiled code).
-    // External readers work correctly in production (compiled code).
+    // We intentionally reuse Code 128 fixtures to check that a reader registered
+    // through Quagga.registerReader decodes them just like the built-in reader.
     describe('works', () => {
+        const readerName = 'external_code_128_reader';
         before(() => {
-            Quagga.registerReader('external_code_128_reader', TestExternalCode128Reader);
+            Quagga.registerReader(readerName, TestExternalCode128Reader);
         });
         // Note: FNC1 characters are represented as ASCII 29 (Group Separator, \x1D or \u001d)
         // These are used in GS1-128 barcodes as field separators
@@ -19,7 +125,7 @@ describe('External Reader Test, using test external code_128 reader', () => {
             { 'name': 'image-001.jpg', 'result': '0001285112001000040801', format: 'code_128' },
             { 'name': 'image-002.jpg', 'result': 'FANAVF14617104', format: 'code_128' },
             { 'name': 'image-003.jpg', 'result': '673023', format: 'code_128' },
-            { 'name': 'image-004.jpg', 'result': '010210150301625334', format: 'code_128', allowFailInNode: true, allowFailInBrowser: true },
+            { 'name': 'image-004.jpg', 'result': '010210150301625334', format: 'code_128' },
             { 'name': 'image-005.jpg', 'result': '419055603900009001012999', format: 'code_128' },
             { 'name': 'image-006.jpg', 'result': '419055603900009001012999', format: 'code_128' },
             // GS1-128 barcode with FNC1 characters as field separators
@@ -27,21 +133,21 @@ describe('External Reader Test, using test external code_128 reader', () => {
             { 'name': 'image-008.jpg', 'result': '1020185021797280784055', format: 'code_128' },
             { 'name': 'image-009.jpg', 'result': '0001285112001000040801', format: 'code_128' },
             { 'name': 'image-010.jpg', 'result': '673023', format: 'code_128' },
-            // TODO: need to implement having different inputStream parameters to be able to
-            // read this one -- it works only with inputStream size set to 1600 presently, but
-            // other samples break at that high a size.
-            // { name: 'image-011.png', result: '33c64780-a9c0-e92a-820c-fae7011c11e2' },
+            {
+                name: 'image-011.png', result: '33c64780-a9c0-e92a-820c-fae7011c11e2', format: 'code_128',
+                settings: () => ({ inputStream: { size: 0 } }),
+            },
         ];
         runDecoderTestBothHalfSample('code_128_external', (halfSample) => generateConfig({
             inputStream: {
-                size: 800,
                 singleChannel: false,
             },
             locator: {
                 halfSample,
             },
             decoder: {
-                readers: ['external_code_128_reader'],
+                // The object form accepts registered names outside the built-in reader union.
+                readers: [{ format: readerName, config: { supplements: [] } }],
             },
         }), externalCode128TestSet, 'code_128'); // Use code_128 fixture path
     });

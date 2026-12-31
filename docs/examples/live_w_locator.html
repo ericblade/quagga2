@@ -30,7 +30,7 @@
             <fieldset class="input-group">
                 <button class="stop">Stop</button>
             </fieldset>
-            <fieldset class="reader-config-group">
+            <fieldset class="reader-config-group" disabled>
                 <label>
                     <span>Barcode-Type</span>
                     <select name="decoder_readers">
@@ -47,6 +47,25 @@
                         <option value="2of5">Standard 2 of 5</option>
                         <option value="code_93">Code 93</option>
                         <option value="pharmacode">Pharmacode</option>
+                    </select>
+                </label>
+                <label>
+                    <span>Scan-line processors</span>
+                    <select name="decoder_scanline-processors"></select>
+                </label>
+                <label>
+                    <span>Scan-line extensions and slices</span>
+                    <select name="decoder_scanline-extensions"></select>
+                </label>
+                <label>
+                    <span>Scan limit (scans/sec)</span>
+                    <select name="frequency">
+                        <option>1</option>
+                        <option>5</option>
+                        <option selected>10</option>
+                        <option>15</option>
+                        <option>30</option>
+                        <option>60</option>
                     </select>
                 </label>
                 <label>
@@ -74,6 +93,10 @@
                     <span>Half-Sample</span>
                     <input type="checkbox" checked="checked" name="locator_half-sample" />
                 </label>
+                <label title="Retry tighter boxes once if Locate is on and no barcode was read">
+                    <span>Refine on miss</span>
+                    <input type="checkbox" name="locator_refine-on-miss" />
+                </label>
                 <label>
                     <span>Locate (barcode finder)</span>
                     <input type="checkbox" checked="checked" name="locate" />
@@ -85,7 +108,7 @@
                 </label>
                 <label style="display: none">
                     <span>Zoom</span>
-                    <select name="settings_zoom"></select>
+                    <input type="range" name="settings_zoom" />
                 </label>
                 <label style="display: none">
                     <span>Torch</span>
@@ -97,6 +120,7 @@
         <ul class="thumbnails"></ul>
         <ul class="collector"></ul>
       </div>
+      <p id="scan-stats"></p>
       <div id="interactive" class="viewport"></div>
     </section>
           <footer>
@@ -111,6 +135,7 @@
     <script src="vendor/jquery-1.9.0.min.js" type="text/javascript"></script>
     <script src="//webrtc.github.io/adapter/adapter-latest.js" type="text/javascript"></script>
     <script src="dist/quagga.min.js" type="text/javascript"></script>
+    <script src="scanline_presets.js" type="text/javascript"></script>
     <script src="live_w_locator.js" type="text/javascript"></script>
   </body>
 </html>

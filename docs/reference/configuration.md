@@ -72,11 +72,15 @@ See [inputStream Configuration](#inputstream-configuration) below for complete d
 
 **Type**: `number` (optional)
 
-**Default**: unlimited (processes as fast as possible, limited by `requestAnimationFrame` which typically matches display refresh rate)
+**Default**: `60` scans per second for live camera input.
 
-**Description**: Maximum scans per second. Controls how often frames are processed.
+Quagga checks the time on each `requestAnimationFrame` callback and scans at
+most once per callback. The display refresh rate and processing time can limit
+throughput. A scan can also reuse a camera frame if the camera is slower.
 
-**Important**: `frequency` specifies a **maximum** rate, not an absolute rate. If the system cannot achieve the requested frequency due to CPU limitations, decoding complexity, or other factors, scans will occur as fast as the system allows. For example, if you set `frequency: 10` but your system can only process 8 scans per second, you will get approximately 8 scans per second.
+Omitting `frequency` or setting it to `0` selects 60. There is no dedicated
+unlimited setting. For benchmarks, choose a value at least as high as the
+display refresh rate. This setting has no effect on `decodeSingle()`.
 
 **Example**:
 
@@ -153,6 +157,7 @@ inputStream: {
     bottom: "0%"
   },
   singleChannel: false,
+  halfSample: false,  // Browser only, affects both localization and decoding
   debug: {
     showImageDetails: false
   }
@@ -386,6 +391,41 @@ area: {
 
 > **Note**: When `locate: false`, the actual adjusted scanning area dimensions (after patch alignment) are available in `result.boxes[0]` within callbacks like `onProcessed`. These dimensions may differ slightly from percentage-based calculations due to rounding to patch size multiples. See [Result Properties](#result-properties) in the API reference for details.
 
+### `inputStream.halfSample` {#inputstream-halfsample}
+
+**Browser only.** Defaults to `false`. Set this to `true` to average each
+2×2 block of canvas pixels into one grayscale pixel before locating and
+decoding barcodes. This reduces the number of pixels in the decoder image
+by a factor of four. Narrow bars or spaces can disappear, so check your
+smallest barcodes before enabling it. Node ignores this option.
+
+```javascript
+const result = await Quagga.decodeSingle({
+  src: 'label.jpg',
+  inputStream: { size: 1280, halfSample: true },
+  locator: { halfSample: false },
+  decoder: { readers: ['ean_reader'] }
+});
+```
+
+The browser applies `inputStream.size` and `inputStream.area` first. Only
+complete 2×2 blocks are read. Alignment to the locator's patch grid can
+trim additional pixels. The displayed canvas keeps its size. Returned
+boxes and scan lines already use canvas coordinates.
+
+The two sampling options are independent. For a 1280×960 canvas before
+cropping or patch alignment, the working dimensions are
+
+| `inputStream.halfSample` | `locator.halfSample` | Locator | Decoder |
+| --- | --- | --- | --- |
+| false | false | 1280×960 | 1280×960 |
+| false | true | 640×480 | 1280×960 |
+| true | false | 640×480 | 640×480 |
+| true | true | 320×240 | 640×480 |
+
+To reduce only the work of finding barcodes, use
+[`locator.halfSample`](#locator-halfsample) and leave input sampling off.
+
 ### `inputStream.singleChannel` {#inputstream-singlechannel}
 
 **Type**: `boolean`
@@ -408,7 +448,17 @@ area: {
 
 **Description**: Scales the input image so that the longest side (width or height) equals this value, maintaining aspect ratio.
 
-**Important**: When using `decodeSingle()`, the default is `size: 800`. This means images are **automatically scaled to 800px** on their longest side (both larger and smaller images are scaled to match this value) unless you explicitly specify a different value. When using `init()`, no default scaling is applied - original dimensions are used unless you specify a size. The `box`, `boxes`, and `line` coordinates in the result are returned in the **scaled coordinate space**, not the original image dimensions. To use the original image size without any scaling, set `inputStream.size` to `0`. See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md) for details on handling scaled coordinates.
+For still images, `decodeSingle()` scales the longest side to 800 pixels by
+default, even if the original image is smaller. Set `inputStream.size: 0` to
+skip this resize in Node and the browser. In the browser,
+`inputStream.halfSample` can still reduce the decoder resolution.
+The scan area can still be smaller because of `inputStream.area` or alignment
+to the locator's patch grid. The separate `locator.halfSample` option still
+controls the resolution used for locating barcodes.
+
+With `init()`, images keep their original scale unless you specify a size.
+See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md)
+for how the processed canvas scale affects `box`, `boxes` and `line`.
 
 **Note on Scaling**: This parameter scales images both up and down. While upscaling typically introduces interpolation artifacts, testing has shown that moderate upscaling can actually **improve** barcode detection accuracy, even with `halfSample:false`. The benefits include:
 
@@ -527,6 +577,8 @@ Controls barcode detection and decoding behavior.
 ```javascript
 decoder: {
   readers: ["code_128_reader"],
+  scanlineProcessors: ["adaptive", "midpoint"],
+  scanlineExtensions: [0.10, 0.35, 0.40],
   debug: {
     drawBoundingBox: false,
     showFrequency: false,
@@ -537,6 +589,38 @@ decoder: {
   multiple: false
 }
 ```
+
+### `decoder.adjacentLineChecks` {#decoder-adjacent-line-checks}
+
+After a reader decodes a scan line, Quagga can ask that same reader to confirm
+the result on nearby parallel lines in the same image. Set an integer from
+`0` to `6`. The original line does not count. For example, `1` requires two
+reads in total. Use `0` to accept a single read.
+
+Quagga uses the first setting supplied in this order, including an explicit `0`:
+
+1. `config.adjacentLineChecks` on the individual reader
+2. `decoder.adjacentLineChecks` for all scan-line readers
+3. The reader's default
+
+| Reader | Default number of additional matches |
+| --- | --- |
+| EAN-13, EAN-8, UPC-A, UPC-E | 1 |
+| Pharmacode | 2 |
+| Other built-in readers | 0 |
+
+Quagga checks up to three lines on each side, starting with the closest pair.
+Matches can come from either side. The decoded value (including any supplement),
+reading direction and start position must agree. EAN and UPC allow a one-sample
+difference in the start position to account for pixel rounding on angled lines.
+
+Quagga stops once enough lines agree. If too few agree, it tries the next reader.
+Higher counts can reject partial reads, but can also miss short or damaged
+barcodes and barcodes near the image edge. Readers that decode a whole image
+through `decodeImage` skip this check.
+
+See [Configure Barcode Readers](../how-to-guides/configure-readers.md#confirm-nearby-lines)
+for an example with different settings for each reader.
 
 ### `decoder.readers` {#decoder-readers}
 
@@ -584,7 +668,160 @@ readers: [
 ]
 ```
 
-**Important**: Readers are processed in the exact order specified. The first reader to successfully decode wins. List most common/expected formats first for better performance and accuracy. See [Reader Priority](readers.md#reader-priority-and-order) for details.
+Quagga tries readers in the specified order within each stage. It tries scan
+lines first and runs whole-image readers if no box yields a confirmed read
+or [multiple mode](#decoder-multiple) is enabled.
+
+### `decoder.scanlineExtensions` {#decoder-scanline-extensions}
+
+The decoder samples pixels along lines crossing each candidate box. You can
+control how far those lines extend beyond the box and how many lines to try.
+The same settings apply to live scanning and `decodeSingle`.
+
+The default `[0.10, 0.35, 0.40]` is equivalent to this configuration.
+
+```javascript
+decoder: {
+  scanlineExtensions: [
+    { extension: 0.10, slices: 16 },
+    { extension: 0.35, slices: 8 },
+    { extension: 0.40, slices: 8 }
+  ]
+}
+```
+
+- **`extension`** is a number from 0 to 1. It specifies the fraction of the
+  original line length to add **at each end**. For a 100-pixel line, `0.10`
+  adds 10 pixels at each end where the image boundaries allow. Quagga clips
+  each scan line to the image, including rotated lines. A full-width horizontal
+  scan already covers the whole row, so a larger extension cannot add pixels.
+- **`slices`** is an optional positive integer. It limits how many lines
+  each processor tries per box for that entry. Quagga starts at the center
+  and alternates between the two sides. Use `1` for the center line alone.
+  Increasing the count places the lines closer together. Quagga skips lines
+  outside the image. A reader may
+  sample additional lines to confirm a result, as Pharmacode does.
+
+You can mix numbers and objects. A number supplies only the extension.
+When `slices` is omitted, the first entry gets 16 lines and later entries
+get 8, regardless of the extension value. For example, `[0.10, { extension:
+0.35, slices: 4 }]` tries up to 16 lines first and 4 on the retry.
+
+By default Quagga tries the next length only if every processor misses every
+box. With `multiple: true`, each box advances independently. A new length
+starts again with the first processor.
+
+A supplied list replaces the defaults. Use `[0.10]` for one length or
+`[0]` to stop at the box edges. An empty list (`[]`) or an invalid entry
+raises a `TypeError` during initialization, even if `scanlineProcessors` is empty.
+
+### `decoder.scanlineProcessors` {#decoder-scanline-processors}
+
+Scanline processors convert grayscale pixel values into binary patterns, which
+barcode readers then attempt to decode. This list sets the order in which
+Quagga tries processors. The default is `["adaptive", "midpoint"]`. A supplied
+list **replaces the entire default list** in the order given.
+Use `["adaptive"]` for one pass per extension.
+
+Set `scanlineProcessors: []` to locate candidate boxes without trying to
+read their scan lines. With only scan-line readers, `locate: true` and `multiple: false`, a frame
+with candidates returns `result.boxes` and no `codeResult`. This is useful
+for drawing an overlay. Leave `scanlineExtensions` at its default.
+
+```javascript
+const result = await Quagga.decodeSingle({
+  src: "label.jpg",
+  locate: true,
+  decoder: { scanlineProcessors: [] }
+});
+const boxes = result?.boxes ?? [];
+```
+
+With `multiple: true`, each undecoded candidate appears as an item with a `box`
+field even when a whole-image reader succeeds. An empty processor list still allows
+[whole-image readers](../how-to-guides/external-readers.md#image-based-readers)
+to run, whether or not localization finds boxes.
+
+When a reader requires [confirmation on nearby lines](#decoder-adjacent-line-checks),
+Quagga uses the same processor and offset for the original line and its neighbors.
+By default, EAN and UPC require one additional match and Pharmacode requires two.
+
+Each entry is a built-in name or a synchronous function. Names work in JSON.
+Unknown names and invalid entries raise a `TypeError` before the camera or
+image stream starts.
+
+- `"adaptive"` adjusts the cutoff along the line to follow local
+  changes in brightness.
+- `"midpoint"` starts halfway between the darkest and lightest samples on
+  each line. Quagga adds the current offset to that midpoint and limits the
+  result to 0–255. Samples at or below the cutoff count as dark. Positive
+  offsets classify more samples as dark and negative offsets classify fewer.
+  The name `"midpoint"` expands to offsets `[0, 48, 64, -24, 16, 88]`. Each offset gets its
+  own pass over the candidate boxes, in order, until a pass finds a code.
+  The final +88 offset can help when faint bars are much lighter than the
+  darkest parts of a label.
+- `"otsu"` counts how often each brightness occurs on the line and chooses
+  a cutoff that best separates the darker and lighter groups. It is opt-in.
+  Check for false positives on your target formats before enabling it.
+
+```javascript
+decoder: {
+  readers: ["ean_reader", "upc_reader"],
+  scanlineProcessors: ["adaptive", "midpoint", "otsu"]
+}
+```
+
+In this example, Quagga tries the readers in order on each line. If the
+adaptive pass finds no code in any box, it tries up to six midpoint passes,
+then Otsu if needed. Retries skip image preparation and localization.
+With `multiple: true`, Quagga runs this sequence separately for each box.
+It stops retrying a box at its first confirmed result.
+
+#### Using functions and factories
+
+`Quagga.ScanlineProcessors.adaptive` and `Quagga.ScanlineProcessors.otsu` are
+ready to use. Call `midpoint(offset)` to create one processor. The offset
+defaults to zero and must be a finite number from −255 to 255. For example,
+this list tries adaptive, the unshifted midpoint, then a cutoff 48 levels higher.
+
+```javascript
+const { adaptive, midpoint } = Quagga.ScanlineProcessors;
+const decoder = {
+  readers: ["code_39_vin_reader"],
+  scanlineProcessors: [adaptive, midpoint(), midpoint(48)]
+};
+```
+
+#### Writing a custom processor
+
+Quagga calls your function synchronously with one object, `{ line, min, max }`.
+`line` contains grayscale samples, and `min` and `max` are the lowest and highest
+brightness values on that line. Return an object whose `line` array contains one binary value per
+sample. Use `0` for a light sample (space) and `1` for a dark sample (bar).
+You can change the input array in place or return a new one.
+The optional `threshold` describes the cutoff you used. Readers may reverse
+the returned array, so avoid sharing it across calls.
+
+```javascript
+function fixedCutoff(threshold) {
+  return ({ line }) => ({
+    line: line.map(pixel => pixel <= threshold ? 1 : 0),
+    threshold
+  });
+}
+
+const decoder = {
+  readers: ["ean_reader"],
+  scanlineProcessors: ["adaptive", fixedCutoff(110), "otsu"]
+};
+```
+
+Choose offsets using representative photos. Check images that should produce
+no code too, since another pass can introduce false positives.
+
+This applies to scan-line readers in continuous scanning and `decodeSingle`.
+The separate [locator threshold](#locator-thresholding) controls the search
+for barcode regions.
 
 ### `decoder.debug` {#decoder-debug}
 
@@ -610,7 +847,15 @@ See [Debug Flags Guide](../how-to-guides/use-debug-flags.md) for details.
 
 **Default**: `false`
 
-**Description**: When `true`, continues decoding after finding a barcode to detect multiple barcodes in a single image.
+When enabled, Quagga gives each candidate box its own scan-line processors,
+extensions and optional refinement. If the first box succeeds on the first
+line, a second box can still succeed on a later processor or a longer line.
+Quagga keeps the first confirmed result for each box.
+
+Quagga then runs every configured whole-image reader once, even if all boxes
+decoded or the locator found none. Matches follow the candidate entries in
+reader order. Quagga keeps duplicate values so your application can decide
+whether two reads represent the same physical label.
 
 **Example**:
 
@@ -621,7 +866,8 @@ decoder: {
 }
 ```
 
-**Result format**: When `true`, the result is an array of result objects:
+The result array can include undecoded boxes. Check for `codeResult` on
+each entry. Whole-image matches may have no `box`.
 
 ```javascript
 Quagga.onDetected(function(results) {
@@ -645,6 +891,7 @@ locator: {
   halfSample: true,
   patchSize: "medium",
   thresholding: "global",
+  refineOnMiss: false,
   debug: {
     showCanvas: false,
     showPatches: false,
@@ -670,7 +917,9 @@ locator: {
 
 **Default**: `true`
 
-**Description**: When `true`, operates on image scaled to half width/height (quarter pixel count).
+When `true`, the locator uses half the decoder image's width and height.
+The decoder retains its input resolution. See the
+[comparison of the two sampling options](#inputstream-halfsample).
 
 **Benefits of `true`** (recommended):
 
@@ -735,6 +984,40 @@ locator: {
 }
 ```
 
+### `locator.refineOnMiss` {#locator-refine-on-miss}
+
+**Type** Boolean. **Default** `false`. Requires `locate: true`.
+
+Enable this when Quagga draws a box around both the barcode and nearby
+printing but cannot read the code. The option works with still images and
+live streams in the browser, and with images in Node.
+
+```js
+Quagga.decodeSingle({
+  src: "label.jpg",
+  locate: true,
+  locator: { refineOnMiss: true },
+  decoder: { readers: ["code_128_reader"] }
+}, result => console.log(result?.codeResult?.code));
+```
+
+Quagga keeps track of which patches formed each box. It tries the usual
+scan lines first. If no code is found, it checks the grayscale
+pixels in those patches for parallel edges. When enough patches agree,
+Quagga fits a new box around them. The decoder gets one more pass over
+changed boxes using the same readers, scan-line settings and image.
+
+- With no boxes, there is nothing to refine. With `locate: false`, the option has no effect.
+- In single mode any confirmed read skips refinement. With `decoder.multiple: true`,
+  Quagga refines only boxes that missed, even if other boxes succeeded.
+  A wrong value accepted by a reader also counts as a success.
+- Only successful retries replace their original boxes in the
+  [result](api.md). Other boxes keep their positions and order.
+  A retry does not generate an extra `onProcessed` event.
+
+See [how the locator selects patches](../explanation/how-barcode-localization-works.md#refining-a-missed-box)
+and [the cost of retries](../how-to-guides/optimize-performance.md#locator-configuration).
+
 ### `locator.thresholding` {#locator-thresholding}
 
 **Type**: `string`
@@ -766,7 +1049,8 @@ at least 40. These settings are fixed in this implementation.
 
 This option changes only the locator's binary image. The decoder samples the
 grayscale input along lines derived from the located boxes and binarizes those
-lines separately. Different boxes can change both correct and incorrect results
+lines separately using [scan-line processors](#decoder-scanline-processors).
+Different boxes can change both correct and incorrect results
 even though the readers are unchanged.
 
 The [thresholding comparison](../examples/locator_thresholding.html) shows the
@@ -1017,12 +1301,10 @@ Quagga.init({
 });
 
 Quagga.onDetected(function(results) {
-  // results is an array when multiple: true
-  console.log(`Found ${results.length} barcodes`);
-  results.forEach(r => {
-    if (r.codeResult) {
-      console.log("Code:", r.codeResult.code);
-    }
+  const matches = results.filter(item => item.codeResult);
+  console.log(`Got ${matches.length} reads, including duplicates`);
+  matches.forEach(item => {
+    console.log("Code:", item.codeResult.code);
   });
 });
 ```

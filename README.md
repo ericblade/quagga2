@@ -1,5 +1,8 @@
 # quagga2
 
+[![Node line coverage](https://img.shields.io/badge/dynamic/json?url=https://ericblade.github.io/quagga2/coverage/node/coverage-summary.json&query=%24.total.lines.pct&suffix=%25&label=Node%20line%20coverage&color=blue)](https://ericblade.github.io/quagga2/coverage/node/)
+[![Browser line coverage](https://img.shields.io/badge/dynamic/json?url=https://ericblade.github.io/quagga2/coverage/browser/coverage-summary.json&query=%24.total.lines.pct&suffix=%25&label=Browser%20line%20coverage&color=blue)](https://ericblade.github.io/quagga2/coverage/browser/)
+
 [![Rolling Versions](https://img.shields.io/badge/Rolling%20Versions-Enabled-brightgreen)](https://rollingversions.com/ericblade/quagga2)
 
 [![Join the chat at https://gitter.im/quaggaJS/Lobby](https://badges.gitter.im/quaggaJS/Lobby.svg)](https://gitter.im/quaggaJS/Lobby?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
@@ -157,7 +160,13 @@ to go. The script exposes the library on the global namespace under `Quagga`.
 <script src="quagga.js"></script>
 ```
 
-You can get the `quagga.js` file in the following ways:
+For a prebuilt browser bundle, open [GitHub Releases](https://github.com/ericblade/quagga2/releases).
+Under **Assets**, download `ericblade-quagga2-<version>.tgz` if available.
+Extract the archive and copy `package/dist/quagga.js` or the smaller
+`package/dist/quagga.min.js` into your site. If you choose the minified
+bundle, use `src="quagga.min.js"` in the script tag above.
+
+You can also get the `quagga.js` file in the following ways:
 
 By [installing the npm module](https://github.com/ericblade/quagga2#npm) and copying the `quagga.js` file from the `dist` folder.
 
@@ -209,9 +218,10 @@ does not make use of this functionality, as QR is not picked up as a barcode in 
 
 ### External Reader Priority
 
-External readers follow the same priority rules as built-in readers. Once registered with
-`Quagga.registerReader()`, an external reader can be placed anywhere in the `readers` array,
-and its position determines when it attempts to decode relative to other readers.
+Quagga tries scan-line readers in `readers` order, including external readers
+registered with `Quagga.registerReader()`. If no scan line succeeds or the
+locator finds no boxes, Quagga tries whole-image readers in the same order.
+With `multiple: true`, it always runs all whole-image readers.
 
 ```javascript
 // Register external reader first
@@ -220,7 +230,7 @@ Quagga.registerReader('my_custom_reader', MyCustomReader);
 // Use in config - position determines priority
 Quagga.init({
     decoder: {
-        // External reader tried first, then built-in readers
+        // Try the external scan-line reader first
         readers: ['my_custom_reader', 'ean_reader', 'code_128_reader']
     }
 });
@@ -252,12 +262,9 @@ it's also possible to use docker-compose:
 
 *Note: when using Docker or docker-compose the build artifacts will end up in `dist/` as usual thanks to the bind-mount.*
 
-This npm script builds a non optimized version `quagga.js` and a minified
-version `quagga.min.js` and places both files in the `dist` folder.
-Additionally, a `quagga.map` source-map is placed alongside these files. This
-file is only valid for the non-uglified version `quagga.js` because the
-minified version is altered after compression and does not align with the map
-file any more.
+`npm run build` creates two browser bundles in `dist/`. The development
+bundle, `quagga.js`, includes an inline source map for debugging.
+The minified bundle, `quagga.min.js`, has no source map.
 
 ## <a name="WorkingWithDev">Working with a development version from another project</a>
 
@@ -389,67 +396,50 @@ number of encoded symbols or bytes. `start` and `end` are positions in the scan
 pattern, not payload lengths.
 
 ```javascript
+// Code 128 image-002.jpg, rounded and abbreviated
 {
   "codeResult": {
-    "code": "FANAVF1461710",  // the decoded code as a string
+    "code": "FANAVF14617104",  // the decoded code as a string
     "format": "code_128", // or code_39, codabar, ean_13, ean_8, upc_a, upc_e
-    "start": 355,
-    "end": 26,
+    "start": 473,
+    "end": 66,
     "codeset": 100,
     "startInfo": {
-      "error": 1.0000000000000002,
+      "error": 0.0718,
       "code": 104,
-      "start": 21,
-      "end": 41
+      "start": 61,
+      "end": 86
     },
     "decodedCodes": [{
       "code": 104,
-      "start": 21,
-      "end": 41
+      "start": 61,
+      "end": 86
     },
+    { "error": 0.0305, "code": 38, "start": 86, "end": 110 },
     // stripped for brevity
     {
-      "error": 0.8888888888888893,
+      "error": 0.1384,
       "code": 106,
-      "start": 328,
-      "end": 350
+      "start": 442,
+      "end": 468
     }],
     "endInfo": {
-      "error": 0.8888888888888893,
+      "error": 0.1384,
       "code": 106,
-      "start": 328,
-      "end": 350
+      "start": 442,
+      "end": 468
     },
     "direction": -1
   },
-  "line": [{
-    "x": 25.97278706156836,
-    "y": 360.5616435369468
-  }, {
-    "x": 401.9220519377024,
-    "y": 70.87524989906444
-  }],
-  "angle": -0.6565217179979483,
-  "pattern": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, /* ... */ 1],
+  "line": [{ "x": 2.30, "y": 482.61 }, { "x": 536.19, "y": 60.79 }],
+  "angle": -0.669,
+  "pattern": [1, 1, 1, /* ... */ 0],
   "box": [
-    [77.4074243622672, 410.9288668804402],
-    [0.050203235235130705, 310.53619724086366],
-    [360.15706727788256, 33.05711026051813],
-    [437.5142884049146, 133.44977990009465]
+    [89.24, 502.32], [3.24, 393.47], [449.25, 41.09], [535.25, 149.93]
   ],
   "boxes": [
-    [
-      [77.4074243622672, 410.9288668804402],
-      [0.050203235235130705, 310.53619724086366],
-      [360.15706727788256, 33.05711026051813],
-      [437.5142884049146, 133.44977990009465]
-    ],
-    [
-      [248.90769330706507, 415.2041489551161],
-      [198.9532321622869, 352.62160512937635],
-      [339.546160777576, 240.3979259789976],
-      [389.5006219223542, 302.98046980473737]
-    ]
+    [[89.24, 502.32], [3.24, 393.47], [449.25, 41.09], [535.25, 149.93]],
+    [[338.37, 579.58], [255.33, 437.91], [391.86, 357.88], [474.90, 499.54]]
   ]
 }
 ```
@@ -507,6 +497,21 @@ Returns the label for the active video track
 
 Returns the MediaStreamTrack for the active video track
 
+## CameraAccess torch and zoom controls
+
+After opening a camera, use these methods to check which controls to show.
+See [Control the camera torch and zoom](docs/how-to-guides/camera-settings.md)
+for a toggle, a zoom slider and platform notes.
+
+| Method | Result |
+| --- | --- |
+| `hasTorch()` | Whether the camera can switch the torch on and off |
+| `getTorch()` | `true` for on, `false` for off, or `null` for unknown |
+| `hasZoom()` | Whether zoom is adjustable |
+| `getZoomRange()` | Minimum, maximum and optional step, or `null` |
+| `getZoom()` | Current zoom level, or `null` for unknown |
+| `setZoom(zoom)` | A promise for the requested zoom change |
+
 ## CameraAccess.disableTorch()
 
 Turns off Torch. (Camera Flash)  Resolves when complete, throws on error.  Does not work on iOS devices of at least version 16.4 and earlier.  May or may not work on later versions.
@@ -554,6 +559,10 @@ time.
 ### inputStream
 
 The `inputStream` property defines the sources of images/videos within QuaggaJS.
+
+In the browser, [`inputStream.halfSample`](docs/reference/configuration.md#inputstream-halfsample)
+averages each 2×2 block into one pixel for both localization and decoding.
+It defaults to `false`. Use `locator.halfSample` alone to keep full detail for decoding.
 
 ```javascript
 {
@@ -615,26 +624,46 @@ scans per second, you will get approximately 8 scans per second.
 
 ### decoder
 
-QuaggaJS usually runs in a two-stage manner (`locate` is set to `true`) where,
-after the barcode is located, the decoding process starts. Decoding is the
-process of converting the bars into their true meaning. Most of the configuration
-options within the `decoder` are for debugging/visualization purposes only.
+When `locate` is `true`, QuaggaJS first locates regions that might contain a barcode.
+Scanline processors convert grayscale pixel values into binary patterns, which
+barcode readers then attempt to decode.
 
 ```javascript
 {
   readers: [
     'code_128_reader'
   ],
+  scanlineProcessors: ['adaptive', 'midpoint'],
+  scanlineExtensions: [0.10, 0.35, 0.40],
   debug: {
       drawBoundingBox: false,
       showFrequency: false,
       drawScanline: false,
       showPattern: false,
       printReaderInfo: false // logs reader registration and initialization to console
-  }
+  },
   multiple: false
 }
 ```
+
+[`decoder.scanlineProcessors`](docs/reference/configuration.md#decoder-scanline-processors)
+sets the order in which Quagga tries processors. If the readers find no code
+on the adaptive pass, Quagga retries the same regions with midpoint offsets
+`[0, 48, 64, -24, 16, 88]` in order. With `multiple: true`, each box gets
+its own retries until it succeeds or runs out of passes.
+
+[`decoder.scanlineExtensions`](docs/reference/configuration.md#decoder-scanline-extensions)
+controls how far each scan line extends beyond the candidate box and how
+many lines to try. After exhausting the processors, Quagga tries the next
+length without repeating localization.
+
+Each list replaces its defaults in full. For the previous single pass, set
+`scanlineProcessors: ['adaptive']` and `scanlineExtensions: [0.10]`.
+Use `scanlineProcessors: []` to skip scan-line decoding. To try adaptive, then the
+unshifted midpoint, then a cutoff 48 grayscale levels higher, use
+`['adaptive', midpoint(), midpoint(48)]` with
+`const { midpoint } = Quagga.ScanlineProcessors`. You can also supply your own
+synchronous function that returns `{ line, threshold }` for each grayscale line.
 
 The most important property is `readers` which takes an array of types of
 barcodes which should be decoded during the session. Possible values are:
@@ -661,8 +690,8 @@ the correct type (EAN-13 vs. UPC-A).
 
 #### Reader Priority and Order
 
-**Readers are processed in the exact order they appear in the `readers` array.**
-The first reader to successfully decode the barcode wins. This allows you to
+**Quagga follows the `readers` order within each stage, trying scan lines before whole-image decoding.**
+The first reader whose result passes any required [scan-line confirmation](docs/reference/configuration.md#decoder-adjacent-line-checks) wins. This allows you to
 prioritize certain formats over others when multiple formats might match the
 same barcode pattern.
 
@@ -679,11 +708,11 @@ This is particularly important when dealing with barcode formats that share
 similar patterns (like EAN-13 and UPC-A/UPC-E), where incorrect matches might
 occur if the wrong reader attempts to decode first.
 
-The `multiple` property tells the decoder if it should continue decoding after
-finding a valid barcode.  If multiple is set to `true`, the results will be
-returned as an array of result objects.  Each object in the array will have a
-`box`, and may have a `codeResult` depending on the success of decoding the
-individual box.
+With [`decoder.multiple: true`](docs/reference/configuration.md#decoder-multiple),
+Quagga returns one entry per candidate box, followed by matches from whole-image
+readers. Check `item.codeResult` before using a value. An undecoded candidate
+has only a `box`, and an image reader can return a code without a box.
+Quagga keeps duplicate reads.
 
 The remaining properties `drawBoundingBox`, `showFrequency`, `drawScanline` and
 `showPattern` are mostly of interest during debugging and visualization.
@@ -724,14 +753,16 @@ It controls the behavior of the localization-process and needs to be adjusted
 for each specific use-case. The default settings are simply a combination of
 values which worked best during development.
 
-The `halfSample`, `patchSize`, and `thresholding` properties control localization;
-the `debug` options are only needed for development and debugging.
+The `halfSample`, `patchSize`, and `thresholding` properties control the initial search.
+[`refineOnMiss`](docs/reference/configuration.md#locator-refine-on-miss) lets Quagga retry missed boxes once if refinement changes their outlines.
+The `debug` options are only needed for development and debugging.
 
 ```javascript
 {
   halfSample: true,
   patchSize: "medium", // x-small, small, medium, large, x-large
   thresholding: "global", // global, patch
+  refineOnMiss: false,
   debug: {
     showCanvas: false,
     showPatches: false,
@@ -875,7 +906,12 @@ To find out more about this feature [read on](https://www.oberhofer.co/mediastre
 
 ### Handling false positives
 
-Most readers provide an error object that describes the confidence of the reader in it's accuracy.  There are strategies you can implement in your application to improve what your application accepts as acceptable input from the barcode scanner, [in this thread](https://github.com/serratus/quaggaJS/issues/237).
+Some readers report a pattern-matching `error` on entries in
+`result.codeResult.decodedCodes`. Lower values mean the measured bar and space
+widths fit the chosen pattern more closely. Even a close match can give the
+wrong code. See [which readers provide scores](https://ericblade.github.io/quagga2/reference/api.html#pattern-error)
+and [how to check them in your application](https://ericblade.github.io/quagga2/how-to-guides/handle-difficult-barcodes.html#check-pattern-errors).
+The [community discussion](https://github.com/serratus/quaggaJS/issues/237) covers additional strategies.
 
 If you choose to explore check-digit validation, you might find [barcode-validator](https://github.com/ericblade/barcode-validator) a useful library.
 

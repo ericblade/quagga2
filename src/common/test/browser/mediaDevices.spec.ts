@@ -1,19 +1,21 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import { enumerateDevices, getUserMedia } from '../../mediaDevices';
 
 describe('mediaDevices (browser)', () => {
     describe('enumerateDevices', () => {
         it('rejects with an error if enumerateDevices is not supported in browser version', async () => {
-            const origEnumerateDevices = navigator.mediaDevices.enumerateDevices;
-            (navigator.mediaDevices as any).enumerateDevices = undefined;
+            const devices: Partial<MediaDevices> = navigator.mediaDevices;
+            const origEnumerateDevices = devices.enumerateDevices;
+            devices.enumerateDevices = undefined;
             try {
-                await enumerateDevices();
-                expect.fail('Should have thrown due to missing enumerateDevices');
-            } catch (err) {
-                expect(err).to.exist;
+                await enumerateDevices().then(
+                    () => expect.fail('Expected enumerateDevices to reject'),
+                    (err: unknown) => expect(err).to.have.property('message')
+                        .that.includes('enumerateDevices is not defined'),
+                );
             } finally {
-                (navigator.mediaDevices as any).enumerateDevices = origEnumerateDevices;
+                devices.enumerateDevices = origEnumerateDevices;
             }
         });
         it('returns a Promise', () => {
@@ -27,15 +29,17 @@ describe('mediaDevices (browser)', () => {
     });
     describe('getUserMedia', () => {
         it('rejects with an error if getUserMedia is not supported', async () => {
-            const origGetUserMedia = navigator.mediaDevices.getUserMedia;
-            (navigator.mediaDevices as any).getUserMedia = undefined;
+            const devices: Partial<MediaDevices> = navigator.mediaDevices;
+            const origGetUserMedia = devices.getUserMedia;
+            devices.getUserMedia = undefined;
             try {
-                await getUserMedia({});
-                expect.fail('Should have thrown due to missing getUserMedia');
-            } catch (err) {
-                expect(err).to.exist;
+                await getUserMedia({}).then(
+                    () => expect.fail('Expected getUserMedia to reject'),
+                    (err: unknown) => expect(err).to.have.property('message')
+                        .that.includes('getUserMedia is not defined'),
+                );
             } finally {
-                (navigator.mediaDevices as any).getUserMedia = origGetUserMedia;
+                devices.getUserMedia = origGetUserMedia;
             }
         });
         it('returns a Promise', () => {

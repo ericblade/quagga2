@@ -34,9 +34,9 @@ Build custom barcode decoder plugins to support additional formats.
 
 Choose between front/back cameras on mobile devices or select from multiple USB cameras.
 
-### [Adjust Camera Settings](camera-settings.md) *(Coming Soon)*
+### [Control the Camera Torch and Zoom](camera-settings.md)
 
-Control focus, zoom, flash/torch, and other camera parameters.
+Check camera capabilities, toggle the light and set up a zoom slider for live scanning.
 
 ## Drawing & Visualization
 

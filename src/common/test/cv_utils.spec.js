@@ -1,7 +1,6 @@
-
-const { describe, it, beforeEach } = require('mocha');
-const { expect } = require('chai');
-const {
+import { expect } from 'chai';
+import { describe, it, beforeEach } from 'mocha';
+import {
     imageRef,
     calculatePatchSize,
     _parseCSSDimensionValues,
@@ -31,8 +30,7 @@ const {
     DILATE,
     ERODE,
     otsuThresholdFromHistogram,
-    axialMean,
-} = require('../cv_utils');
+} from '../cv_utils';
 
 describe('CV Utils', () => {
     describe('imageRef', () => {
@@ -147,13 +145,13 @@ describe('CV Utils', () => {
         it('should always return a valid object, never null', () => {
             // Test various edge cases to ensure we always get a valid return
             const testCases = [
-                { x: 7, y: 11 },    // small primes
-                { x: 1, y: 1 },     // minimum size
-                { x: 0, y: 0 },     // zero size
-                { x: 13, y: 17 },   // larger primes
+                { x: 7, y: 11 }, // small primes
+                { x: 1, y: 1 }, // minimum size
+                { x: 0, y: 0 }, // zero size
+                { x: 13, y: 17 }, // larger primes
             ];
 
-            testCases.forEach(size => {
+            testCases.forEach((size) => {
                 const patchSize = calculatePatchSize('medium', size);
                 expect(patchSize).to.be.an('object');
                 expect(patchSize).to.have.property('x').that.is.a('number');
@@ -544,7 +542,9 @@ describe('CV Utils', () => {
     describe('otsuThresholdFromHistogram', () => {
         // The per-split computation determineOtsuThreshold used before.
         function reference(hist) {
-            const sum = (a, b, f) => { let s = 0; for (let i = a; i <= b; i++) s += f(i); return s; };
+            const sum = (a, b, f) => {
+                let s = 0; for (let i = a; i <= b; i++) s += f(i); return s;
+            };
             const vet = [0];
             const max = hist.length - 1;
             for (let k = 1; k < max; k++) {
@@ -552,7 +552,7 @@ describe('CV Utils', () => {
                 const p2 = sum(k + 1, max, (i) => hist[i]);
                 const p12 = p1 * p2 || 1;
                 const m12 = sum(0, k, (i) => i * hist[i]) * p2 - sum(k + 1, max, (i) => i * hist[i]) * p1;
-                vet[k] = m12 * m12 / p12;
+                vet[k] = (m12 * m12) / p12;
             }
             return vet.indexOf(Math.max(...vet));
         }
@@ -576,7 +576,9 @@ describe('CV Utils', () => {
 
         it('should match the per-split computation', () => {
             let seed = 1;
-            const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+            const random = () => {
+                seed = (seed * 16807) % 2147483647; return seed / 2147483647;
+            };
             for (let n = 0; n < 200; n++) {
                 const hist = new Int32Array(256);
                 const peaks = 1 + Math.floor(random() * 3);
@@ -847,10 +849,30 @@ describe('CV Utils', () => {
     describe('cluster', () => {
         it('should cluster points based on threshold', () => {
             const points = [
-                { x: 10, y: 10, rad: 1.0, vec: [10, 10] },
-                { x: 11, y: 10, rad: 1.1, vec: [11, 10] },
-                { x: 50, y: 50, rad: 1.0, vec: [50, 50] },
-                { x: 51, y: 50, rad: 1.1, vec: [51, 50] },
+                {
+                    x: 10,
+                    y: 10,
+                    rad: 1.0,
+                    vec: [10, 10],
+                },
+                {
+                    x: 11,
+                    y: 10,
+                    rad: 1.1,
+                    vec: [11, 10],
+                },
+                {
+                    x: 50,
+                    y: 50,
+                    rad: 1.0,
+                    vec: [50, 50],
+                },
+                {
+                    x: 51,
+                    y: 50,
+                    rad: 1.1,
+                    vec: [51, 50],
+                },
             ];
             const clusters = cluster(points, 0.5, 'rad');
             expect(clusters).to.be.an('array');
@@ -859,32 +881,21 @@ describe('CV Utils', () => {
 
         it('should use "rad" as default property', () => {
             const points = [
-                { x: 10, y: 10, rad: 1.0, vec: [10, 10] },
-                { x: 10, y: 10, rad: 1.05, vec: [10, 10] },
+                {
+                    x: 10,
+                    y: 10,
+                    rad: 1.0,
+                    vec: [10, 10],
+                },
+                {
+                    x: 10,
+                    y: 10,
+                    rad: 1.05,
+                    vec: [10, 10],
+                },
             ];
             const clusters = cluster(points, 0.1);
             expect(clusters).to.be.an('array');
-        });
-    });
-
-    describe('axialMean', () => {
-        const deg = (d) => (d * Math.PI) / 180;
-
-        it('should average angles away from the wrap like a plain mean', () => {
-            expect(axialMean([deg(80), deg(100)])).to.be.closeTo(deg(90), 1e-9);
-            expect(axialMean([deg(30), deg(40), deg(50)])).to.be.closeTo(deg(40), 1e-9);
-        });
-
-        it('should average near-horizontal angles across the 0/PI wrap', () => {
-            // A plain mean of 2° and 178° is 90°, perpendicular to both bars.
-            expect(axialMean([deg(2), deg(178)])).to.be.closeTo(0, 1e-9);
-            expect(axialMean([deg(176), deg(2)])).to.be.closeTo(deg(179), 1e-9);
-        });
-
-        it('should return a single angle unchanged', () => {
-            for (let d = 0; d < 180; d += 7) {
-                expect(axialMean([deg(d)])).to.be.closeTo(deg(d), 1e-9);
-            }
         });
     });
 
@@ -1127,7 +1138,7 @@ describe('CV Utils', () => {
         it('should treat transparent pixels as white regardless of RGB values', () => {
             // Transparent black (0,0,0,0) should be treated as white
             const imageData = new Uint8Array([
-                0, 0, 0, 0,  // transparent black
+                0, 0, 0, 0, // transparent black
             ]);
             const outArray = new Uint8Array(1);
             computeGray(imageData, outArray);
@@ -1140,7 +1151,7 @@ describe('CV Utils', () => {
         it('should handle transparent white as white', () => {
             // Transparent white (255,255,255,0) should still be white
             const imageData = new Uint8Array([
-                255, 255, 255, 0,  // transparent white
+                255, 255, 255, 0, // transparent white
             ]);
             const outArray = new Uint8Array(1);
             computeGray(imageData, outArray);
@@ -1153,7 +1164,7 @@ describe('CV Utils', () => {
         it('should handle semi-transparent pixels by their RGB value', () => {
             // Semi-transparent red (255,0,0,128) should use RGB red luminance
             const imageData = new Uint8Array([
-                255, 0, 0, 128,  // semi-transparent red
+                255, 0, 0, 128, // semi-transparent red
             ]);
             const outArray = new Uint8Array(1);
             computeGray(imageData, outArray);
@@ -1166,9 +1177,9 @@ describe('CV Utils', () => {
         it('should handle fully opaque pixels with various alpha values', () => {
             // Same RGB but different alpha should produce same grayscale output (if not alpha=0)
             const imageData = new Uint8Array([
-                255, 0, 0, 255,  // fully opaque red
-                255, 0, 0, 128,  // semi-transparent red
-                255, 0, 0, 1,    // barely opaque red
+                255, 0, 0, 255, // fully opaque red
+                255, 0, 0, 128, // semi-transparent red
+                255, 0, 0, 1, // barely opaque red
             ]);
             const outArray = new Uint8Array(3);
             computeGray(imageData, outArray);
@@ -1185,24 +1196,24 @@ describe('CV Utils', () => {
         it('should handle PNG with transparent background and opaque content', () => {
             // Simulating a PNG: transparent areas + opaque black text
             const imageData = new Uint8Array([
-                0, 0, 0, 0,      // transparent (background)
-                0, 0, 0, 255,    // opaque black (text)
+                0, 0, 0, 0, // transparent (background)
+                0, 0, 0, 255, // opaque black (text)
                 255, 255, 255, 0, // transparent white (background)
-                0, 0, 0, 255,    // opaque black (text)
+                0, 0, 0, 255, // opaque black (text)
             ]);
             const outArray = new Uint8Array(4);
             computeGray(imageData, outArray);
             // All transparent areas (alpha=0) should become white (255) in grayscale output
             // All opaque areas should use their RGB values
-            expect(outArray[0]).to.equal(255);    // transparent black -> white
-            expect(outArray[1]).to.equal(0);      // opaque black -> black
-            expect(outArray[2]).to.equal(255);    // transparent white -> white
-            expect(outArray[3]).to.equal(0);      // opaque black -> black
+            expect(outArray[0]).to.equal(255); // transparent black -> white
+            expect(outArray[1]).to.equal(0); // opaque black -> black
+            expect(outArray[2]).to.equal(255); // transparent white -> white
+            expect(outArray[3]).to.equal(0); // opaque black -> black
             // Alpha channels should NOT be modified (imageData not used after computeGray)
-            expect(imageData[3]).to.equal(0);     // first pixel alpha (unchanged)
-            expect(imageData[7]).to.equal(255);   // second pixel alpha (unchanged)
-            expect(imageData[11]).to.equal(0);    // third pixel alpha (unchanged)
-            expect(imageData[15]).to.equal(255);  // fourth pixel alpha (unchanged)
+            expect(imageData[3]).to.equal(0); // first pixel alpha (unchanged)
+            expect(imageData[7]).to.equal(255); // second pixel alpha (unchanged)
+            expect(imageData[11]).to.equal(0); // third pixel alpha (unchanged)
+            expect(imageData[15]).to.equal(255); // fourth pixel alpha (unchanged)
         });
     });
 
@@ -1219,7 +1230,17 @@ describe('CV Utils', () => {
             grayAndHalfSampleFromCanvasData(canvasData, size, outArray);
             expect(outArray).to.be.an.instanceof(Uint8Array);
             expect(outArray.length).to.equal(2);
-            expect(outArray[0]).to.be.within(0, 255);
+            expect(Array.from(outArray)).to.deep.equal([125, 225]);
+        });
+
+        it('averages RGB brightness and treats transparent pixels as white', () => {
+            const pixels = new Uint8Array([
+                255, 0, 0, 255, 0, 255, 0, 255,
+                0, 0, 255, 255, 0, 0, 0, 0,
+            ]);
+            const out = new Uint8Array(1);
+            grayAndHalfSampleFromCanvasData(pixels, { x: 2, y: 2 }, out);
+            expect(out[0]).to.equal(127);
         });
     });
 

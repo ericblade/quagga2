@@ -1,10 +1,15 @@
 import { type XYSize } from '../../type-definitions/quagga.d';
 
 interface AreaRect {
+    height: number;
+    width: number;
     x: number;
     y: number;
-    width: number;
-    height: number;
+}
+
+// A blank edge, like an omitted edge, leaves that side of the canvas uncropped.
+function edgeFraction(edge?: string): number {
+    return edge ? parseInt(edge, 10) / 100 : 0;
 }
 
 /**
@@ -17,22 +22,27 @@ interface AreaRect {
  */
 export function calculateAreaRect(
     canvasSize: XYSize,
-    area: { top?: string; right?: string; bottom?: string; left?: string },
+    area: { bottom?: string; left?: string, right?: string; top?: string; },
 ): AreaRect {
     const canvasWidth = canvasSize.x;
     const canvasHeight = canvasSize.y;
 
-    const top = parseInt(area.top || '0', 10) / 100;
-    const right = parseInt(area.right || '0', 10) / 100;
-    const bottom = parseInt(area.bottom || '0', 10) / 100;
-    const left = parseInt(area.left || '0', 10) / 100;
+    const top = edgeFraction(area.top);
+    const right = edgeFraction(area.right);
+    const bottom = edgeFraction(area.bottom);
+    const left = edgeFraction(area.left);
 
     const x = canvasWidth * left;
     const y = canvasHeight * top;
     const width = canvasWidth - canvasWidth * right - x;
     const height = canvasHeight - canvasHeight * bottom - y;
 
-    return { x, y, width, height };
+    return {
+        x,
+        y,
+        width,
+        height,
+    };
 }
 
 /**
@@ -42,7 +52,7 @@ export function calculateAreaRect(
  * @returns true if area is defined and not the default full canvas
  */
 export function isAreaDefined(
-    area?: { top?: string; right?: string; bottom?: string; left?: string },
+    area?: { bottom?: string; left?: string, right?: string; top?: string; },
 ): boolean {
     if (!area) {
         return false;
@@ -63,7 +73,7 @@ export function isAreaDefined(
  * @returns true if visualization should be drawn (borderColor is defined or borderWidth > 0)
  */
 export function shouldDrawAreaOverlay(
-    area?: { borderColor?: string; borderWidth?: number; backgroundColor?: string },
+    area?: { backgroundColor?: string, borderColor?: string; borderWidth?: number; },
 ): boolean {
     if (!area) {
         return false;
@@ -89,7 +99,7 @@ export function shouldDrawAreaOverlay(
 export function drawAreaOverlay(
     ctx: CanvasRenderingContext2D,
     canvasSize: XYSize,
-    area: { top?: string; right?: string; bottom?: string; left?: string },
+    area: { bottom?: string; left?: string, right?: string; top?: string; },
     borderColor = 'rgba(0, 255, 0, 0.5)',
     borderWidth = 2,
     backgroundColor?: string,

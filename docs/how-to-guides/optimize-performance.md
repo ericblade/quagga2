@@ -48,7 +48,9 @@ inputStream: {
 
 ### Half Sampling {#half-sampling}
 
-Keep `halfSample: true` (default) for faster localization:
+Use `locator.halfSample` to reduce localization work while keeping decode detail.
+The browser's separate [`inputStream.halfSample`](../reference/configuration.md#inputstream-halfsample)
+also reduces decoder resolution and can make small barcodes unreadable.
 
 ```javascript
 locator: {
@@ -66,7 +68,21 @@ locator: {
 }
 ```
 
+[`locator.refineOnMiss`](../reference/configuration.md#locator-refine-on-miss)
+defaults to `false`. Enabling it retains patch references until the first
+decode finishes. In single mode, any confirmed read skips the edge checks.
+In multiple mode, undecoded boxes still incur that cost. Each configured
+whole-image reader also runs once per frame in multiple mode.
+Each changed box can incur another round of scan lines, extensions, processors
+and readers. On a live camera, measure processing time with a clear label
+and with a label that stays in view but repeatedly fails to decode. The
+latter can trigger the extra work on every scan.
+
 ## Reader Selection {#reader-selection}
+
+[Nearby line confirmation](../reference/configuration.md#decoder-adjacent-line-checks)
+adds work only after a reader finds a candidate. Each candidate can require up
+to six more calls to that reader. Quagga stops as soon as enough lines agree.
 
 Only enable the barcode formats you need:
 
@@ -76,9 +92,53 @@ decoder: {
 }
 ```
 
+## Scan-line retries {#scan-line-retries}
+
+By default, the decoder tries adaptive thresholds first. A miss with
+candidate boxes can trigger up to six midpoint passes over the same boxes.
+Quagga reuses the grayscale samples between midpoint passes. Each offset
+repeats reader checks without repeating localization. Measure
+frames with unreadable candidates on the target device, especially with
+many readers. Set [`decoder.scanlineProcessors`](../reference/configuration.md#decoder-scanline-processors)
+to `["adaptive"]` and [`decoder.scanlineExtensions`](../reference/configuration.md#decoder-scanline-extensions)
+to `[0.1]` to limit the search to one pass. Each additional extension can
+repeat all processor and reader attempts on new scan lines. With the default
+processors and extensions, a complete miss can try 16 lines × 7 passes per box
+at the first length and 8 lines × 7 passes at each of the next two lengths.
+
+To reduce work on retries while keeping the first search intact, set
+`slices` on the retry entries. For example, the following configuration
+limits each processor to 16 lines initially and 4 per retry.
+
+```javascript
+decoder: {
+  scanlineExtensions: [
+    0.10,
+    { extension: 0.35, slices: 4 },
+    { extension: 0.40, slices: 4 }
+  ]
+}
+```
+
+Fewer lines can miss a readable part of a damaged or partly covered barcode.
+In the [live camera example](../examples/live_w_locator.html) or the
+[file input example](../examples/file_input.html), start with
+**Adaptive only** under **Scan-line processors** and **10% only (16 lines)**
+under **Scan-line extensions and slices**. Switch the processors to the default
+to measure the effect of midpoint retries. Then try the longer extensions
+and compare the default slice counts with 8 or 16 lines at every length.
+For file input, click **Rerun** to compare decoded values on the same image.
+For live scanning, keep the labels, lighting and camera settings the same
+and check decoded values as well as scan rate.
+
+The live example starts at 10 scans per second. Set **Scan limit (scans/sec)**
+to 60 when benchmarking. If both configurations reach that limit, the
+display refresh rate or the scan limit may hide differences in processing time.
+
 ## Processing Frequency {#processing-frequency}
 
-Limit scan rate to reduce CPU usage:
+Quagga defaults to [60 scans per second](../reference/configuration.md#frequency)
+for live camera input. Lower the rate to reduce CPU usage.
 
 ```javascript
 Quagga.init({

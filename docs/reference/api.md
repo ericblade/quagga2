@@ -4,17 +4,18 @@ Complete reference for all Quagga2 methods, callbacks, and events.
 
 ## Core Methods {#core-methods}
 
-### `Quagga.init(config, callback)` {#quagga-init}
+### `Quagga.init(config, callback?)` {#quagga-init}
 
 Initializes the library with the given configuration and requests camera access if using live stream mode.
 
 **Parameters**:
 
 - `config` (Object) - Configuration object. See [Configuration Reference](configuration.md) for complete details.
-- `callback` (Function) - Called when initialization completes: `callback(err)`
-  - `err` (Error | null) - Error object if initialization failed, `null` on success
+- `callback` (Function, optional) receives an error if initialization fails. On success Quagga calls it without an error.
 
-**Returns**: `void`
+**Without a callback**, `init(config)` returns a `Promise<void>` that resolves when Quagga is ready or rejects if initialization fails.
+
+**With a callback**, `init(config, callback)` returns `undefined`. Start scanning inside the callback. Awaiting this form can let your code continue before the camera is ready.
 
 **Example - Live Camera**:
 
@@ -67,7 +68,18 @@ The callback receives an `err` parameter if initialization fails. Common causes:
 - Browser doesn't support required APIs
 - Invalid configuration parameters
 
-Always check for errors before calling `start()`:
+When using promises, wait for initialization before starting the scanner.
+
+```javascript
+try {
+  await Quagga.init(config);
+  await Quagga.start();
+} catch (error) {
+  console.error("Scanner failed to start", error);
+}
+```
+
+Check for errors before calling `start()`. See [Error codes](#error-codes) for programmatic handling.
 
 **Target Element**:
 
@@ -75,28 +87,15 @@ If no `target` is specified, Quagga looks for an element matching the CSS select
 
 ### `Quagga.start()` {#quagga-start}
 
-Starts the video stream and begins locating and decoding barcodes.
+Starts or resumes scanning. Live scanning requires camera permission.
 
-**Parameters**: None
+| Call | Return value | When it completes |
+| --- | --- | --- |
+| `start()` | `void \| Promise<void>` | A live stream starts synchronously. A single update can return a promise for the frame being decoded, or return immediately if there is no frame to process. |
+| `start(config)` | `Promise<void>` | Resolves once initialization succeeds and scanning starts. Rejects on initialization or synchronous startup errors. |
+| `start(config, callback)` | `void` | Calls the callback on startup, passing an error if startup fails. |
 
-**Returns**: `void`
-
-**Example**:
-
-```javascript
-Quagga.init(config, function(err) {
-  if (!err) {
-    Quagga.start();
-  }
-});
-```
-
-**Prerequisites**:
-
-- `Quagga.init()` must have completed successfully
-- For live stream: Camera permission must be granted
-
-**Note**: Call this in the `init()` callback after checking for errors.
+Calling `start()` before initialization completes throws synchronously. Both forms that take a configuration initialize Quagga for you. They report startup and can complete before the first frame finishes decoding. Use [`onDetected`](#quagga-ondetected) to receive successful reads.
 
 ### `Quagga.stop()` {#quagga-stop}
 
@@ -348,15 +347,31 @@ Quagga.offProcessed();
 
 Decodes a single image without using `getUserMedia`. Useful for processing uploaded images or static images.
 
+The same [scan-line processors](configuration.md#decoder-scanline-processors)
+and [extensions](configuration.md#decoder-scanline-extensions)
+apply to single images and continuous scanning. A supplied list replaces
+the entire default list. If a custom processor throws, the `decodeSingle`
+promise rejects with that error.
+
+Use `Quagga.ScanlineProcessors.adaptive` and `Quagga.ScanlineProcessors.otsu`
+directly. The factory `Quagga.ScanlineProcessors.midpoint(offset)` returns
+a function for a single cutoff. See the [processor examples](configuration.md#decoder-scanline-processors)
+for custom functions and named built-ins.
+
 **Parameters**:
 
 - `config` (Object) - Configuration object (subset of full config)
-- `callback` (Function) - Result handler: `callback(result)`
+- `callback` (Function, optional) - Result handler: `callback(result)`
   - `result` (Object) - Same format as `onDetected` callback
 
-**Returns**: `void`
+Returns a promise for the processing result. Invalid processor settings reject
+the promise before scanning starts.
 
-**Important - Default Scaling**: `decodeSingle` has a built-in default of `inputStream.size: 800`. This means images are **automatically scaled to 800px** on their longest side (both larger images scaled down AND smaller images scaled up). The result's `box`, `boxes`, and `line` coordinates are returned in this scaled coordinate space, not the original image dimensions. To use the original image dimensions without scaling, set `inputStream.size` to `0`.
+By default, `decodeSingle()` scales the longest side of an image to 800 pixels.
+Set [`inputStream.size`](configuration.md#inputstream-size) to `0` to keep the
+original scale in Node and the browser. Quagga can still crop the scan area to
+align it with the locator's patch grid. The `box`, `boxes` and `line` coordinates
+use the processed canvas scale.
 
 **Example**:
 
@@ -431,43 +446,45 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 ### Complete Result Structure {#result-structure}
 
 ```javascript
+// Code 128 image-002.jpg, rounded and abbreviated
 {
   codeResult: {
-    code: "FANAVF1461710",       // The decoded barcode string
+    code: "FANAVF14617104",      // The decoded barcode string
     format: "code_128",           // Barcode format
-    start: 355,                   // Start position
-    end: 26,                      // End position
+    start: 473,                   // Start position
+    end: 66,                      // End position
     codeset: 100,                 // Code 128 specific
     startInfo: {
-      error: 1.0,
+      error: 0.0718,
       code: 104,
-      start: 21,
-      end: 41
+      start: 61,
+      end: 86
     },
     decodedCodes: [               // Individual code segments
-      { code: 104, start: 21, end: 41 },
+      { code: 104, start: 61, end: 86 },
+      { error: 0.0305, code: 38, start: 86, end: 110 },
       // ... more segments
-      { error: 0.88, code: 106, start: 328, end: 350 }
+      { error: 0.1384, code: 106, start: 442, end: 468 }
     ],
     endInfo: {
-      error: 0.88,
+      error: 0.1384,
       code: 106,
-      start: 328,
-      end: 350
+      start: 442,
+      end: 468
     },
     direction: -1                 // Scan direction
   },
   line: [                         // Scan line coordinates
-    { x: 25.97, y: 360.56 },
-    { x: 401.92, y: 70.88 }
+    { x: 2.30, y: 482.61 },
+    { x: 536.19, y: 60.79 }
   ],
-  angle: -0.657,                  // Rotation angle in radians
-  pattern: [0, 0, 1, 1, ...],     // Bar pattern (0=space, 1=bar)
+  angle: -0.669,                  // Rotation angle in radians
+  pattern: [1, 1, 1, /* ... */ 0],     // Binary pattern (0=light/space, 1=dark/bar)
   box: [                          // Primary bounding box (4 corners)
-    [77.41, 410.93],              // Top-left
-    [0.05, 310.54],               // Top-right
-    [360.16, 33.06],              // Bottom-right
-    [437.51, 133.45]              // Bottom-left
+    [89.24, 502.32],
+    [3.24, 393.47],
+    [449.25, 41.09],
+    [535.25, 149.93]
   ],
   boxes: [                        // All detected boxes
     [/* box 1 */],
@@ -487,14 +504,21 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `codeResult.start` | Number | Start position in pattern |
 | `codeResult.end` | Number | End position in pattern |
 | `codeResult.direction` | Number | Scan direction (1 or -1) |
+| `codeResult.decodedCodes` | Array | Optional reader-specific details, such as decoded characters or matched patterns. |
+| `codeResult.decodedCodes[i].error` | Number | Optional [pattern error](#pattern-error) for one match. Lower values mean a closer fit. |
 | `codeResult.supplement` | Object | (Optional) Supplement barcode data for EAN-13/UPC-A with EAN-2 or EAN-5 extensions |
 | `codeResult.supplement.code` | String | The decoded supplement value (2 or 5 digits) |
 | `codeResult.supplement.format` | String | Supplement format: "ean_2" or "ean_5" |
 | `line` | Array | Two points defining the scan line |
 | `angle` | Number | Barcode rotation angle (radians) |
-| `pattern` | Array | Binary pattern (0=space, 1=bar) |
+| `pattern` | Array | Binary pattern from the [scanline processor](configuration.md#decoder-scanline-processors). The reader interprets `0` (light) as a space and `1` (dark) as a bar. |
 | `box` | Array | Bounding box coordinates (4 corner points) |
 | `boxes` | Array | All candidate boxes found during localization. When `locate` is `false`, this contains a single box representing the actual adjusted scanning area (after patch alignment) |
+
+When [nearby line confirmation](configuration.md#decoder-adjacent-line-checks)
+is enabled, `line` and `pattern` describe the original accepted scan. Quagga
+does not include the confirming lines in the result. If confirmation fails,
+the next reader gets the original pattern in its initial order.
 
 `codeResult.code` is a JavaScript string, not a buffer. Its `.length` gives the
 decoded value's length in UTF-16 code units; no separate payload-length field is
@@ -502,6 +526,11 @@ returned. NUL and other control characters are retained and counted: for
 example, `"A\u0000B".length` is 3. The length is not necessarily the number
 of encoded barcode symbols or bytes. `start` and `end` are positions in the
 scan pattern, not payload lengths.
+
+With [`locator.refineOnMiss`](configuration.md#locator-refine-on-miss),
+`boxes` includes the refined outline for each successful retry. In multiple
+mode, each candidate keeps its original position in the result array.
+A failed retry leaves the original outline in place.
 
 > **Note: `boxes` with `locate: false`**
 >
@@ -530,6 +559,35 @@ scan pattern, not payload lengths.
 >
 > See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md) for complete examples.
 
+### Pattern error in decodedCodes {#pattern-error}
+
+Some readers compare the measured widths of bars and spaces with a set of
+known patterns. The `error` on a matched pattern tells you how closely those
+widths fit. A score of `0.05` does **not** mean a 5% chance of a wrong read.
+Quagga does not return an overall confidence percentage.
+
+For example, an EAN digit spans seven equal units called modules. If the
+digit spans 21 pixels, the reader expects three pixels per module. For a
+pattern with widths `2, 2, 2, 1`, the expected pixel widths are `6, 6, 6, 3`.
+If the measured widths are `5, 7, 6, 3`, the first two elements are each
+off by one sixth. The shared pattern matcher adds the absolute relative
+differences and divides by the number of modules, giving
+`(1/6 + 1/6 + 0 + 0) / 7 ≈ 0.048`. Readers also apply their own matching
+limits before returning a result.
+
+| Reader | What to look for |
+|---|---|
+| EAN and UPC | Digit entries have numeric `code` and `error` fields. Guard patterns can have an `error` without a `code`. EAN-13 derives the first digit from the encoding of the next six, so it has no separate match score. |
+| Code 128 | Entries represent symbols, including control, checksum and stop symbols. Some entries omit `error`. One symbol can represent two digits. |
+| Standard and Interleaved 2 of 5 | Matched digits carry width errors. Start and stop patterns can appear too. |
+| Code 39, Code 93 and Codabar | Entries are characters without numeric match scores. |
+| Pharmacode | The reader currently sets `error` to zero for each bar. These values cannot distinguish good reads from bad ones. |
+
+Use `codeResult.code` for the decoded text. The entries in `decodedCodes`
+can include extra patterns or omit characters derived by the reader. See
+[using pattern errors to check a read](../how-to-guides/handle-difficult-barcodes.md#check-pattern-errors)
+for an EAN-8 example.
+
 ### Checking for Successful Detection {#checking-detection}
 
 ```javascript
@@ -543,7 +601,10 @@ Quagga.onDetected(function(result) {
 
 ### Using Multiple Barcode Detection {#multiple-barcode-detection}
 
-When `decoder.multiple` is `true`, results are returned as an array:
+With `decoder.multiple: true`, the result array starts with one entry per
+candidate box in locator order. Misses have a `box` but no `codeResult`.
+Whole-image matches follow in reader order and may omit `box`. Quagga keeps
+duplicates, including matches from different readers for the same symbol.
 
 ```javascript
 Quagga.init({
@@ -752,6 +813,47 @@ document.querySelector('#stop').addEventListener('click', function() {
   Quagga.offProcessed();
 });
 ```
+
+## Error codes {#error-codes}
+
+Quagga assigns a numeric `code` to errors it creates. Compare it with the named
+constants on `Quagga.ErrorCode` so your application can handle errors even when the
+message changes. This works for exceptions, rejected promises and callback errors.
+
+```javascript
+try {
+  await Quagga.init(config);
+} catch (err) {
+  if (err?.code === Quagga.ErrorCode.UNKNOWN_READER) {
+    console.error('Check decoder.readers and plugin registration.', err.message);
+  } else {
+    throw err;
+  }
+}
+```
+
+| Constant | Code | Meaning |
+| --- | ---: | --- |
+| `CAMERA_UNAVAILABLE` | -1 | Camera APIs are unavailable or the video stream failed to start. |
+| `INVALID_CONFIGURATION` | 1000 | Invalid scan-line or adjacent-line settings. The error is a `TypeError`. |
+| `UNKNOWN_READER` | 1001 | A requested reader or supplement is unregistered. |
+| `DUPLICATE_READER` | 1002 | The decoder rejected a duplicate registration. |
+| `INVALID_TARGET` | 1003 | Live scanning requires a viewport. |
+| `MISSING_CALLBACK` | 1004 | Event subscription options lack a callback. |
+| `NOT_INITIALIZED` | 2000 | Initialization is incomplete or required state is missing. |
+| `INITIALIZATION_ABORTED` | 2001 | Initialization was cancelled. |
+| `UNSUPPORTED_STREAM` | 2002 | The environment cannot create the requested stream. |
+| `MISSING_IMAGE_SOURCE` | 3000 | The image stream needs a source. |
+| `IMAGE_LOAD_FAILED` | 3001 | Loading failed, for example due to an invalid data URL or HTTP error. |
+| `IMAGE_DECODE_FAILED` | 3002 | The Node image loader could not produce pixels. Check `err.cause` for details. |
+| `INVALID_IMAGE_DIMENSIONS` | 3003 | Image dimensions are invalid or incompatible. |
+| `CANVAS_UNAVAILABLE` | 3004 | Quagga could not obtain a canvas context. |
+| `MISSING_DEPENDENCY` | 3005 | Node.js could not load a [required image decoding dependency](dependencies.md#nodejs-image-decoding-requirements). Check `err.cause` and verify that both `ndarray-pixels` and `sharp` are installed. |
+
+Errors passed through from browsers, Node or plugins may use their own codes or
+names, such as `NotAllowedError` for camera permission denial. Handle these separately.
+A scan that finds no barcode is a normal outcome. The numeric error codes are
+unrelated to `codeResult.code` and the pattern matching errors in `decodedCodes`.
 
 ## Related {#related}
 

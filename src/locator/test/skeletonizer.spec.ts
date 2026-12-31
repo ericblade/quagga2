@@ -1,11 +1,11 @@
-import { describe, it, beforeEach } from 'mocha';
 import { expect } from 'chai';
+import { describe, it, beforeEach } from 'mocha';
 import Skeletonizer from '../skeletonizer';
 
 describe('Skeletonizer', () => {
     let buffer: ArrayBuffer;
     let size: number;
-    let skeletonizer: any;
+    let skeletonizer: ReturnType<typeof Skeletonizer>;
     let images: Uint8Array;
 
     beforeEach(() => {
@@ -17,7 +17,7 @@ describe('Skeletonizer', () => {
         skeletonizer = Skeletonizer(
             { Math, Uint8Array },
             { size },
-            buffer
+            buffer,
         );
     });
 
@@ -72,7 +72,7 @@ describe('Skeletonizer', () => {
 
         it('should terminate when working image becomes empty', () => {
             // Create a single pixel - should erode away quickly
-            images[size * size / 2] = 1;
+            images[(size * size) / 2] = 1;
 
             expect(() => skeletonizer.skeletonize()).to.not.throw();
 
@@ -198,7 +198,7 @@ describe('Skeletonizer', () => {
                 const testSkel = Skeletonizer(
                     { Math, Uint8Array },
                     { size: testSize },
-                    testBuffer
+                    testBuffer,
                 );
 
                 // Create a cross pattern

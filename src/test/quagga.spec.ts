@@ -2,7 +2,14 @@
 import { expect } from 'chai';
 import { describe, it, afterEach } from 'mocha';
 import sinon from 'sinon';
+import BarcodeDecoder from '../decoder/barcode_decoder';
 import QuaggaJSStaticInterface from '../quagga';
+
+const { ErrorCode } = QuaggaJSStaticInterface;
+
+// A relative URL can resolve inside the Cypress spec iframe route.
+// One byte is enough to exercise image decode failure without a network request.
+const invalidImage = 'data:image/jpeg;base64,AA==';
 
 const mockQuaggaInstance = {
     context: {},
@@ -21,7 +28,73 @@ describe('src/quagga.js', () => {
         || typeof (err as { message?: string }).message === 'string'
     );
 
+    it('publishes stable, distinct error codes', () => {
+        const codes = Object.values(ErrorCode);
+        expect(new Set(codes).size).to.equal(codes.length);
+        expect(Object.isFrozen(ErrorCode)).to.equal(true);
+        expect(ErrorCode.CAMERA_UNAVAILABLE).to.equal(-1);
+    });
+
+    it('keeps configuration errors as TypeErrors with serializable codes', async () => {
+        let failure: unknown;
+        try {
+            await QuaggaJSStaticInterface.init({ decoder: { adjacentLineChecks: -1 } });
+        } catch (err) {
+            failure = err;
+        }
+        expect(failure).to.be.instanceOf(TypeError);
+        expect(JSON.parse(JSON.stringify(failure))).to.deep.equal({
+            name: 'TypeError',
+            message: (failure as Error).message,
+            code: ErrorCode.INVALID_CONFIGURATION,
+        });
+    });
+
     describe('init', () => {
+        it('reports an unknown reader before starting the input stream', () => {
+            const errors: Error[] = [];
+            const callback = (err: Error) => errors.push(err);
+            const initInputStream = sinon.spy();
+            const previousConfig = { inputStream: { type: 'LiveStream' } };
+            const context = { config: previousConfig, initAborted: true };
+            const instance = { ...mockQuaggaInstance, context, initInputStream };
+            const config = {
+                inputStream: { type: 'ImageStream' },
+                decoder: { readers: ['ean_reader', 'missing_reader'] },
+            };
+            // @ts-expect-error Partial Quagga instance for testing the input boundary.
+            const result = QuaggaJSStaticInterface.init(config, callback, null, instance);
+            expect(result).to.equal(undefined);
+            expect(initInputStream.called).to.equal(false);
+            expect(errors).to.have.lengthOf(1);
+            expect(errors[0]).to.be.instanceOf(Error);
+            expect(errors[0]).to.have.property('code', ErrorCode.UNKNOWN_READER);
+            expect(errors[0].message).to.include('missing_reader');
+            expect(context.config).to.equal(previousConfig);
+            expect(context.initAborted).to.equal(true);
+        });
+
+        it('rejects an unknown supplement by name', async () => {
+            const reader = { format: 'ean_reader', config: { supplements: ['missing_supplement'] } };
+            const config = { decoder: { readers: [reader] }, src: '' };
+            let error: unknown;
+            try {
+                await QuaggaJSStaticInterface.decodeSingle(config);
+            } catch (err) {
+                error = err;
+            }
+            expect(error).to.be.instanceOf(Error);
+            expect(error).to.have.property('code', ErrorCode.UNKNOWN_READER);
+            expect((error as Error).message).to.include('missing_supplement');
+        });
+
+        it('keeps the previous configuration when replacing readers fails', () => {
+            const config = { readers: ['ean_reader'], debug: {} };
+            const decoder = BarcodeDecoder.create(config, null);
+            expect(() => decoder.setReaders(['missing_reader'])).to.throw('missing_reader');
+            expect(config.readers).to.deep.equal(['ean_reader']);
+        });
+
         it('returns undefined when callback provided', (done) => {
             // @ts-expect-error
             const ret = QuaggaJSStaticInterface.init({ }, done, null, mockQuaggaInstance);
@@ -41,23 +114,16 @@ describe('src/quagga.js', () => {
             // This should throw because init() was never called (framegrabber is undefined)
             expect(() => QuaggaJSStaticInterface.start()).to.throw(
                 'start() was called before init() completed. '
-                + 'Call init() first, or call start(config) to combine init and start.'
+                + 'Call init() first, or call start(config) to combine init and start.',
             );
         });
 
-        it('error message when calling start before init includes helpful guidance', () => {
-            try {
-                QuaggaJSStaticInterface.start();
-                expect.fail('Expected an error to be thrown');
-            } catch (err: unknown) {
-                const error = err as Error;
-                expect(error.message).to.include('start() was called before init() completed');
-                expect(error.message).to.include('Call init() first');
-                expect(error.message).to.include('start(config)');
-            }
+        it('reports NOT_INITIALIZED when calling start before init', () => {
+            expect(() => QuaggaJSStaticInterface.start()).to.throw()
+                .with.property('code', ErrorCode.NOT_INITIALIZED);
         });
 
-        it('start(config) rejects with "Image source (src) is required in stream configuration" when the source is missing', () => {
+        it('start(config) rejects with a missing source error when src is empty', () => {
             const result = QuaggaJSStaticInterface.start({
                 inputStream: { type: 'ImageStream', src: '' },
             });
@@ -65,13 +131,14 @@ describe('src/quagga.js', () => {
             return result!.catch((err) => {
                 expect(err).to.exist;
                 expect(isErrorLike(err)).to.equal(true);
+                expect(err).to.have.property('code', ErrorCode.MISSING_IMAGE_SOURCE);
                 expect((err as Error).message).to.equal('Image source (src) is required in stream configuration');
             });
         });
 
         it('start(config) with a bad file source rejects with a decode-related image error', () => {
             const result = QuaggaJSStaticInterface.start({
-                inputStream: { type: 'ImageStream', src: 'dummy.jpg' },
+                inputStream: { type: 'ImageStream', src: invalidImage, sequence: false },
             });
             expect(result).to.be.a('promise');
             return result!.catch((err) => {
@@ -81,14 +148,16 @@ describe('src/quagga.js', () => {
                 expect(
                     message.includes('error decoding pixels in loadImages')
                     || message.includes('getImageData')
-                    || message.includes('source width is 0')
+                    || message.includes('source width is 0'),
                 ).to.equal(true);
             });
         });
 
         it('start(config) returns a Promise when no callback is provided', () => {
             // When config is provided without a callback, start should return a Promise.
-            const result = QuaggaJSStaticInterface.start({ inputStream: { type: 'ImageStream', src: 'dummy.jpg' } });
+            const result = QuaggaJSStaticInterface.start({
+                inputStream: { type: 'ImageStream', src: invalidImage, sequence: false },
+            });
             expect(result).to.be.a('promise');
             return result!.catch((err) => {
                 expect(err).to.exist;
@@ -99,9 +168,9 @@ describe('src/quagga.js', () => {
         it('start(config, callback) returns undefined and calls callback', (done) => {
             // Stub init to immediately call its callback with no error
             const initStub = sinon.stub(QuaggaJSStaticInterface, 'init');
-            initStub.callsFake((_config: unknown, cb: (err?: Error) => void) => {
+            initStub.callsFake((_config: unknown, cb?: (err?: Error) => void) => {
                 // Simulate successful init by calling callback with no error
-                cb();
+                cb?.();
                 return undefined;
             });
 
@@ -118,7 +187,7 @@ describe('src/quagga.js', () => {
             // Pass the spy function directly (not invoked) - sinon spies are callable
             const result = QuaggaJSStaticInterface.start(
                 { inputStream: { type: 'ImageStream' } },
-                callback
+                callback,
             );
             expect(result).to.equal(undefined);
         });

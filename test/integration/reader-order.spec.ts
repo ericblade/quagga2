@@ -24,15 +24,28 @@ function getFixturePath(folder: string, filename: string): string {
 }
 
 describe('Priority Behavior with Multiple Readers', () => {
+    it('rejects invalid confirmation counts before opening the input stream', async () => {
+        const decoder = { readers: [{ format: 'ean_reader', config: { adjacentLineChecks: 7 } }] };
+        const error = await Quagga.decodeSingle({ decoder, src: 'unused.jpg' }).catch(err => err);
+        expect(error).to.be.instanceOf(TypeError);
+        expect(error.message).to.include('readers[0].config.adjacentLineChecks');
+    });
+
+    it('leaves the shared scan line in its original order after both directions fail', () => {
+        const reader = new Quagga.Readers.EANReader();
+        const pattern = [0, 0, 1, 0, 1, 1, 0];
+        const original = pattern.slice();
+
+        expect(reader.decodePattern(pattern)).to.equal(null);
+        expect(pattern).to.deep.equal(original);
+    });
+
     it('should decode EAN-8 as ean_8 when ean_8_reader is prioritized over ean_reader', async function() {
         this.timeout(20000);
         
         // This test uses an EAN-8 barcode image (8 digits)
         // When ean_8_reader is listed first, it should decode as ean_8
         const config = {
-            inputStream: {
-                size: 640,
-            },
             locator: {
                 patchSize: 'large',
                 halfSample: true,
@@ -62,9 +75,6 @@ describe('Priority Behavior with Multiple Readers', () => {
         // so it will return null and the decoder will try the next reader.
         // This test demonstrates that reader order affects fallback behavior.
         const config = {
-            inputStream: {
-                size: 640,
-            },
             locator: {
                 patchSize: 'large',
                 halfSample: true,
@@ -86,5 +96,11 @@ describe('Priority Behavior with Multiple Readers', () => {
         expect(result.codeResult.code).to.equal('42191605');
         // Since EAN-13 reader fails, the EAN-8 reader handles it
         expect(result.codeResult.format).to.equal('ean_8');
+
+        // The digits can still be correct if EAN-13 leaves the line reversed.
+        // Compare the direction and positions with EAN-8 reading the same image alone.
+        const direct = await Quagga.decodeSingle({ ...config, decoder: { readers: ['ean_8_reader'] } });
+        const { direction, start, end } = direct.codeResult;
+        expect(result.codeResult).to.include({ direction, start, end });
     });
 });

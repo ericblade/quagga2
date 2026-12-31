@@ -1,7 +1,5 @@
-// TODO: cluster.js and cv_utils.js are pretty tightly intertwined, making for a complex conversion
-// into typescript. be warned. :-)
-
 import { vec2 } from 'gl-matrix';
+import axialMean from './axial_mean';
 
 /**
  * Creates a cluster for grouping similar orientations of datapoints
@@ -21,12 +19,7 @@ export default {
         }
 
         function updateCenter() {
-            let i; let
-                sum = 0;
-            for (i = 0; i < points.length; i++) {
-                sum += points[i].rad;
-            }
-            center.rad = sum / points.length;
+            center.rad = points.length === 1 ? points[0].rad : axialMean(points.map((p) => p.rad));
             center.vec = vec2.clone([Math.cos(center.rad), Math.sin(center.rad)]);
         }
 

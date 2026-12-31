@@ -1,23 +1,23 @@
 /* eslint-disable no-unused-vars */
 /* eslint-disable class-methods-use-this */
-// eslint-disable-next-line import/no-cycle
-import { ImageWrapper } from 'quagga';
-import { QuaggaJSResultObject } from '../../type-definitions/quagga';
 import ArrayHelper from '../common/array_helper';
+import type { AdjacentLineOptions, QuaggaJSResultObject } from '../../type-definitions/quagga';
+import type ImageWrapper from '../common/image_wrapper';
 
 // for some reason this throws a shadow error on itself?!
 // eslint-disable-next-line no-shadow
 export enum BarcodeDirection {
     Forward = 1,
-    Reverse = -1
+    Reverse = -1,
 }
 
 export type BarcodeReaderType = string;
 export type BarcodeFormat = string;
 
 export interface BarcodeReaderConfig {
+    adjacentLineChecks?: number,
     normalizeBarSpaceWidth?: boolean,
-    supplements?: Array<BarcodeReaderType>,
+    supplements?: BarcodeReaderType[],
 }
 
 export interface BarcodeCorrection {
@@ -42,7 +42,7 @@ export interface Barcode {
     code: string,
     codeset?: number,
     correction?: BarcodeCorrection,
-    decodedCodes?: Array<string | BarcodeInfo | BarcodePosition>,
+    decodedCodes?: (string | BarcodeInfo | BarcodePosition)[],
     direction?: BarcodeDirection,
     end: number,
     endInfo?: BarcodePosition,
@@ -54,11 +54,11 @@ export interface Barcode {
 }
 
 export abstract class BarcodeReader {
-    _row: Array<number> = [];
+    _row: number[] = [];
 
     config: BarcodeReaderConfig = {};
 
-    supplements: Array<BarcodeReader> = [];
+    supplements: BarcodeReader[] = [];
 
     SINGLE_CODE_ERROR = 0;
 
@@ -68,7 +68,7 @@ export abstract class BarcodeReader {
     // TODO: should add ALPHABETH_STRING, ALPHABET, CHARACTER_ENCODINGS to base class, if they
     // are useful in most readers.
 
-    public abstract decode(row?: Array<number>, start?: BarcodePosition | number): Barcode | null;
+    public abstract decode(row?: number[], start?: BarcodePosition | number): Barcode | null;
 
     static get Exception() {
         return {
@@ -79,9 +79,11 @@ export abstract class BarcodeReader {
     }
 
     // Reader-specific adjacent-line validation threshold (0 => disabled)
-    static adjacentLineValidationMatches = 0;
+    static defaultAdjacentLineChecks = 0;
 
-    constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>) {
+    static readonly adjacentLineOptions: AdjacentLineOptions = {};
+
+    constructor(config: BarcodeReaderConfig, supplements?: BarcodeReader[]) {
         this._row = [];
         this.config = config || {};
         if (supplements) {
@@ -89,14 +91,18 @@ export abstract class BarcodeReader {
         }
     }
 
-    protected _nextUnset(line: ReadonlyArray<number>, start = 0): number {
+    protected _nextUnset(line: readonly number[], start = 0): number {
         for (let i = start; i < line.length; i++) {
             if (!line[i]) return i;
         }
         return line.length;
     }
 
-    protected _matchPattern(counter: ReadonlyArray<number>, code: ReadonlyArray<number>, maxSingleError = this.SINGLE_CODE_ERROR || 1): number {
+    protected _matchPattern(
+        counter: readonly number[],
+        code: readonly number[],
+        maxSingleError = this.SINGLE_CODE_ERROR || 1,
+    ): number {
         let error = 0;
         let singleError = 0;
         let sum = 0;
@@ -130,14 +136,14 @@ export abstract class BarcodeReader {
         return error / modulo;
     }
 
-    protected _nextSet(line: ReadonlyArray<number>, offset = 0) {
+    protected _nextSet(line: readonly number[], offset = 0) {
         for (let i = offset; i < line.length; i++) {
             if (line[i]) return i;
         }
         return line.length;
     }
 
-    protected _correctBars(counter: Array<number>, correction: number, indices: Array<number>) {
+    protected _correctBars(counter: number[], correction: number, indices: number[]) {
         let { length } = indices;
         let tmp = 0;
         while (length--) {
@@ -149,10 +155,11 @@ export abstract class BarcodeReader {
         }
     }
 
-    public decodePattern(pattern: Array<number>) {
+    public decodePattern(pattern: number[]) {
         // console.warn('* decodePattern', pattern);
         this._row = pattern;
-        // console.warn('* decodePattern calling decode', typeof this, this.constructor, this.FORMAT, JSON.stringify(this));
+        // console.warn('* decodePattern calling decode', typeof this, this.constructor, this.FORMAT,
+        //     JSON.stringify(this));
         let result = this.decode();
         // console.warn('* first result=', result);
         if (result === null) {
@@ -163,6 +170,9 @@ export abstract class BarcodeReader {
                 result.direction = BarcodeDirection.Reverse;
                 result.start = this._row.length - result.start;
                 result.end = this._row.length - result.end;
+            } else {
+                // The next reader shares this pattern and expects the original scan direction.
+                this._row.reverse();
             }
         } else {
             result.direction = BarcodeDirection.Forward;
@@ -186,12 +196,15 @@ export abstract class BarcodeReader {
         return true;
     }
 
-    protected _fillCounters(offset: number = this._nextUnset(this._row), end: number = this._row.length, isWhite = true) {
-        const counters: Array<number> = [];
+    protected _fillCounters(
+        offset: number = this._nextUnset(this._row),
+        end: number = this._row.length,
+        isWhite = true,
+    ) {
+        const counters: number[] = [];
         let counterPos = 0;
         counters[counterPos] = 0;
         for (let i = offset; i < end; i++) {
-            // eslint-disable-next-line no-bitwise
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counters[counterPos]++;
             } else {
@@ -204,7 +217,8 @@ export abstract class BarcodeReader {
         return counters;
     }
 
-    protected _toCounters(start: number, counters: Uint16Array | Array<number>) {
+    // Fill the caller’s reusable counter buffer so each symbol needs no new allocation.
+    protected _toCounters(start: number, counters: Uint16Array | number[]) {
         const numCounters = counters.length;
         const end = this._row.length;
         let isWhite = !this._row[start];
@@ -212,7 +226,6 @@ export abstract class BarcodeReader {
 
         ArrayHelper.init(counters, 0);
         for (let i = start; i < end; i++) {
-            // eslint-disable-next-line no-bitwise
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 // eslint-disable-next-line no-param-reassign
                 counters[counterPos]++;
@@ -231,7 +244,9 @@ export abstract class BarcodeReader {
     }
 
     // override/implement this in your custom readers.
-    protected decodeImage(imageWrapper: ImageWrapper): QuaggaJSResultObject | null {
+    protected decodeImage(
+        imageWrapper: ImageWrapper,
+    ): QuaggaJSResultObject | null | Promise<QuaggaJSResultObject | null> {
         // eslint-disable-next-line no-void
         void imageWrapper;
         return null;

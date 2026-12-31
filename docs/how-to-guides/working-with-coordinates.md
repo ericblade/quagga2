@@ -23,7 +23,9 @@ Quagga2 returns `box`, `boxes`, and `line` coordinates in **processed canvas coo
 1. **Image Scaling**: When `inputStream.size` is set, the image is scaled so the longest side equals that value
 2. **Localization**: Barcode regions are found in the scaled image
 3. **Box Coordinates**: Returned coordinates are relative to the scaled/processed image
-4. **halfSample Adjustment**: If `halfSample: true`, coordinates are automatically scaled 2x
+4. **Sampling**: Quagga accounts for both `locator.halfSample` and
+   [`inputStream.halfSample`](../reference/configuration.md#inputstream-halfsample)
+   when mapping boxes and scan lines back to the canvas.
 
 ## Converting Coordinates to Original Image Space {#converting-coordinates}
 
@@ -221,7 +223,7 @@ Quagga.onDetected(function(result) {
 
 ### 1. Forgetting halfSample Adjustment {#forgetting-halfsample}
 
-If you're manually calculating processed size, remember that `halfSample: true` doesn't affect the returned coordinates (they're already adjusted).
+Draw returned boxes and scan lines directly on the canvas. Multiplying them by two again will misplace the overlay, even when both sampling options are enabled.
 
 ### 2. Using Wrong Canvas Reference {#wrong-canvas-reference}
 

@@ -77,7 +77,7 @@ export class ImageWrapper {
 
     zeroBorder(): ImageWrapper;
 
-    moments(labelCount: any): Array<Moment>;
+    moments(labelCount: number): Array<Moment>;
 
     getAsRGBA(scale?: number): Uint8ClampedArray;
 
@@ -118,7 +118,17 @@ export type BarcodeReaderType = string;
  */
 export type BarcodeReaderConstructor = new (config?: BarcodeReaderConfig, supplements?: Array<Readers.BarcodeReader>) => Readers.BarcodeReader;
 
+/** Geometry for a reader class that confirms reads on parallel lines. */
+export interface AdjacentLineOptions {
+    /** Move one pixel on the dominant axis (default) or one pixel in Euclidean distance. */
+    readonly spacing?: 'dominantAxis' | 'euclidean';
+    /** Allowed difference in start position after clipping, in samples. Defaults to zero. */
+    readonly startTolerance?: 0 | 1;
+}
+
 export interface BarcodeReaderConfig {
+    /** Override the decoder count for this reader. Zero disables confirmation. */
+    adjacentLineChecks?: number;
     normalizeBarSpaceWidth?: boolean,
     supplements?: Array<BarcodeReaderType>,
 }
@@ -195,7 +205,8 @@ export declare module Readers {
             StartNotFoundException: string;
         };
 
-        static adjacentLineValidationMatches: number;
+        static defaultAdjacentLineChecks: number;
+        static readonly adjacentLineOptions: AdjacentLineOptions;
 
         constructor(config: BarcodeReaderConfig, supplements?: Array<BarcodeReader>);
 
@@ -235,8 +246,6 @@ export declare module Readers {
 
         protected _findEnd(): BarcodePosition | null;
 
-        protected _verifyCounterLength(counters: Array<number>): boolean;
-
         protected _decodeCode(counter: ReadonlyArray<number>): BarcodeInfo | null;
 
         protected _decodePayload(counters: ReadonlyArray<number>, result: Array<string>, decodedCodes: Array<BarcodeInfo | BarcodePosition>): BarcodeInfo | null;
@@ -251,19 +260,13 @@ export declare module Readers {
 
         protected _toPattern(offset: number): number;
 
-        protected _isStartEnd(pattern: number): boolean;
-
         protected _sumCounters(start: number, end: number): number;
 
         protected _findStart(): BarcodePosition | null;
 
-        protected _patternToChar(pattern: number): string | null;
-
         protected _calculatePatternLength(offset: number): number;
 
         protected _verifyWhitespace(startCounter: number, endCounter: number): boolean;
-
-        protected _charToPattern(char: string): number;
 
         protected _thresholdResultPattern(result: ReadonlyArray<string>, startCounter: number): Threshold;
 
@@ -302,8 +305,6 @@ export declare module Readers {
 
         decode(row?: Array<number>, start?: BarcodePosition): Barcode | null;
 
-        calculateCorrection(expected: ReadonlyArray<number>, normalized: ReadonlyArray<number>, indices: ReadonlyArray<number>): number;
-
         protected _decodeCode(start: number, correction?: BarcodeCorrection): BarcodeInfo | null;
 
         protected _correct(counter: Array<number>, correction: BarcodeCorrection): void;
@@ -333,10 +334,6 @@ export declare module Readers {
         FORMAT: string;
 
         decode(row?: Array<number>, start?: BarcodePosition): Barcode | null;
-
-        protected _decodeCode32(code: string): string | null;
-
-        protected _checkChecksum(code: string): boolean;
     }
 
     export class Code39VINReader extends Code39Reader {
@@ -352,19 +349,9 @@ export declare module Readers {
 
         decode(row?: Array<number>, start?: BarcodePosition | number | null): Barcode | null;
 
-        protected _patternToChar(pattern: number): string | null;
-
-        protected _toPattern(counters: Uint16Array): number;
-
         protected _findStart(): BarcodePosition | null;
 
         protected _verifyEnd(lastStart: number, nextStart: number): boolean;
-
-        protected _decodeExtended(charArray: Array<string>): string[] | null;
-
-        protected _matchCheckChar(charArray: Array<string>, index: number, maxWeight: number): boolean;
-
-        protected _verifyChecksums(charArray: Array<string>): boolean;
     }
 
     export class EANReader extends BarcodeReader {
@@ -443,8 +430,6 @@ export declare module Readers {
         protected _decodeCode(counter: Array<number>): BarcodeInfo | null;
 
         protected _decodePayload(counters: ReadonlyArray<number>, result: Array<string>, decodedCodes: Array<BarcodeInfo | BarcodePosition>): Array<BarcodeInfo> | null;
-
-        protected _verifyCounterLength(counters: Array<number>): boolean;
     }
 
     export class UPCEReader extends EANReader {
@@ -457,8 +442,6 @@ export declare module Readers {
         protected _decodePayload(inCode: BarcodePosition, result: Array<number>, decodedCodes: Array<BarcodePosition>): BarcodeInfo | null;
 
         protected _determineParity(codeFrequency: number, result: Array<number>): boolean;
-
-        protected _convertToUPCA(result: Array<number>): number[];
 
         protected _checksum(result: Array<number>): boolean;
 
@@ -475,42 +458,55 @@ export declare module Readers {
 
 }
 
+type InitCallback = (err?: Error) => void;
+
+export interface QuaggaErrorCodes {
+    readonly CAMERA_UNAVAILABLE: -1;
+    readonly INVALID_CONFIGURATION: 1000;
+    readonly UNKNOWN_READER: 1001;
+    readonly DUPLICATE_READER: 1002;
+    readonly INVALID_TARGET: 1003;
+    readonly MISSING_CALLBACK: 1004;
+    readonly NOT_INITIALIZED: 2000;
+    readonly INITIALIZATION_ABORTED: 2001;
+    readonly UNSUPPORTED_STREAM: 2002;
+    readonly MISSING_IMAGE_SOURCE: 3000;
+    readonly IMAGE_LOAD_FAILED: 3001;
+    readonly IMAGE_DECODE_FAILED: 3002;
+    readonly INVALID_IMAGE_DIMENSIONS: 3003;
+    readonly CANVAS_UNAVAILABLE: 3004;
+    readonly MISSING_DEPENDENCY: 3005;
+}
+
+export interface QuaggaError extends Error {
+    cause?: unknown;
+    code: QuaggaErrorCodes[keyof QuaggaErrorCodes];
+}
+
 export interface QuaggaJSStatic {
+    readonly ErrorCode: QuaggaErrorCodes;
+    ScanlineProcessors: typeof ScanlineProcessors;
     /**
-     * This method initializes the library for a given
-     * configuration config (see below) and invokes the callback when Quagga is
-     * ready to start. The initialization process also requests for camera
-     * access if real-time detection is configured.
+     * Initialize the scanner and request camera access for live streams.
+     * Without a callback, the promise resolves when the scanner is ready.
      */
-    init(
-        config: QuaggaJSConfigObject,
-        callback?: (err: any) => void
-    ): Promise<void>;
-
-    init(
-        config: QuaggaJSConfigObject,
-        callback: (err: any) => void,
-        imageWrapper: ImageWrapper,
-    ): Promise<void>;
+    init(config: QuaggaJSConfigObject, callback?: undefined, imageWrapper?: ImageWrapper): Promise<void>;
+    /** With a callback, completion and errors are reported through the callback. */
+    init(config: QuaggaJSConfigObject, callback: InitCallback, imageWrapper?: ImageWrapper): void;
+    init(config: QuaggaJSConfigObject, callback?: InitCallback, imageWrapper?: ImageWrapper): Promise<void> | void;
 
     /**
-     * When the library is initialized, the start()
-     * method starts the video-stream and begins locating and decoding the
-     * images.
-     *
-     * Optionally, you can pass a config object to start(), which will
-     * call init() and then start() for convenience.
-     *
-     * If start() is called without init() having been completed first,
-     * and no config is provided, an error will be thrown.
+     * Start or resume an initialized scanner. Live scanning starts synchronously.
+     * A single update can return a promise for the frame being decoded.
+     * Throws if initialization has not completed.
      */
-    start(): void;
+    start(): Promise<void> | void;
 
-    /**
-     * Combines init() and start() into a single call. Pass a config object
-     * and optionally a callback. If no callback is provided, returns a Promise.
-     */
-    start(config: QuaggaJSConfigObject, callback?: (err: any) => void): Promise<void>;
+    /** Initialize and start scanning. Resolves on startup, before any asynchronous decode finishes. */
+    start(config: QuaggaJSConfigObject, callback?: undefined): Promise<void>;
+    /** Report startup through the callback. */
+    start(config: QuaggaJSConfigObject, callback: InitCallback): void;
+    start(config: QuaggaJSConfigObject, callback?: InitCallback): Promise<void> | void;
 
     /**
      * If the decoder is currently running, after calling
@@ -607,6 +603,18 @@ export interface QuaggaJSStatic {
  * Used for accessing information about the active stream track and available video devices.
  */
 export interface QuaggaJSCameraAccess {
+    /** Whether the active camera supports switching its torch on and off. */
+    hasTorch(): boolean;
+    /** Reported torch state, or null if unavailable. */
+    getTorch(): boolean | null;
+    /** Whether the active camera exposes an adjustable zoom range. */
+    hasZoom(): boolean;
+    /** Adjustable zoom bounds and optional step, or null if unavailable. */
+    getZoomRange(): (MediaSettingsRange & { min: number; max: number }) | null;
+    /** Current zoom reported by the camera, or null if unavailable. */
+    getZoom(): number | null;
+    /** Request a camera zoom level. Does nothing without an active track. */
+    setZoom(zoom: number): Promise<void>;
     disableTorch(): Promise<void>;
     enableTorch(): Promise<void>;
     /**
@@ -632,7 +640,7 @@ export interface QuaggaJSCameraAccess {
     request(
         video: HTMLVideoElement | null,
         videoConstraints?: MediaTrackConstraintsWithDeprecated
-    ): Promise<void> | never;
+    ): Promise<void>;
     requestedVideoElement: HTMLVideoElement | null;
 }
 
@@ -653,7 +661,7 @@ export interface QuaggaJSResultCallbackFunction {
  */
 export interface QuaggaJSDebugDrawPath {
     (
-        path: any[],
+        path: ReadonlyArray<QuaggaJSxy | ArrayLike<number> | Record<string, number>>,
         def: QuaggaJSxyDef,
         ctx: CanvasRenderingContext2D,
         style: QuaggaJSStyle
@@ -665,7 +673,7 @@ export interface QuaggaJSDebugDrawPath {
  */
 export interface QuaggaJSDebugDrawRect {
     (
-        pos: any[],
+        pos: QuaggaJSxy,
         size: QuaggaJSRectSize,
         ctx: CanvasRenderingContext2D,
         style: QuaggaJSStyle
@@ -679,8 +687,8 @@ export interface QuaggaJSDebugDrawRect {
  */
 // TODO: remove QuaggaJSxyDef from global type-defs (it's only used in image_debug, i think, which has a local definition)
 export interface QuaggaJSxyDef {
-    x: any;
-    y: any;
+    x: string | number;
+    y: string | number;
 }
 
 /**
@@ -746,8 +754,14 @@ export interface QuaggaJSResultCollector {
      */
     create?(param: QuaggaJSResultCollector): QuaggaJSResultCollector;
 
-    getResults?(): QuaggaJSCodeResult[];
+    getResults?(): QuaggaJSCollectedResult[];
     willReadFrequently?: boolean;
+}
+
+export interface QuaggaJSCollectedResult {
+    codeResult: QuaggaJSCodeResult;
+    /** Image data URL included when capture is enabled. */
+    frame?: string;
 }
 
 /**
@@ -818,6 +832,28 @@ export interface QuaggaJSResultObject_CodeResult {
 }
 
 export type InputStreamType = 'VideoStream' | 'ImageStream' | 'LiveStream';
+
+export type QuaggaJSScanlineFunction = (samples: {
+    line: number[];
+    min: number;
+    max: number;
+}) => { line: number[]; threshold?: number };
+
+export type QuaggaJSScanlineProcessor = 'adaptive' | 'midpoint' | 'otsu' | QuaggaJSScanlineFunction;
+
+export type QuaggaJSScanlineExtension = number | {
+    /** Fraction of the original line length to add at each end, from 0 to 1. */
+    extension: number;
+    /** Maximum lines per box per processor, including the center. Defaults to 16 first, then 8. */
+    slices?: number;
+};
+
+export declare const ScanlineProcessors: {
+    adaptive: QuaggaJSScanlineFunction;
+    /** Create one pass with a brightness offset from -255 to 255, defaulting to 0. */
+    midpoint(offset?: number): QuaggaJSScanlineFunction;
+    otsu: QuaggaJSScanlineFunction;
+};
 
 export interface QuaggaJSConfigObject {
     /**
@@ -900,8 +936,14 @@ export interface QuaggaJSConfigObject {
         mime?: string;
 
         singleChannel?: boolean;
+        /** Browser only. Average 2x2 canvas pixels before localization and decoding. Defaults to false. */
+        halfSample?: boolean;
         size?: number;
         sequence?: boolean;
+        /** Image path, URL or sequence directory. */
+        src?: string;
+        /** Number of images in a sequence. */
+        length?: number;
 
         debug?: {
             /**
@@ -928,14 +970,9 @@ export interface QuaggaJSConfigObject {
     numOfWorkers?: number;
 
     /**
-     * This top-level property controls the scan-frequency of the video-stream.
-     * It’s optional and defines the maximum number of scans per second.
-     * This renders useful for cases where the scan-session is long-running and
-     * resources such as CPU power are of concern.
-     *
-     * Note: This specifies a maximum, not an absolute rate. If the system cannot
-     * achieve the requested frequency due to CPU limitations or other factors,
-     * scans will occur as fast as the system allows.
+     * Maximum scans per second for live camera input. Omitting frequency
+     * or setting it to 0 selects 60. Display refresh rate and processing
+     * time can limit the actual rate. Does not affect decodeSingle().
      */
     frequency?: number;
 
@@ -953,6 +990,27 @@ export interface QuaggaJSConfigObject {
     };
 
     decoder?: {
+        /**
+         * Ordered fractions to add at each end, optionally paired with a positive integer slice count.
+         * A non-empty list replaces the defaults. In multiple mode each box retries independently.
+         * @default [0.10, 0.35, 0.40]
+         */
+        scanlineExtensions?: QuaggaJSScanlineExtension[];
+
+        /**
+         * Ordered scan-line processors. In multiple mode only missed boxes continue to the next processor.
+         * A supplied list replaces the defaults for all readers. An empty list skips scan-line decoding.
+         * @default ['adaptive', 'midpoint']
+         */
+        scanlineProcessors?: QuaggaJSScanlineProcessor[];
+
+        /**
+         * Number of additional parallel lines that must agree (integer from 0 to 6).
+         * Reader config overrides this value. Defaults to 1 for EAN and UPC,
+         * 2 for Pharmacode and 0 for other built-in readers.
+         */
+        adjacentLineChecks?: number;
+
         /**
          * @default [ "code_128_reader" ]
          */
@@ -987,10 +1045,8 @@ export interface QuaggaJSConfigObject {
         };
 
         /**
-         * The multiple property tells the decoder if it should continue decoding after finding a valid barcode.
-         * If multiple is set to true, the results will be returned as an array of result objects.
-         * Each object in the array will have a box, and may have a codeResult
-         * depending on the success of decoding the individual box.
+         * Decode each box independently, then append matches from all whole-image readers.
+         * Undecoded boxes have no codeResult. Image matches may omit box. Duplicates are retained.
          */
         multiple?: boolean;
     };
@@ -1006,6 +1062,13 @@ export interface QuaggaJSConfigObject {
          * Available values: x-small, small, medium, large, x-large
          */
         patchSize?: string;
+
+        /**
+         * Retry changed locator boxes once on a miss. In multiple mode each missed box is eligible.
+         * Requires locate: true. Adds work on missed scans.
+         * @default false
+         */
+        refineOnMiss?: boolean;
 
         /**
          * @default "global"
@@ -1083,9 +1146,7 @@ export interface QuaggaJSConfigObject {
 }
 
 export interface QuaggaJSReaderConfig {
-    config: {
-        supplements: string[];
-    };
+    config: BarcodeReaderConfig;
     format: string;
 }
 

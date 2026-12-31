@@ -3,7 +3,7 @@
 // odd waitForVideo() function that polls to see if the video has started.
 import omit from 'lodash/omit';
 import { getUserMedia, enumerateDevices } from '../common/mediaDevices';
-import Exception from '../quagga/Exception';
+import { createError, ErrorCode } from '../quagga/Exception';
 import type {
     MediaTrackConstraintsWithDeprecated,
     QuaggaJSCameraAccess as CameraAccessType,
@@ -26,7 +26,7 @@ function waitForVideo(video: HTMLVideoElement): Promise<void> {
                     window.setTimeout(checkVideo, 500);
                 }
             } else {
-                reject(new Exception('Unable to play video stream. Is webcam working?', -1)); // TODO: add error code
+                reject(createError(ErrorCode.CAMERA_UNAVAILABLE, 'Unable to play video stream. Is webcam working?'));
             }
             attempts--;
         }
@@ -76,16 +76,13 @@ function deprecatedConstraints(videoConstraints: MediaTrackConstraintsWithDeprec
     return normalized;
 }
 
-// TODO: #192 I don't think there's any good reason pickConstraints should return a Promise,
-// I think it was just that way so it could be chained to other functions that did return a Promise.
-// That's not necessary with async functions being a thing, so that should be fixed.
-export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDeprecated = {}): Promise<MediaStreamConstraints> {
+export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDeprecated = {}): MediaStreamConstraints {
     const video = deprecatedConstraints(videoConstraints);
 
-    if (video && video.deviceId && video.facingMode) {
+    if (video?.deviceId && video.facingMode) {
         delete video.facingMode;
     }
-    return Promise.resolve({ audio: false, video });
+    return { audio: false, video };
 }
 
 /**
@@ -98,7 +95,7 @@ export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDepre
  */
 async function enumerateVideoDevices(
     videoConstraints?: MediaTrackConstraintsWithDeprecated,
-): Promise<Array<MediaDeviceInfo>> {
+): Promise<MediaDeviceInfo[]> {
     const devices = await enumerateDevices();
     const videoDevices = devices.filter((device: MediaDeviceInfo) => device.kind === 'videoinput');
 
@@ -108,7 +105,7 @@ async function enumerateVideoDevices(
     }
 
     // Filter devices based on constraints by trying to get a media stream for each
-    const constrainedDevices: Array<MediaDeviceInfo> = [];
+    const constrainedDevices: MediaDeviceInfo[] = [];
 
     // Process constraints but exclude deviceId since we'll set it ourselves for each device
     const processedConstraints = deprecatedConstraints(videoConstraints);
@@ -124,8 +121,9 @@ async function enumerateVideoDevices(
                     deviceId: { exact: device.deviceId },
                 },
             };
+            // Release each camera before probing the next one on devices that only allow one open stream.
+            // eslint-disable-next-line no-await-in-loop
             const stream = await getUserMedia(constraints);
-            // Stop all tracks immediately after testing
             stream.getTracks().forEach((track) => track.stop());
             constrainedDevices.push(device);
         } catch {
@@ -145,7 +143,39 @@ function getActiveTrack(): MediaStreamTrack | null {
         return null;
     }
     const tracks = streamRef.getVideoTracks();
-    return tracks && tracks?.length ? tracks[0] : null;
+    return tracks?.length ? tracks[0] : null;
+}
+
+// TypeScript's DOM declarations omit the image capture fields on video tracks.
+type CameraCapabilities = MediaTrackCapabilities & {
+    torch?: boolean | boolean[];
+    zoom?: MediaSettingsRange;
+};
+
+type CameraSettings = MediaTrackSettings & {
+    torch?: boolean;
+    zoom?: number;
+};
+
+function getCameraTrack(): MediaStreamTrack | null {
+    const track = getActiveTrack();
+    return track?.readyState === 'ended' ? null : track;
+}
+
+function getCapabilities(): CameraCapabilities | undefined {
+    return getCameraTrack()?.getCapabilities?.();
+}
+
+function getSettings(): CameraSettings | undefined {
+    return getCameraTrack()?.getSettings?.();
+}
+
+function getZoomRange() {
+    const range = getCapabilities()?.zoom;
+    const { min, max } = range ?? {};
+    return typeof min === 'number' && typeof max === 'number' && max > min
+        ? { ...range, min, max }
+        : null;
 }
 
 /**
@@ -163,13 +193,16 @@ function getActiveStream(): MediaStream | null {
  */
 const QuaggaJSCameraAccess: CameraAccessType = {
     requestedVideoElement: null,
-    async request(video: HTMLVideoElement | null, videoConstraints?: MediaTrackConstraintsWithDeprecated): Promise<any> {
+    async request(
+        video: HTMLVideoElement | null,
+        videoConstraints?: MediaTrackConstraintsWithDeprecated,
+    ): Promise<void> {
         QuaggaJSCameraAccess.requestedVideoElement = video;
-        const newConstraints = await pickConstraints(videoConstraints);
+        const newConstraints = pickConstraints(videoConstraints);
         return initCamera(video, newConstraints);
     },
     release(): Promise<void> {
-        const tracks = streamRef && streamRef.getVideoTracks();
+        const tracks = streamRef?.getVideoTracks();
         if (QuaggaJSCameraAccess.requestedVideoElement !== null) {
             QuaggaJSCameraAccess.requestedVideoElement.pause();
         }
@@ -177,7 +210,7 @@ const QuaggaJSCameraAccess: CameraAccessType = {
         QuaggaJSCameraAccess.requestedVideoElement = null;
         return new Promise<void>((resolve) => {
             setTimeout(() => {
-                if (tracks && tracks.length) {
+                if (tracks?.length) {
                     tracks.forEach((track) => track.stop());
                 }
                 resolve();
@@ -191,6 +224,28 @@ const QuaggaJSCameraAccess: CameraAccessType = {
         return track ? track.label : '';
     },
     getActiveTrack,
+    hasTorch() {
+        const torch = getCapabilities()?.torch;
+        // Some browsers return a boolean. A list with only one state is fixed.
+        return torch === true || (Array.isArray(torch) && torch.includes(true) && torch.includes(false));
+    },
+    getTorch() {
+        return getSettings()?.torch ?? null;
+    },
+    hasZoom() {
+        return getZoomRange() !== null;
+    },
+    getZoomRange,
+    getZoom() {
+        return getSettings()?.zoom ?? null;
+    },
+    async setZoom(zoom) {
+        const track = getCameraTrack();
+        if (track) {
+            const constraint: MediaTrackConstraintSet & { zoom: number } = { zoom };
+            await track.applyConstraints({ advanced: [constraint] });
+        }
+    },
     async disableTorch() {
         const track = getActiveTrack();
         // TODO: should we acquire camera access even if there's no current camera open?

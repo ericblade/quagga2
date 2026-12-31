@@ -27,7 +27,9 @@ The first step is converting the color image to binary (black and white). Instea
 
 ![Binary Image](../assets/binary.png)
 
-Otsu's method analyzes the image histogram and automatically separates foreground (barcode) from background, even with uneven lighting.
+Otsu's method counts the pixels at each brightness and chooses a cutoff between
+dark and light groups. The [locator threshold](../reference/configuration.md#locator-thresholding)
+can cover the whole image or individual patches.
 
 ### Step 2: Slicing into a Grid {#step-2-slicing-grid}
 
@@ -90,6 +92,14 @@ Cells are evaluated based on how parallel their lines are:
 3. **Select dominant cluster**: Pick the cluster with the most members
 4. **Quality threshold**: Only accept cells where ≥75% of components share the same angle
 
+A bar has the same orientation whichever end you start from. For example,
+179° and 1° are both almost horizontal. A simple average gives 90°, which
+would put the bars upright. Quagga uses an *axial mean* when updating each
+cluster, averaging the winning lines in a patch and fitting the final box.
+It doubles the angles to find a shared reference direction, then measures
+each tilt relative to that reference before averaging. For this pair, the
+tilts are −1° and +1° from horizontal, so the answer is 0°.
+
 Cells that pass this test are called **patches** and contain:
 
 - Unique index
@@ -104,15 +114,15 @@ Yellow boxes show patches that were classified as possible barcode areas. Note s
 
 ### Step 7: Finding Connected Cells {#step-7-finding-connected-cells}
 
-Patches are grouped together if they're neighbors with similar orientation (within 5% angle difference). This is done using recursive component labeling.
+Patches are grouped together if they're neighbors with similar orientation (less than about 18° apart). This is done using recursive component labeling.
 
 ![Connected patch labels](../assets/connected-patch-labels.png)
 
-Each color represents a distinct group. Sometimes adjacent patches have different colors due to angle differences exceeding the 5% threshold.
+Each color represents a distinct group. Sometimes adjacent patches have different colors due to angle differences exceeding this tolerance.
 
 ### Step 8: Selecting Groups {#step-8-selecting-groups}
 
-Groups are sorted by size (number of patches) and only the largest groups are kept - these are most likely to be actual barcodes.
+Quagga keeps connected groups of at least five patches and tries the largest groups first.
 
 ![Remaining patch labels](../assets/remaining-patch-labels.png)
 
@@ -134,18 +144,51 @@ For each group, a **minimum bounding box** is calculated:
 ![Bounding box](../assets/bb-binary.png)
 *Final bounding box rotated back to match barcode orientation*
 
-The bounding box now precisely outlines the barcode, including its rotation and scale. This information is passed to the decoder.
+The decoder uses this outline to position its scan lines. Text connected to the bars can make the outline too large or skew its angle.
 
 ## Stage 2: Barcode Decoder {#stage-2-barcode-decoder}
 
 With the bounding box and orientation known, the decoder:
 
-1. Samples pixel intensities along scan lines within the box
-2. Detects transitions from black to white (edges of bars)
-3. Calculates bar widths
-4. Matches patterns against the selected barcode format(s)
-5. Validates checksums
-6. Returns the decoded data
+1. Samples pixel intensities along scan lines that cross the box and can [extend past its edges](../reference/configuration.md#decoder-scanline-extensions)
+2. Uses a [scanline processor](../reference/configuration.md#decoder-scanline-processors) to convert the grayscale samples into a binary pattern
+3. Passes the pattern to the configured barcode readers
+4. Checks whether the widths of consecutive runs of 1s and 0s match a supported barcode format
+5. Validates checksums where supported
+6. Checks [nearby parallel lines](../reference/configuration.md#decoder-adjacent-line-checks) if the reader requires confirmation
+7. Returns the decoded data
+
+If no box yields a code, the decoder can try another brightness cutoff or
+processor on the same boxes. Changing processors cannot recover a region
+the locator missed.
+
+### Refining a missed box {#refining-a-missed-box}
+
+With [`locator.refineOnMiss`](../reference/configuration.md#locator-refine-on-miss)
+enabled, Quagga can reconsider the patches in an undecoded box. In multiple
+mode this includes misses in frames where other boxes decoded successfully.
+Imagine a price label where a few letters connect a line
+of text to the barcode. Removing those patches from the group can bring
+the scan lines back across the bars.
+
+1. Divide each patch into four quarters. Use a Scharr filter to measure
+   how brightness changes across neighboring grayscale pixels. Parallel
+   edges give a consistent direction, while the edges of letters often
+   point in several directions.
+2. Keep a patch if at least two quarters have coherence of 0.75 or higher
+   (1 means perfectly aligned) and their bar directions are within 3° of
+   that patch's original angle. The 3° is a tolerance for accepting evidence.
+   Quagga does not rotate the image or try a series of angles.
+3. Reconnect the remaining neighboring patches using the usual orientation
+   test. The largest connected group must contain at least five patches,
+   more than half the retained patches and at least half the original group.
+   It must also span at least two thirds of the original box along the scan
+   direction. These limits help avoid fitting a box to a small fragment.
+4. Fit a box to that group using the same axial mean. Retry only boxes whose
+   corners changed. The decoder still samples the original grayscale image,
+   including pixels inside discarded patches. Nothing is painted over.
+
+The edge and span checks are in [refine.ts](https://github.com/ericblade/quagga2/blob/master/src/locator/refine.ts).
 
 ## Why This Approach? {#why-this-approach}
 

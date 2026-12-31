@@ -1,82 +1,94 @@
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
+import sinon from 'sinon';
+import BarcodeLocator from '../../../locator/barcode_locator';
 import Quagga from '../../../quagga';
-
-// Utility to build a base config for browser decodeSingle
-function baseConfig() {
-  return {
-    inputStream: {
-      type: 'ImageStream',
-      size: 640,
-      // sequence disabled; single image
-    },
-    locator: {
-      patchSize: 'medium',
-      halfSample: false,
-    },
-    numOfWorkers: 0,
-    decoder: {
-      readers: ['code_128_reader'],
-    },
-    locate: true,
-    src: '/test/fixtures/code_128/image-001.jpg',
-  } as any;
-}
+import FrameGrabber from '../../frame_grabber_browser';
+import streams from '../../input_stream/input_stream_browser';
+import type { ScanResult } from '../../../QuaggaContext';
 
 describe('FrameGrabber Browser inputStream.halfSample', () => {
-  function canvasMeanRGBA(canvas?: HTMLCanvasElement | null) {
-    if (!canvas) return { r: 0, g: 0, b: 0, a: 0 };
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return { r: 0, g: 0, b: 0, a: 0 };
-    const w = canvas.width;
-    const h = canvas.height;
-    const img = ctx.getImageData(0, 0, w, h).data;
-    let r = 0, g = 0, b = 0, a = 0;
-    for (let i = 0; i < img.length; i += 4) {
-      r += img[i];
-      g += img[i + 1];
-      b += img[i + 2];
-      a += img[i + 3];
+    it('draws once and writes every output pixel from complete 2x2 blocks', async () => {
+        // A canvas stands in for a live video frame. Leave a spare row and column.
+        const source = document.createElement('canvas');
+        source.width = 9;
+        source.height = 7;
+        Object.defineProperties(source, {
+            videoWidth: { value: source.width },
+            videoHeight: { value: source.height },
+        });
+        const ctx = source.getContext('2d')!;
+        const pixels = ctx.createImageData(9, 7);
+        for (let i = 0; i < 9 * 7; i++) {
+            pixels.data.set([i * 2, 0, 0, 255], i * 4);
+        }
+        ctx.putImageData(pixels, 0, 0);
+
+        const stream = streams.createLiveStream(source as unknown as HTMLVideoElement);
+        await stream.setInputStream({ type: 'LiveStream', halfSample: true, singleChannel: true });
+        stream.trigger('canrecord', []);
+        BarcodeLocator.checkImageConstraints(stream, { halfSample: false, patchSize: 'medium' });
+        const canvas = document.createElement('canvas');
+        const grabber = FrameGrabber.create(stream, canvas);
+        expect(grabber.getSize()).to.include({ x: 4, y: 3 });
+        expect([canvas.width, canvas.height]).to.deep.equal([9, 7]);
+
+        const draw = sinon.spy(CanvasRenderingContext2D.prototype, 'drawImage');
+        try {
+            expect(grabber.grab()).to.equal(true);
+            expect(draw.callCount).to.equal(1);
+            const data: unknown = grabber.getData();
+            if (!(data instanceof Uint8Array)) throw new Error('Expected grayscale pixels');
+            expect(Array.from(data)).to.deep.equal([
+                10, 14, 18, 22,
+                46, 50, 54, 58,
+                82, 86, 90, 94,
+            ]);
+        } finally {
+            draw.restore();
+        }
+    });
+
+    it('locates and reads a barcode with both sampling stages enabled', async () => {
+        const result = await Quagga.decodeSingle({
+            src: '/test/fixtures/codabar/image-003.jpg',
+            inputStream: { halfSample: true },
+            locator: { halfSample: true, patchSize: 'medium' },
+            decoder: { readers: ['codabar_reader'] },
+            locate: true,
+            numOfWorkers: 0,
+        }) as ScanResult | null;
+        expect(result?.codeResult?.code).to.equal('C$399.95A');
+        expect(result?.boxes).to.include(result?.box);
+    });
+
+    for (const halfSample of [false, true]) {
+        it(`decodes a cropped image in canvas coordinates with inputStream.halfSample=${halfSample}`, async () => {
+            const result = await Quagga.decodeSingle({
+                src: '/test/fixtures/code_128/image-015.png',
+                inputStream: {
+                    size: 0,
+                    halfSample,
+                    area: {
+                        top: '10%',
+                        left: '5%',
+                        right: '5%',
+                        bottom: '10%',
+                    },
+                },
+                decoder: { readers: ['code_128_reader'] },
+                locator: { halfSample: false, patchSize: 'medium' },
+                locate: false,
+                numOfWorkers: 0,
+            }) as ScanResult | null;
+            expect(result?.codeResult?.code).to.equal('München');
+            // Patch alignment leaves a 640x224 region at (36, 31) in both modes.
+            expect(result?.box?.[0][0]).to.equal(36);
+            expect(result?.box?.[0][1]).to.equal(31);
+            expect(result?.box?.[2][0]).to.equal(676);
+            expect(result?.box?.[2][1]).to.equal(255);
+            expect(result?.line?.[0].y).to.equal(143);
+            expect(result?.line?.[1].x).to.equal(676);
+        });
     }
-    const count = img.length / 4;
-    return { r: r / count, g: g / count, b: b / count, a: a / count };
-  }
-
-  it('captures decode result and optional canvas with inputStream.halfSample=false', async function() {
-    this.timeout(10000);
-    const config = baseConfig();
-    // Explicitly ensure inputStream.halfSample is false
-    (config as any).inputStream.halfSample = false;
-    const result = await Quagga.decodeSingle(config as any);
-    expect(result, 'expect decode to succeed without halfSample at acquisition').to.be.an('Object');
-    expect(Quagga.canvas).to.be.an('Object');
-    expect(Quagga.canvas.dom).to.be.an('Object');
-    expect(Quagga.canvas.ctx).to.be.an('Object');
-    const imgCanvas = (Quagga.canvas.dom && (Quagga.canvas.dom as any).image) || (Quagga.canvas.ctx && (Quagga.canvas.ctx as any).image && (Quagga.canvas.ctx as any).image.canvas) || null;
-    const overlayCanvas = (Quagga.canvas.dom && (Quagga.canvas.dom as any).overlay) || (Quagga.canvas.ctx && (Quagga.canvas.ctx as any).overlay && (Quagga.canvas.ctx as any).overlay.canvas) || null;
-    const docCanvas = document.querySelector('canvas') as HTMLCanvasElement | null;
-    const chosen = (imgCanvas || overlayCanvas || docCanvas) as HTMLCanvasElement | null;
-    const mean = canvasMeanRGBA(chosen);
-    // Store on window for comparison in next test
-    (window as any).__mean_no_halfsample = mean;
-  });
-
-  it('captures decode result and optional canvas with inputStream.halfSample=true', async function() {
-    this.timeout(10000);
-    const config = baseConfig();
-    // Toggle inputStream.halfSample to true to exercise half-sample path in browser grabber
-    (config as any).inputStream.halfSample = true;
-    const result = await Quagga.decodeSingle(config as any);
-    // Decode may return null when halfSample is applied at acquisition
-    expect(result === null || typeof result === 'object', 'result should be object or null').to.be.true;
-    const imgCanvas = (Quagga.canvas.dom && (Quagga.canvas.dom as any).image) || (Quagga.canvas.ctx && (Quagga.canvas.ctx as any).image && (Quagga.canvas.ctx as any).image.canvas) || null;
-    const overlayCanvas = (Quagga.canvas.dom && (Quagga.canvas.dom as any).overlay) || (Quagga.canvas.ctx && (Quagga.canvas.ctx as any).overlay && (Quagga.canvas.ctx as any).overlay.canvas) || null;
-    const docCanvas = document.querySelector('canvas') as HTMLCanvasElement | null;
-    const chosen = (imgCanvas || overlayCanvas || docCanvas) as HTMLCanvasElement | null;
-    const mean = canvasMeanRGBA(chosen);
-    const prev = (window as any).__mean_no_halfsample;
-    // Validate a difference: either decode differs or canvas mean differs
-    const decodeDiffers = (result === null);
-    const delta = Math.abs(mean.r - prev.r) + Math.abs(mean.g - prev.g) + Math.abs(mean.b - prev.b);
-    expect(decodeDiffers || delta > 1, 'expect either decode result or canvas to differ').to.be.true;
-  });
 });

@@ -17,6 +17,8 @@ jobs:
       matrix:
         node-version: [20.x, 22.x, 24.x, 25.x]
         os: [ubuntu-latest, windows-latest, macOS-latest]
+    env:
+      COLLECT_COVERAGE: ${{ matrix.node-version == '24.x' && matrix.os == 'ubuntu-latest' }}
     steps:
     - uses: actions/checkout@v7
     - name: Use Node.js ${{ matrix.node-version }}
@@ -29,17 +31,44 @@ jobs:
         npm --version
     - name: ci install
       run: npm ci
+    - name: Check library error construction
+      run: npm run lint:errors
     - name: build
       run: npm run build --if-present
       env:
         CI: true
         NODE_OPTIONS: --openssl-legacy-provider # necessary for webpack v4 in node 20+
+    - name: Test packed Node installs with and without optional dependencies
+      run: npm run test:package
     - name: module test
       run: npm run test:module
     - name: run all code tests
+      if: env.COLLECT_COVERAGE != 'true'
       run: npm test
       env:
         NODE_OPTIONS: --openssl-legacy-provider # necessary for webpack v4 in node 20+
+    - name: Run Node tests with coverage
+      if: env.COLLECT_COVERAGE == 'true'
+      run: npm run coverage:node
+    - name: Upload Node coverage
+      if: env.COLLECT_COVERAGE == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: coverage-node
+        path: coverage-node/
+        if-no-files-found: error
+    - name: Run Cypress tests with coverage
+      if: env.COLLECT_COVERAGE == 'true'
+      run: npm run coverage
+      env:
+        NODE_OPTIONS: --openssl-legacy-provider
+    - name: Upload browser coverage
+      if: env.COLLECT_COVERAGE == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: coverage-browser
+        path: coverage/
+        if-no-files-found: error
     - name: test package import
       run: |
         npm install ts-node @std/esm

@@ -26,12 +26,15 @@ $(function() {
         _pendingReinit: false,
         init: function() {
             var self = this;
+            $(".reader-config-group").prop("disabled", true);
             Quagga.init(this.state, function(err) {
+                $(".reader-config-group").prop("disabled", false);
                 if (err) {
                     return self.handleError(err);
                 }
                 //Quagga.registerResultCollector(resultCollector);
                 App.attachListeners();
+                resetStats();
                 Quagga.start();
                 App.initCameraSelection();
                 App.checkCapabilities();
@@ -70,47 +73,18 @@ $(function() {
             }
         },
         checkCapabilities: function() {
-            var track = Quagga.CameraAccess.getActiveTrack();
-            var capabilities = {};
-            if (typeof track.getCapabilities === 'function') {
-                capabilities = track.getCapabilities();
-            }
-            this.applySettingsVisibility('zoom', capabilities.zoom);
-            this.applySettingsVisibility('torch', capabilities.torch);
-        },
-        updateOptionsForMediaRange: function(node, range) {
-            console.log('updateOptionsForMediaRange', node, range);
-            var NUM_STEPS = 6;
-            var stepSize = (range.max - range.min) / NUM_STEPS;
-            var option;
-            var value;
-            while (node.firstChild) {
-                node.removeChild(node.firstChild);
-            }
-            for (var i = 0; i <= NUM_STEPS; i++) {
-                value = range.min + (stepSize * i);
-                option = document.createElement('option');
-                option.value = value;
-                option.innerHTML = value;
-                node.appendChild(option);
-            }
-        },
-        applySettingsVisibility: function(setting, capability) {
-            // depending on type of capability
-            if (typeof capability === 'boolean') {
-                var node = document.querySelector('input[name="settings_' + setting + '"]');
-                if (node) {
-                    node.parentNode.style.display = capability ? 'block' : 'none';
-                }
-                return;
-            }
-            if (window.MediaSettingsRange && capability instanceof window.MediaSettingsRange) {
-                var node = document.querySelector('select[name="settings_' + setting + '"]');
-                if (node) {
-                    this.updateOptionsForMediaRange(node, capability);
-                    node.parentNode.style.display = 'block';
-                }
-                return;
+            var camera = Quagga.CameraAccess;
+            var torch = document.querySelector('input[name="settings_torch"]');
+            var zoom = document.querySelector('input[name="settings_zoom"]');
+            torch.parentNode.style.display = camera.hasTorch() ? 'block' : 'none';
+            torch.checked = camera.getTorch() === true;
+            var range = camera.getZoomRange();
+            zoom.parentNode.style.display = range ? 'block' : 'none';
+            if (range) {
+                zoom.min = range.min;
+                zoom.max = range.max;
+                zoom.step = range.step > 0 ? range.step : 'any';
+                zoom.value = camera.getZoom() ?? range.min;
             }
         },
         initCameraSelection: function(){
@@ -166,7 +140,6 @@ $(function() {
             });
 
             $(".controls .reader-config-group").on("change", "input, select", function(e) {
-                e.preventDefault();
                 var $target = $(e.target),
                     value = $target.attr("type") === "checkbox" ? $target.prop("checked") : $target.val(),
                     name = $target.attr("name"),
@@ -209,20 +182,21 @@ $(function() {
                 return result + value.charAt(0).toUpperCase() + value.substring(1);
             });
         },
-        detachListeners: function() {
-            $(".controls").off("click", "button.stop");
-            $(".controls .reader-config-group").off("change", "input, select");
-        },
-        applySetting: function(setting, value) {
-            var track = Quagga.CameraAccess.getActiveTrack();
-            if (track && typeof track.getCapabilities === 'function') {
-                switch (setting) {
-                case 'zoom':
-                    return track.applyConstraints({advanced: [{zoom: parseFloat(value)}]});
-                case 'torch':
-                    return track.applyConstraints({advanced: [{torch: !!value}]});
+        applySetting: async function(setting, value) {
+            var camera = Quagga.CameraAccess;
+            var track = camera.getActiveTrack();
+            if (!track) return;
+            try {
+                if (setting === 'zoom' && camera.hasZoom()) {
+                    await camera.setZoom(Number(value));
+                } else if (setting === 'torch') {
+                    if (value) await camera.enableTorch();
+                    else await camera.disableTorch();
                 }
+            } catch (error) {
+                console.warn('Could not change camera setting', setting, error);
             }
+            if (track === camera.getActiveTrack()) App.checkCapabilities();
         },
         setState: function(path, value) {
             var self = this;
@@ -237,8 +211,9 @@ $(function() {
                 var setting = path.substring(9);
                 return self.applySetting(setting, value);
             }
-            // If switching cameras, replace constraints entirely with { deviceId: { exact } }
-            if (path === 'inputStream.constraints' && value && typeof value === 'object' && 'deviceId' in value && Object.keys(value).length === 1) {
+            if (path === 'decoder.scanlineProcessors' || path === 'decoder.scanlineExtensions') {
+                ScanlinePresets.set(self.state.decoder, path, value);
+            } else if (path === 'inputStream.constraints' && value && typeof value === 'object' && 'deviceId' in value && Object.keys(value).length === 1) {
                 if (!self.state.inputStream) self.state.inputStream = {};
                 var dev = value.deviceId;
                 self.state.inputStream.constraints = { deviceId: (typeof dev === 'object' ? dev : { exact: dev }) };
@@ -252,15 +227,14 @@ $(function() {
             console.log('[App.setState] path:', path, 'pending:', App._pendingReinit);
             // Prevent overlapping stop/reinit sequences
             if (App._pendingReinit) {
-                // Already stopping/reiniting, just update the debounce timer
-                console.log('[App.setState] Already pending, just updating debounce');
-                App.reinit();
+                // State is current. Wait for stop to finish before scheduling init.
+                if (App._initDebounceTimer !== null) App.reinit();
                 return;
             }
 
             console.log('[App.setState] Calling stop and scheduling reinit');
             App._pendingReinit = true;
-            App.detachListeners();
+            $(".controls").off("click", "button.stop");
             var stopResult = Quagga.stop();
             if (stopResult && typeof stopResult.then === 'function') {
                 stopResult.then(function(){
@@ -274,6 +248,7 @@ $(function() {
             }
         },
         inputMapper: {
+            frequency: Number,
             inputStream: {
                 constraints: function(value){
                     if (/^(\d+)x(\d+)$/.test(value)) {
@@ -333,6 +308,7 @@ $(function() {
             },
             locator: {
                 patchSize: "medium",
+                refineOnMiss: false,
                 halfSample: true
             },
             frequency: 10,
@@ -350,18 +326,23 @@ $(function() {
     console.log('[Startup] Calling initial App.reinit()');
     App.reinit();
 
-    var processedCount = 0;
+    var processedCount, detectedCount, startedAt, lastUpdate;
+    function resetStats() {
+        processedCount = detectedCount = 0;
+        startedAt = lastUpdate = performance.now();
+        $("#scan-stats").text("Measuring scans…");
+    }
+
     Quagga.onProcessed(function(result) {
         processedCount++;
-        /*
-        console.log('onProcessed #' + processedCount + ':', result ? {
-            hasBox: !!result.box,
-            boxLength: result.box ? result.box.length : 0,
-            hasBoxes: !!result.boxes,
-            boxesLength: result.boxes ? result.boxes.length : 0,
-            codeResult: !!result.codeResult
-        } : 'null result');
-*/
+        if (result && result.codeResult) detectedCount++;
+        var now = performance.now();
+        if (now - lastUpdate >= 1000) {
+            var rate = (1000 * processedCount / (now - startedAt)).toFixed(1);
+            $("#scan-stats").text(rate + " scans/sec (limit " + App.state.frequency +
+                ") · " + detectedCount + " of " + processedCount + " frames decoded");
+            lastUpdate = now;
+        }
         var drawingCtx = Quagga.canvas.ctx.overlay,
             drawingCanvas = Quagga.canvas.dom.overlay;
 

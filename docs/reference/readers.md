@@ -60,7 +60,7 @@ Quagga.init({
 
 ### Reader Priority and Order {#reader-priority-and-order}
 
-**Readers are processed in the exact order they appear in the `readers` array.** The first reader to successfully decode the barcode wins - subsequent readers are not tried.
+**Quagga follows the `readers` order within each stage, trying scan lines before whole-image decoding.** The first reader whose result passes any required [nearby line confirmation](configuration.md#decoder-adjacent-line-checks) wins.
 
 This allows you to prioritize certain formats over others when multiple formats might match the same barcode pattern:
 
@@ -76,7 +76,7 @@ decoder: {
 - Readers are processed sequentially, not in parallel
 - Some readers may return false positives for other formats
 - Example: EAN-13 and UPC-A/UPC-E share similar patterns and can clash
-- The first successful decode is returned immediately
+- The first successful reader wins on each line. [Scan-line processors](configuration.md#decoder-scanline-processors) keep that order on every pass. In multiple mode, retries continue independently for each undecoded box.
 
 **Best practice**: List your most commonly expected barcode types first for best accuracy and performance.
 
@@ -281,7 +281,10 @@ Quagga.init({
 
 ### External Reader Priority {#external-reader-priority}
 
-External readers follow the **same priority rules** as built-in readers. Once registered with `Quagga.registerReader()`, an external reader can be placed anywhere in the `readers` array, and its position determines when it attempts to decode relative to other readers:
+Quagga tries scan-line readers in `readers` order. If no scan line succeeds or
+the locator finds no boxes, it tries [whole-image readers](../how-to-guides/external-readers.md#image-based-readers)
+in the same order. With [`multiple: true`](configuration.md#decoder-multiple),
+it always tries all whole-image readers after the scan-line stage.
 
 ```javascript
 // Register external reader first
@@ -290,7 +293,7 @@ Quagga.registerReader('my_custom_reader', MyCustomReader);
 // Use in config - position determines priority
 Quagga.init({
   decoder: {
-    // External reader tried first, then built-in readers
+    // Try the external scan-line reader first
     readers: ['my_custom_reader', 'ean_reader', 'code_128_reader']
   }
 });
@@ -298,9 +301,7 @@ Quagga.init({
 
 **Key points:**
 - External readers must be registered via `registerReader()` before use
-- Their position in `readers` array determines decode priority
-- There is no automatic "internal first, external second" ordering
-- External readers interleave freely with built-in readers
+- Within each stage, external and built-in readers follow the same priority rules
 
 ### Creating Custom Readers {#creating-custom-readers}
 
@@ -337,12 +338,21 @@ the Pharmacode in `test/fixtures/pharmacode/image-005.jpg` reads as `64`
 upright and `95` when rotated 180°. Show users which way to hold the package.
 The reader's `direction` field cannot tell you whether the package is upright.
 
+For patterns with both narrow and wide bars, the reader also checks the
+largest gap against the widest bar. This helps reject unrelated marks that
+look like a two-bar code. A single gap can pass a spacing consistency check
+because there are no other gaps to compare it with.
+
 Pharmacode has no check digit. To help reject partial reads, the decoder
 checks up to three parallel lines on each side of the original scan line.
-Two must agree on the value, start position and reading direction. A backward
+By default, two must agree on the value, start position and reading direction. A backward
 scan can pass this check because all three lines can read the same reversed pattern.
 
 ## Validation {#validation}
+
+EAN-13, EAN-8, UPC-A and UPC-E require one additional matching scan line by
+default. Pharmacode requires two. You can [change this count](configuration.md#decoder-adjacent-line-checks)
+for all readers or for a single reader. Setting it to zero leaves check digit validation in place.
 
 Some barcode formats include check digits for validation:
 
@@ -356,7 +366,8 @@ For additional validation in your application, consider using [barcode-validator
 
 - [Configuration Reference](configuration.md) - Complete config options
 - [API Documentation](api.md) - How to use Quagga2 methods
-- [Tips & Tricks](../how-to-guides/tips-and-tricks.md) - Handling false positives
+- [Pattern errors by reader](api.md#pattern-error) explains what `decodedCodes` contains.
+- [Handling false positives](../how-to-guides/handle-difficult-barcodes.md#handling-false-positives) covers validation, error scores and repeated reads.
 
 ---
 

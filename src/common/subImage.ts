@@ -1,5 +1,6 @@
-import type { ImageRef, SparseImageWrapper, XYSize } from '../../type-definitions/quagga.d';
+import { createError, ErrorCode } from '../quagga/Exception';
 import ImageWrapper from './image_wrapper';
+import type { ImageRef, SparseImageWrapper, XYSize } from '../../type-definitions/quagga.d';
 
 // A window into a specific area of an ImageWrapper
 export class SubImage {
@@ -16,7 +17,7 @@ export class SubImage {
     // Construct representing a part of another {ImageWrapper}. Shares data between the parent and
     // child. Returns a shared part of the original image.
     constructor(from: ImageRef, size: XYSize, I: SparseImageWrapper = { data: null, size }) {
-        this.data = I.data as ImageWrapper['data'];
+        this.data = I.data!;
         this.originalSize = size;
         this.I = I;
         this.from = from;
@@ -33,7 +34,7 @@ export class SubImage {
         console.debug('* subImage.show getcontext 2d');
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-            throw new Error('Unable to get canvas context');
+            throw createError(ErrorCode.CANVAS_UNAVAILABLE, 'Unable to get canvas context');
         }
         // eslint-disable-next-line no-param-reassign
         canvas.width = this.size.x;

@@ -4,15 +4,15 @@ This document explains the dependency structure of Quagga2 and clarifies which p
 
 ## Background
 
-Quagga2 bundles all its code with Webpack, producing standalone browser and Node.js builds. As a result, **all packages are listed as `devDependencies`** in `package.json` because consumers never directly install them - they only use the pre-built bundles in `dist/` and `lib/`.
-
-However, this makes it unclear which packages are actual code dependencies (bundled into the final output) versus which are just build/test tools. This document clarifies that distinction.
+Webpack produces a browser bundle in `dist/` and a Node.js bundle in `lib/`.
+Many libraries ship inside those bundles and appear in `devDependencies` for the build.
+Node.js image decoding requires two external packages, `ndarray-pixels` and `sharp`.
 
 ---
 
 ## Runtime Code Dependencies
 
-These packages contain code that is **imported by the source code** and **bundled into the final output**:
+Quagga uses the following libraries at runtime. The Node image decoder is loaded separately.
 
 ### Core Libraries
 
@@ -55,20 +55,26 @@ These packages contain code that is **imported by the source code** and **bundle
   - **Files**:
     - `src/input/frame_grabber.ts` - `d2()` method for 2D interpolation
 
-- **`ndarray-pixels`** (^5.0.1)
-  - **Purpose**: Convert between image formats and ndarray
-  - **Usage**: Loading image data from various sources
-  - **Files**:
-    - `src/input/input_stream/input_stream.ts` - `getPixels()` for image loading
+### Node.js image decoding requirements {#nodejs-image-decoding-requirements}
 
-### Polyfills (Deprecated)
+**`Quagga.decodeSingle()` requires both `ndarray-pixels` and `sharp` to decode images in Node.js.**
+Quagga lists them under `optionalDependencies` so browser applications can use Quagga
+even when these Node.js packages are unavailable. A normal `npm install` can install
+both packages. Quagga's browser bundle (`dist/quagga.min.js`) uses the browser's image
+loader and never imports either package. This also applies to Electron renderers
+that use the browser bundle.
 
-- **`@babel/polyfill`** (^7.12.1)
-  - **Status**: ⚠️ **DEPRECATED** by Babel team
-  - **Purpose**: Legacy polyfill for ES6+ features
-  - **Current Usage**: Not directly imported in source code
-  - **Recommendation**: Should be removed in favor of `core-js` + `regenerator-runtime` or Babel's automatic polyfill injection
-  - **Migration Path**: Use `@babel/preset-env` with `useBuiltIns: 'usage'` and explicit `core-js@3`
+In Node.js, you can bypass image loading if you already have a binary scan line.
+For example, `new Quagga.Readers.Code128Reader().decodePattern(pattern)` takes an
+array of samples (`1` for dark bars, `0` for light spaces). It does not accept an image.
+
+If either package is missing or cannot load, `decodeSingle()` rejects with
+`Quagga.ErrorCode.MISSING_DEPENDENCY` (3005). Check `error.cause` for the original loading
+error. If you installed Quagga with `--omit=optional`, install both packages in your application.
+
+```sh
+npm install ndarray-pixels sharp
+```
 
 ---
 
@@ -131,7 +137,6 @@ These packages are **only used during build/development** and are **not bundled 
 
 ### Utilities
 
-- **`core-js`** (^3.46.0) - Modern JavaScript polyfills (used by Babel)
 - **`cross-env`** (^10.1.0) - Cross-platform environment variable setting
 
 ---
@@ -170,7 +175,7 @@ When evaluating dependencies, consider their impact on bundle size:
 | `lodash` | ~4 KB (only `merge` + `pick`) | ✅ Yes (tree-shaken) |
 | `ndarray` | ~5 KB | ✅ Yes |
 | `ndarray-linear-interpolate` | ~2 KB | ✅ Yes |
-| `ndarray-pixels` | ~10 KB | ✅ Yes (browser) |
+| `ndarray-pixels` and `sharp` | External | No (Node only) |
 | `webpack` | ~1.5 MB | ❌ No (dev only) |
 | `typescript` | ~50 MB | ❌ No (dev only) |
 
@@ -183,7 +188,7 @@ When adding a new dependency, consider:
 1. **Is it a runtime dependency?**
    - Will the code be `import`ed in `src/` files?
    - Will it be bundled into `dist/` or `lib/` output?
-   - → Add to `devDependencies` (all deps go here due to bundling)
+   - List bundled build inputs in `devDependencies`. Declare external runtime packages in `dependencies` or, for optional features, `optionalDependencies`.
    - → Document it in the "Runtime Code Dependencies" section above
 
 2. **Is it a build/test tool?**
@@ -231,9 +236,8 @@ These are configured in `.ncurc.json` to prevent accidental upgrades via `npm-ch
 
 ### Known Issues
 
-1. **`@babel/polyfill` is deprecated** - Should migrate to `core-js@3` + `regenerator-runtime`
-2. **Old `mocha` version** - v5.2.0 is from 2018, may have unpatched vulnerabilities
-3. **Webpack 4** - No longer receives updates, consider upgrading to Webpack 5
+1. **Old `mocha` version** - v5.2.0 is from 2018, may have unpatched vulnerabilities
+2. **Webpack 4** - No longer receives updates, consider upgrading to Webpack 5
 
 ### Monitoring
 
@@ -247,7 +251,7 @@ These are configured in `.ncurc.json` to prevent accidental upgrades via `npm-ch
 
 **Q: Why are runtime dependencies in `devDependencies` instead of `dependencies`?**
 
-A: Quagga2 is a **bundled library**. Consumers install the package and use the pre-built files (`dist/quagga.min.js` or `lib/quagga.js`), not the source code. They never run `npm install` on Quagga2's dependencies. Therefore, from npm's perspective, all packages are development dependencies (used during build), not runtime dependencies (used after install).
+A: Consumers use pre-built bundles. Libraries included in those bundles can be development dependencies. The Node image decoder is external, so it also needs an installation path for consumers.
 
 **Q: How can I tell if a package is actually used in the code?**
 
@@ -261,11 +265,11 @@ grep -r "require('package-name')" src/
 
 **Q: What's the difference between `optionalDependencies` and `devDependencies`?**
 
-A: `optionalDependencies` are packages that enhance functionality if available but aren't required (like `fsevents` for macOS file watching). `devDependencies` are required for development but not for using the published package.
+A: npm can skip `optionalDependencies` or tolerate installation failures. A feature can still require those packages, as Node.js image decoding does. `devDependencies` are used to develop, build, or test Quagga.
 
-**Q: Can I remove `@babel/polyfill`?**
+**Does Quagga bundle Babel polyfills?**
 
-A: Yes, but carefully. It's deprecated and not directly imported anymore. Remove it from `package.json` and verify that `@babel/preset-env` is configured to polyfill features automatically via `core-js@3`. Test thoroughly in older browsers (IE11, older Safari) after removal.
+Quagga sets `useBuiltIns: false` in `.babelrc`. Babel still transforms JavaScript syntax. The previous `entry` setting required an explicit polyfill import, and Quagga had none. Removing `@babel/polyfill` and `core-js` from the development dependencies leaves the browser and Node bundles unchanged. Quagga still includes its own compatibility helpers from `src/common/typedefs.js`.
 
 **Q: Why can't I upgrade `chai` to version 5 or 6?**
 

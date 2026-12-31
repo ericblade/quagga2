@@ -48,6 +48,12 @@ npm run test:parallel
 # Node tests only
 npm run test:node
 
+# Node tests with coverage
+npm run coverage:node
+
+# Cypress tests with coverage, including the examples server
+npm run coverage
+
 # Browser tests only (requires Cypress)
 npm run test:browser-all
 
@@ -76,6 +82,9 @@ npm run cypress:open:e2e
 # Choose a browser (if installed)
 npx cross-env NODE_ENV=development BUILD_ENV=development NODE_OPTIONS=--openssl-legacy-provider cypress run --browser chrome --env BUILD_ENV=development --spec cypress/e2e/browser.cy.ts
 
+# Type-check the source and test projects without running the tests
+npm run check-types
+
 # Integration tests only (Node)
 npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
 
@@ -83,16 +92,31 @@ npx ts-mocha -p test/tsconfig.json test/integration/**/*.spec.ts
 npx ts-mocha -p test/tsconfig.json test/integration/decoders/ean_8.spec.ts
 ```
 
+### Reading coverage reports
+
+Open `coverage-node/index.html` for Node or `coverage/index.html` for Cypress.
+Each directory also contains `coverage-summary.json`. In the pull request workflow,
+the Node 24 Ubuntu job uploads these directories as `coverage-node` and
+`coverage-browser`. Download and extract an artifact, then open its `index.html`.
+
+The [documentation homepage](index.md#test-coverage) links to the latest
+successful reports for master. The Pages workflow builds the docs and reports
+together. If a test or build fails, the previous site stays online. Maintainers
+can rerun **Publish documentation and coverage** from the Actions tab on master.
+
+Each report measures the source files loaded by that suite. The browser and Node
+loaders differ, so the totals can differ too. The reports exclude test specs
+and type declarations. We also skip the skeletonizer because coverage counters
+can invalidate its asm.js syntax. The examples and separate bundle smoke test
+use uninstrumented bundles.
+
 **Adding Integration Tests**:
 
-When adding new test cases to decoder integration tests, tests should pass in both Node and browser
-environments by default. If a test is known to fail in a specific environment, mark it explicitly with:
-
-- `allowFailInNode: true` - Test can fail in Node without failing CI
-- `allowFailInBrowser: true` - Test can fail in browser without failing CI
-- Both flags - Test can fail in both environments
-
-See `test/integration/README.md` for complete details on the test failure marking system.
+Each positive decoder fixture must return the expected code and format in Node and the browser.
+If an image needs a different input size, locator patch size, or scan-line processor, specify it on
+that fixture. Keep both `locator.halfSample` cases covered. See the
+[integration test guide](https://github.com/ericblade/quagga2/blob/master/test/integration/README.md)
+for examples and troubleshooting.
 
 **Notes**:
 

@@ -1,3 +1,8 @@
+---
+layout: default
+title: Quagga2 Documentation
+---
+
 # Quagga2 Documentation
 
 
@@ -12,6 +17,22 @@ Welcome to the Quagga2 documentation! Quagga2 is a JavaScript barcode scanner li
 - [Changelog](https://github.com/ericblade/quagga2/releases)
 - [npm Package](https://www.npmjs.com/package/@ericblade/quagga2)
 - [Live Examples](examples/)
+
+{% if site.data.coverage %}
+## Test Coverage
+
+Select an environment to explore coverage by file and line.
+
+| Environment | Statements | Branches | Functions | Lines |
+|:------------|-----------:|---------:|----------:|------:|
+{% for report in site.data.coverage.reports -%}
+| [{{ report.name }}]({{ report.path }}) | {{ report.percentages | join: " | " }} |
+{% endfor %}
+
+Tested on {{ site.data.coverage.date }} UTC at
+[`{{ site.data.coverage.commit | slice: 0, 7 }}`](https://github.com/ericblade/quagga2/commit/{{ site.data.coverage.commit }}).
+Each suite measures the source files it loads. [How coverage is measured](contributing.md#reading-coverage-reports)
+{% endif %}
 
 ## Getting Started
 
@@ -39,6 +60,7 @@ Step-by-step lessons to help you learn by doing. Perfect if you're just getting 
 Practical guides for accomplishing specific goals. Use these when you have a problem to solve.
 
 - [Configure Barcode Readers](how-to-guides/configure-readers.md) - Select which barcode types to scan
+- [Control the Camera Torch and Zoom](how-to-guides/camera-settings.md) - Check the active camera and add live controls
 - [Optimize Performance](how-to-guides/optimize-performance.md) - Improve speed and accuracy
 - [Handle Difficult Barcodes](how-to-guides/handle-difficult-barcodes.md) - Deal with poor lighting, rotation, etc.
 - [Use Debug Flags](how-to-guides/use-debug-flags.md) - Enable diagnostic output
@@ -115,4 +137,6 @@ Quagga2 is used by developers worldwide in various applications, including inven
 
 This documentation is maintained alongside the Quagga2 codebase. If you find errors or have suggestions for improvement, please [open an issue](https://github.com/ericblade/quagga2/issues) or submit a pull request.
 
-**Last Updated**: November 2025
+{% if site.data.documentation.updated %}
+Documentation last updated on **{{ site.data.documentation.updated }}** (UTC).
+{% endif %}

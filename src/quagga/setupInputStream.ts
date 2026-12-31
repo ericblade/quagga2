@@ -1,8 +1,11 @@
 import { InputStreamFactory } from 'input/input_stream/input_stream.d';
 import type { InputStreamType } from '../../type-definitions/quagga.d';
 
-// TODO: need to create an InputStream typescript interface, so we don't have an "any" in the next line
-export default function setupInputStream(type: InputStreamType = 'LiveStream', viewport: Element | null, inputStreamFactory: InputStreamFactory) {
+export default function setupInputStream(
+    type: InputStreamType | undefined,
+    viewport: Element | null,
+    inputStreamFactory: InputStreamFactory,
+) {
     switch (type) {
         case 'VideoStream': {
             const video = document.createElement('video');
@@ -13,6 +16,7 @@ export default function setupInputStream(type: InputStreamType = 'LiveStream', v
         }
         case 'ImageStream':
             return { inputStream: inputStreamFactory.createImageStream() };
+        case undefined: // An omitted stream type defaults to the live camera.
         case 'LiveStream': {
             let video: HTMLVideoElement | null = null;
             if (viewport) {
@@ -24,7 +28,7 @@ export default function setupInputStream(type: InputStreamType = 'LiveStream', v
             }
             return {
                 video,
-                inputStream: inputStreamFactory.createLiveStream(video as HTMLVideoElement),
+                inputStream: inputStreamFactory.createLiveStream(video!),
             };
         }
         default:

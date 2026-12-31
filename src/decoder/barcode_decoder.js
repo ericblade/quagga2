@@ -1,5 +1,3 @@
-/* eslint-disable import/no-cycle */
-
 /**
  * Barcode Decoder Module
  *
@@ -7,7 +5,8 @@
  *
  * READER ORDER GUARANTEE:
  * Readers are processed in the exact order they are specified in the `readers`
- * config array. The first reader to successfully decode the barcode wins.
+ * config array. The first confirmed scan-line result wins for each box.
+ * In multiple mode, all whole-image readers run after scan-line decoding.
  *
  * Example:
  *   readers: ['ean_reader', 'upc_e_reader', 'code_128_reader']
@@ -16,7 +15,7 @@
  *   1. ean_reader attempts to decode
  *   2. If ean_reader returns null, upc_e_reader attempts to decode
  *   3. If upc_e_reader returns null, code_128_reader attempts to decode
- *   4. First non-null result is returned
+ *   4. First confirmed result is returned
  *
  * EXTERNAL READERS:
  * External readers must be registered via registerReader() before use.
@@ -29,7 +28,9 @@
  */
 
 import ImageDebug from '../common/image_debug';
+import { createError, ErrorCode } from '../quagga/Exception';
 import TwoOfFiveReader from '../reader/2of5_reader';
+import { BarcodeDirection } from '../reader/barcode_reader';
 import CodabarReader from '../reader/codabar_reader';
 import Code128Reader from '../reader/code_128_reader';
 import Code32Reader from '../reader/code_32_reader';
@@ -44,7 +45,11 @@ import I2of5Reader from '../reader/i2of5_reader';
 import PharmacodeReader from '../reader/pharmacode_reader';
 import UPCEReader from '../reader/upc_e_reader';
 import UPCReader from '../reader/upc_reader';
+import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
 import Bresenham from './bresenham';
+import clipScanline from './clip_scanline';
+import resolveScanlineExtensions from './scanline_extensions';
+import { resolveScanlineProcessors } from './scanline_processors';
 
 const READERS = {
     code_128_reader: Code128Reader,
@@ -64,7 +69,24 @@ const READERS = {
     pharmacode_reader: PharmacodeReader,
 };
 
+/** @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers */
+function validateReaders(readers) {
+    readers.forEach((reader) => {
+        const names = typeof reader === 'string'
+            ? [reader]
+            // Match reader initialization, which skips all falsy supplement settings.
+            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+            : [reader?.format, ...(reader?.config?.supplements || [])];
+        names.forEach((name) => {
+            if (!Object.prototype.hasOwnProperty.call(READERS, name)) {
+                throw createError(ErrorCode.UNKNOWN_READER, `Unknown barcode reader "${name}" in decoder.readers`);
+            }
+        });
+    });
+}
+
 export default {
+    validateReaders,
     /**
      * Registers an external/custom barcode reader.
      * Once registered, the reader can be used in config.readers array.
@@ -96,11 +118,7 @@ export default {
                 overlay: null,
             },
         };
-        const _barcodeReaders = [];
-
-        initCanvas();
-        initReaders();
-        initConfig();
+        let _barcodeReaders = [];
 
         function initCanvas() {
             if (typeof ENV !== 'undefined' && ENV.development && typeof document !== 'undefined') {
@@ -139,16 +157,19 @@ export default {
          * Initializes barcode readers from config.readers array.
          * Readers are instantiated and stored in the order they appear in config,
          * which determines their decoding priority (first in array = highest priority).
+         * @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers
          */
-        function initReaders() {
-            config.readers.forEach((readerConfig) => {
+        function initReaders(readers) {
+            validateReaders(readers);
+            validateAdjacentLineSettings({ ...config, readers });
+            const nextReaders = readers.map((readerConfig) => {
                 let reader;
                 let configuration = {};
                 let supplements = [];
 
                 if (typeof readerConfig === 'object') {
                     reader = readerConfig.format;
-                    configuration = readerConfig.config;
+                    configuration = readerConfig.config ?? {};
                 } else if (typeof readerConfig === 'string') {
                     reader = readerConfig;
                 }
@@ -160,18 +181,28 @@ export default {
                         .supplements.map((supplement) => new READERS[supplement]());
                 }
                 try {
-                    const readerObj = new READERS[reader](configuration, supplements);
-                    _barcodeReaders.push(readerObj);
+                    const Reader = READERS[reader];
+                    const requiredMatches = configuration.adjacentLineChecks
+                        ?? config.adjacentLineChecks
+                        ?? Reader.defaultAdjacentLineChecks
+                        ?? 0;
+                    return { reader: new Reader(configuration, supplements), requiredMatches };
                 } catch (err) {
                     console.error('* Error constructing reader ', reader, err);
                     throw err;
                 }
             });
             if (typeof ENV !== 'undefined' && ENV.development && config.debug?.printReaderInfo) {
-                console.log(`Registered Readers: ${_barcodeReaders
-                    .map((reader) => JSON.stringify({ format: reader.FORMAT, config: reader.config }))
+                console.log(`Registered Readers: ${nextReaders
+                    .map(({ reader, requiredMatches }) => JSON.stringify({
+                        format: reader.FORMAT,
+                        config: reader.config,
+                        requiredMatches,
+                    }))
                     .join(', ')}`);
             }
+            // Keep the current readers until every replacement has initialized.
+            _barcodeReaders = nextReaders;
         }
 
         function initConfig() {
@@ -195,34 +226,12 @@ export default {
             }
         }
 
-        /**
-         * extend the line on both ends
-         * @param {Array} line
-         * @param {Number} angle
-         */
-        function getExtendedLine(line, angle, ext) {
-            function extendLine(amount) {
-                const extension = {
-                    y: amount * Math.sin(angle),
-                    x: amount * Math.cos(angle),
-                };
-                /* eslint-disable no-param-reassign */
-                line[0].y -= extension.y;
-                line[0].x -= extension.x;
-                line[1].y += extension.y;
-                line[1].x += extension.x;
-                /* eslint-enable no-param-reassign */
-            }
+        initCanvas();
+        initReaders(config.readers);
+        initConfig();
 
-            // check if inside image
-            extendLine(ext);
-            while (ext > 1 && (!inputImageWrapper.inImageWithBorder(line[0])
-                    || !inputImageWrapper.inImageWithBorder(line[1]))) {
-                // eslint-disable-next-line no-param-reassign
-                ext -= Math.ceil(ext / 2);
-                extendLine(-ext);
-            }
-            return line;
+        function sampleLine(line) {
+            return Bresenham.getBarcodeLine(inputImageWrapper, line[0], line[1]);
         }
 
         function getLine(box) {
@@ -239,190 +248,155 @@ export default {
          * Confirm a decode on parallel scan lines on either side of the original.
          * A partial Pharmacode can share its first bar with the full symbol, so
          * each match must agree on the value, start position and reading direction.
-         * Readers opt in with their static adjacentLineValidationMatches count.
          *
          * @param {Array} line Original scan line endpoints [p1, p2]
          * @param {Object} result Successful decode from the original scan line
-         * @param {Object} reader Reader that produced the result
+         * @param {Object} entry Reader and its resolved confirmation count
+         * @param {Function} scanlineProcessor Processor used for the original line
          * @returns {boolean} True if validation is disabled or enough neighbors agree
          */
-        function validateAdjacentLines(line, result, reader) {
-            const requiredMatches = reader.constructor.adjacentLineValidationMatches;
+        function validateAdjacentLines(line, result, entry, scanlineProcessor) {
+            const { reader, requiredMatches } = entry;
             if (!requiredMatches) {
                 return true;
             }
-            const dx = line[1].x - line[0].x;
-            const dy = line[1].y - line[0].y;
-            const scale = Math.max(Math.abs(dx), Math.abs(dy));
-            if (!scale) {
-                return false;
-            }
-            // Rotate the scan direction by 90 degrees. Advance one pixel on the
-            // dominant axis so diagonal offsets never round to the same line.
-            const stepX = -dy / scale;
-            const stepY = dx / scale;
-            const { size } = inputImageWrapper;
-            // Full-frame scans can extend past both edges. Clip the template
-            // before shifting it and account for the removed leading samples.
-            let template = line;
-            let expectedStart = result.start;
-            if (dy === 0 || dx === 0) {
-                const axis = dy === 0 ? 'x' : 'y';
-                const first = Math.min(line[0][axis], line[1][axis]);
-                expectedStart += Math.min(0, Math.trunc(first));
-                template = line.map((point) => ({
-                    ...point,
-                    [axis]: Math.max(0, Math.min(size[axis] - 1, point[axis])),
-                }));
-            }
-            let matches = 0;
-            for (const offset of [-1, 1, -2, 2, -3, 3]) {
-                const adjacent = template.map(({ x, y }) => ({
-                    x: x + offset * stepX,
-                    y: y + offset * stepY,
-                }));
-                if (adjacent.some(({ x, y }) => x < 0 || x >= size.x || y < 0 || y >= size.y)) {
-                    continue;
+            const decodeNeighbor = (adjacent, reverseSamples) => {
+                const samples = sampleLine(adjacent);
+                if (reverseSamples) {
+                    samples.line.reverse();
                 }
-                const samples = Bresenham.getBarcodeLine(inputImageWrapper, adjacent[0], adjacent[1]);
-                Bresenham.toBinaryLine(samples);
-                const neighbor = reader.decodePattern(samples.line);
-                if (neighbor && neighbor.start === expectedStart && neighbor.code === result.code
-                    && neighbor.direction === result.direction) {
-                    matches++;
-                    if (matches >= requiredMatches) {
-                        return true;
-                    }
-                }
-            }
-            return false;
+                return reader.decodePattern(scanlineProcessor(samples).line);
+            };
+            return confirmAdjacentLines(
+                line,
+                inputImageWrapper.size,
+                result,
+                requiredMatches,
+                decodeNeighbor,
+                reader.constructor.adjacentLineOptions,
+            );
         }
 
         /**
          * Attempts to decode a barcode from a scan line.
          * Readers are tried in order (as specified in config.readers).
-         * The first reader to return a non-null result wins.
+         * The first reader whose result passes confirmation wins.
          * @param {Array} line The scan line to decode
+         * @param {Object} pass Processor and optional grayscale samples for this pass
          * @returns {Object|null} Decoded result or null if no reader succeeded
          */
-        function tryDecode(line) {
-            let result = null;
-            let i;
-            const barcodeLine = Bresenham.getBarcodeLine(inputImageWrapper, line[0], line[1]);
+        function tryDecode(line, pass) {
+            const samples = pass.sample(line);
 
             if (typeof ENV !== 'undefined' && ENV.development && config.debug.showFrequency) {
                 if (_canvas.ctx.overlay) {
                     ImageDebug.drawPath(line, { x: 'x', y: 'y' }, _canvas.ctx.overlay, { color: 'red', lineWidth: 3 });
                 }
-                Bresenham.debug.printFrequency(barcodeLine.line, _canvas.dom.frequency);
+                Bresenham.debug.printFrequency(samples.line, _canvas.dom.frequency);
             }
 
-            Bresenham.toBinaryLine(barcodeLine);
+            const barcodeLine = pass.processor(samples);
 
             if (typeof ENV !== 'undefined' && ENV.development && config.debug.showPattern) {
                 Bresenham.debug.printPattern(barcodeLine.line, _canvas.dom.pattern);
             }
 
-            // Iterate readers in order - first successful decode wins
-            let successfulReaderIndex = -1;
-            for (i = 0; i < _barcodeReaders.length && result === null; i++) {
+            for (const entry of _barcodeReaders) {
+                const { reader } = entry;
                 // Provide image context to readers that want it (e.g., pharmacode PGM dumps)
-                if (typeof _barcodeReaders[i].setImageWrapper === 'function') {
-                    _barcodeReaders[i].setImageWrapper(inputImageWrapper);
+                if (typeof reader.setImageWrapper === 'function') {
+                    reader.setImageWrapper(inputImageWrapper);
                 }
-                result = _barcodeReaders[i].decodePattern(barcodeLine.line);
-                if (result !== null) {
-                    successfulReaderIndex = i;
+                const result = reader.decodePattern(barcodeLine.line);
+                if (!result) {
+                    continue;
+                }
+                if (validateAdjacentLines(line, result, entry, pass.processor)) {
+                    return { codeResult: result, barcodeLine };
+                }
+                // decodePattern restores the row when both directions fail (#755).
+                // Here the reverse read succeeded, but its neighbors rejected it.
+                if (result.direction === BarcodeDirection.Reverse) {
+                    barcodeLine.line.reverse();
                 }
             }
-            if (result === null) {
-                return null;
-            }
-
-            const reader = _barcodeReaders[successfulReaderIndex];
-            if (!validateAdjacentLines(line, result, reader)) {
-                return null;
-            }
-
-            return {
-                codeResult: result,
-                barcodeLine,
-            };
+            return null;
         }
 
-        /**
-         * This method slices the given area apart and tries to detect a barcode-pattern
-         * for each slice. It returns the decoded barcode, or null if nothing was found
-         * @param {Array} box
-         * @param {Array} line
-         * @param {Number} lineAngle
-         */
-        function tryDecodeBruteForce(box, line, lineAngle) {
-            const sideLength = Math.sqrt(Math.pow(box[1][0] - box[0][0], 2) + Math.pow((box[1][1] - box[0][1]), 2));
-            let i;
-            const slices = 16;
-            let result = null;
-            let dir;
-            let extension;
-            const xdir = Math.sin(lineAngle);
-            const ydir = Math.cos(lineAngle);
-
-            for (i = 1; i < slices && result === null; i++) {
-                // move line perpendicular to angle
-                // eslint-disable-next-line no-mixed-operators
-                dir = sideLength / slices * i * (i % 2 === 0 ? -1 : 1);
-                extension = {
-                    y: dir * xdir,
-                    x: dir * ydir,
-                };
-                /* eslint-disable no-param-reassign */
-                line[0].y += extension.x;
-                line[0].x -= extension.y;
-                line[1].y += extension.x;
-                line[1].x -= extension.y;
-                /* eslint-enable no-param-reassign */
-
-                result = tryDecode(line);
+        // Derive each parallel line from the same center, then clip it independently.
+        function scanBox(box, center, pass) {
+            const dx = center[1].x - center[0].x;
+            const dy = center[1].y - center[0].y;
+            const length = Math.hypot(dx, dy);
+            if (!length) {
+                return null;
             }
-            return result;
-        }
+            const scale = Math.floor(length * pass.extension) / length;
+            const extended = [
+                { x: center[0].x - dx * scale, y: center[0].y - dy * scale },
+                { x: center[1].x + dx * scale, y: center[1].y + dy * scale },
+            ];
+            const spacing = Math.hypot(box[1][0] - box[0][0], box[1][1] - box[0][1]) / pass.slices;
+            const sin = dy / length;
+            const cos = dx / length;
+            function atOffset(offset) {
+                const shifted = extended.map(({ x, y }) => ({
+                    x: x - offset * sin,
+                    y: y + offset * cos,
+                }));
+                return clipScanline(shifted, inputImageWrapper.size);
+            }
 
-        function getLineLength(line) {
-            return Math.sqrt(
-                Math.pow(Math.abs(line[1].y - line[0].y), 2)
-                + Math.pow(Math.abs(line[1].x - line[0].x), 2),
-            );
+            for (let i = 0; i < pass.slices; i++) {
+                const offset = Math.ceil(i / 2) * spacing * (i % 2 ? 1 : -1);
+                let line = atOffset(offset);
+                // With an even count the last slice can land exactly at height
+                // or width. Try the opposite edge, which hasn't been sampled.
+                if (!line && i % 2 && i === pass.slices - 1) {
+                    line = atOffset(-offset);
+                }
+                if (line) {
+                    const result = tryDecode(line, pass);
+                    if (result) {
+                        return { ...result, line, angle: Math.atan2(dy, dx) };
+                    }
+                }
+            }
+            return null;
         }
 
         /**
          * Decodes from a full image using readers that support image-based decoding.
          * Readers are tried in order (as specified in config.readers).
          * @param {Object} imageWrapper The image to decode
-         * @returns {Object|null} Decoded result or null
+         * @returns {Promise<import('../QuaggaContext').ScanResult | null>}
          */
         async function decodeFromImage(imageWrapper) {
-            let result = null;
-            // Iterate readers in order - first successful decode wins
-            for (const reader of _barcodeReaders) {
-                if (reader.decodeImage) {
-                    result = await reader.decodeImage(imageWrapper);
-                    if (result) {
-                        break;
-                    }
+            const barcodes = [];
+            for (const { reader } of _barcodeReaders) {
+                // Preserve reader order and stop at the first hit in single mode.
+                /** @type {import('../QuaggaContext').ScanResult | null} */
+                // eslint-disable-next-line no-await-in-loop
+                const result = await reader.decodeImage?.(imageWrapper);
+                if (result) {
+                    if (!config.multiple) return result;
+
+                    // An image reader can report one barcode or a group of them.
+                    const matches = result.barcodes ?? [result];
+                    barcodes.push(...matches.filter((item) => item.codeResult));
                 }
             }
-            return result;
+            return barcodes.length ? { barcodes } : null;
         }
         /**
          * With the help of the configured readers (Code128 or EAN) this function tries to detect a
          * valid barcode pattern within the given area.
          * @param {Object} box The area to search in
+         * @param {Object} pass Current scan-line pass
          * @returns {Object} the result {codeResult, line, angle, pattern, threshold}
          */
-        function decodeFromBoundingBox(box) {
-            let line;
+        function decodeFromBoundingBox(box, pass) {
             const ctx = _canvas.ctx.overlay;
-            let result;
 
             if (typeof ENV !== 'undefined' && ENV.development) {
                 if (config.debug.drawBoundingBox && ctx) {
@@ -430,76 +404,94 @@ export default {
                 }
             }
 
-            line = getLine(box);
-            const lineLength = getLineLength(line);
-            const lineAngle = Math.atan2(line[1].y - line[0].y, line[1].x - line[0].x);
-            line = getExtendedLine(line, lineAngle, Math.floor(lineLength * 0.1));
-            if (line === null) {
+            const result = scanBox(box, getLine(box), pass);
+            if (!result) {
                 return null;
             }
+            const { line } = result;
 
-            result = tryDecode(line);
-            if (result === null) {
-                result = tryDecodeBruteForce(box, line, lineAngle);
-            }
-
-            if (result === null) {
-                return null;
-            }
-
-            if (typeof ENV !== 'undefined' && ENV.development && result && config.debug.drawScanline && ctx) {
+            if (typeof ENV !== 'undefined' && ENV.development && config.debug.drawScanline && ctx) {
                 ImageDebug.drawPath(line, { x: 'x', y: 'y' }, ctx, { color: 'red', lineWidth: 3 });
             }
 
             return {
                 codeResult: result.codeResult,
                 line,
-                angle: lineAngle,
+                angle: result.angle,
                 pattern: result.barcodeLine.line,
                 threshold: result.barcodeLine.threshold,
             };
         }
 
-        return {
-            decodeFromBoundingBox(box) {
-                return decodeFromBoundingBox(box);
-            },
-            decodeFromBoundingBoxes(boxes) {
-                let i; let result;
-                const barcodes = [];
-                const { multiple } = config;
+        const processors = resolveScanlineProcessors(config.scanlineProcessors);
+        const extensions = resolveScanlineExtensions(config.scanlineExtensions);
 
-                for (i = 0; i < boxes.length; i++) {
-                    const box = boxes[i];
-                    result = decodeFromBoundingBox(box) || {};
-                    result.box = box;
+        // A complete miss visits every line in order. Cache only on retries so
+        // first-pass hits cost nothing extra. Readers may reverse the binary row.
+        function cachedSampler(samples) {
+            let index = 0;
+            return (line) => {
+                if (index === samples.length) {
+                    samples.push(sampleLine(line));
+                }
+                const { line: grayscale, min, max } = samples[index++];
+                return { line: grayscale.slice(), min, max };
+            };
+        }
 
-                    if (multiple) {
-                        barcodes.push(result);
-                    } else if (result.codeResult) {
+        function runPasses(decode) {
+            for (const { extension, slices } of extensions) {
+                // Different endpoints need fresh grayscale samples.
+                const samples = [];
+                for (let i = 0; i < processors.length; i++) {
+                    const sample = i === 0 || processors.length === 2 ? sampleLine : cachedSampler(samples);
+                    const result = decode({
+                        processor: processors[i],
+                        sample,
+                        extension,
+                        slices,
+                    });
+                    if (result) {
                         return result;
                     }
                 }
+            }
+            return null;
+        }
 
-                return {
-                    barcodes,
-                };
+        function decodeBox(box) {
+            return runPasses((pass) => decodeFromBoundingBox(box, pass));
+        }
+
+        return {
+            decodeFromBoundingBox: decodeBox,
+            decodeFromBoundingBoxes(boxes) {
+                if (config.multiple) {
+                    // Give each box its own retries and grayscale sample cache.
+                    return { barcodes: boxes.map((box) => ({ ...decodeBox(box), box })) };
+                }
+                // For a single result, try the cheapest pass across all boxes first.
+                return runPasses((pass) => {
+                    for (let i = 0; i < boxes.length; i++) {
+                        const box = boxes[i];
+                        const result = decodeFromBoundingBox(box, pass);
+                        if (result) return { ...result, box };
+                    }
+                    return null;
+                }) || { barcodes: [] };
             },
-            async decodeFromImage(imageWrapperIn) {
-                const result = await decodeFromImage(imageWrapperIn);
-                return result;
-            },
+            decodeFromImage,
             registerReader(name, reader) {
                 if (READERS[name]) {
-                    throw new Error('cannot register existing reader', name);
+                    throw createError(ErrorCode.DUPLICATE_READER, `cannot register existing reader ${name}`);
                 }
                 READERS[name] = reader;
             },
+            /** @param {(string | import('../../type-definitions/quagga').QuaggaJSReaderConfig)[]} readers */
             setReaders(readers) {
+                initReaders(readers);
                 // eslint-disable-next-line no-param-reassign
                 config.readers = readers;
-                _barcodeReaders.length = 0;
-                initReaders();
             },
         };
     },

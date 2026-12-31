@@ -1,8 +1,75 @@
 // E2E tests for example pages
 describe('Example Pages E2E', () => {
+    describe('file_input.html', () => {
+        const processors = 'select[name="decoder_scanline-processors"]';
+        const extensions = 'select[name="decoder_scanline-extensions"]';
+        const fixture = 'test/fixtures/code_128/image-015.png';
+
+        beforeEach(() => {
+            cy.visit('http://localhost:8080/file_input.html');
+        });
+
+        it('opts into locator refinement and disables it again on Rerun', () => {
+            cy.window().then((win: any) => {
+                cy.stub(win.Quagga, 'decodeSingle').as('decode');
+            });
+            const toggle = 'input[name="locator_refine-on-miss"]';
+            cy.get(toggle).should('not.be.checked').check();
+            cy.get('input[type=file]').selectFile(fixture);
+            cy.get('@decode').its('lastCall.args.0.locator.refineOnMiss').should('eq', true);
+            cy.get(toggle).uncheck();
+            cy.contains('button', 'Rerun').click();
+            cy.get('@decode').its('lastCall.args.0.locator.refineOnMiss').should('eq', false);
+        });
+
+        it('uses the selected presets on upload and replaces or removes them on Rerun', () => {
+            cy.window().then((win: any) => {
+                cy.stub(win.Quagga, 'decodeSingle').as('decode');
+            });
+            cy.get(processors).select('all');
+            cy.get(extensions).select('dense');
+            cy.get('input[type=file]').selectFile(fixture);
+            cy.get('@decode').then((decode: any) => {
+                const decoder = decode.lastCall.args[0].decoder;
+                expect(decoder.scanlineProcessors).to.deep.equal(['adaptive', 'midpoint', 'otsu']);
+                expect(decoder.scanlineExtensions).to.deep.equal(
+                    [0.10, 0.35, 0.40].map(extension => ({ extension, slices: 16 })),
+                );
+            });
+
+            cy.get(processors).select('none');
+            cy.get(extensions).select('single');
+            cy.contains('button', 'Rerun').click();
+            cy.get('@decode').should('have.been.calledTwice').then((decode: any) => {
+                const decoder = decode.lastCall.args[0].decoder;
+                expect(decoder.scanlineProcessors).to.deep.equal([]);
+                expect(decoder.scanlineExtensions).to.deep.equal([0.10]);
+            });
+
+            cy.get(processors).select('default');
+            cy.get(extensions).select('default');
+            cy.contains('button', 'Rerun').click();
+            cy.get('@decode').should('have.been.calledThrice').then((decode: any) => {
+                const decoder = decode.lastCall.args[0].decoder;
+                expect(decoder).not.to.have.property('scanlineProcessors');
+                expect(decoder).not.to.have.property('scanlineExtensions');
+            });
+        });
+
+        it('decodes a local image using the midpoint factory preset', () => {
+            // This horizontal barcode fits inside the demo's center scan area.
+            cy.get('input[name="locate"]').uncheck();
+            cy.get(processors).select('unshifted');
+            cy.get(extensions).select('sparse');
+            cy.get('input[type=file]').selectFile(fixture);
+            cy.get('#result_strip .code').should('have.text', 'München');
+        });
+    });
+
     describe('live_w_locator.html', () => {
         beforeEach(() => {
             cy.visit('http://localhost:8080/live_w_locator.html');
+            cy.get('.reader-config-group', { timeout: 10000 }).should('not.be.disabled');
         });
 
         afterEach(() => {
@@ -48,9 +115,40 @@ describe('Example Pages E2E', () => {
             cy.window().its('Quagga').should('exist');
         });
 
+        it('passes the refinement setting when restarting the camera', () => {
+            cy.window().then((win: any) => {
+                cy.spy(win.Quagga, 'init').as('initCamera');
+            });
+            cy.get('input[name="locator_refine-on-miss"]').should('not.be.checked').check();
+            cy.get('@initCamera').its('lastCall.args.0.locator.refineOnMiss').should('eq', true);
+        });
+
         it('should toggle locate checkbox', () => {
             cy.get('input[name="locate"]').uncheck().should('not.be.checked');
             cy.get('input[name="locate"]').check().should('be.checked');
+        });
+
+        it('applies rapid changes to both scan-line presets and the frequency together', () => {
+            cy.window().then((win: any) => {
+                cy.spy(win.Quagga, 'init').as('restart');
+                // Change all three controls before the debounced restart.
+                for (const [name, value] of [
+                    ['decoder_scanline-processors', 'adaptive'],
+                    ['decoder_scanline-extensions', 'single'],
+                    ['frequency', '5'],
+                ]) {
+                    const control = win.document.querySelector(`[name="${name}"]`);
+                    control.value = value;
+                    control.dispatchEvent(new win.Event('change', { bubbles: true }));
+                }
+            });
+            cy.get('@restart').should('have.been.calledOnce').then((spy: any) => {
+                const config = spy.firstCall.args[0];
+                expect(config.decoder.scanlineProcessors).to.deep.equal(['adaptive']);
+                expect(config.decoder.scanlineExtensions).to.deep.equal([0.1]);
+                expect(config.frequency).to.equal(5);
+            });
+            cy.get('#scan-stats', { timeout: 10000 }).should('contain', 'limit 5');
         });
 
         it('should populate camera dropdown with devices', () => {
@@ -147,9 +245,44 @@ describe('Example Pages E2E', () => {
             });
         });
 
+        it('uses the active camera range and Quagga torch controls', () => {
+            cy.window().then((win: any) => {
+                const camera = win.Quagga.CameraAccess;
+                const track = win.MediaStreamTrack.prototype;
+                cy.stub(track, 'getCapabilities').returns({
+                    zoom: { min: 1, max: 4, step: 0.25 },
+                    torch: [true, false],
+                });
+                const settings = { ...camera.getActiveTrack().getSettings(), zoom: 1.5, torch: false };
+                cy.stub(track, 'getSettings').returns(settings);
+                cy.stub(track, 'applyConstraints').callsFake(async (constraints: any) => {
+                    Object.assign(settings, constraints.advanced[0]);
+                }).as('applyCamera');
+                cy.spy(camera, 'setZoom').as('setZoom');
+                cy.spy(camera, 'enableTorch').as('enableTorch');
+                cy.spy(camera, 'disableTorch').as('disableTorch');
+            });
+            cy.get('input[name="locate"]').uncheck();
+            const slider = 'input[name="settings_zoom"]';
+            cy.get(slider).should('be.visible').and('have.value', '1.5');
+            cy.get(slider).should('have.attr', 'step', '0.25');
+            cy.get(slider).invoke('val', '2.25').trigger('change');
+            cy.get('@setZoom').should('have.been.calledWith', 2.25);
+            cy.get('@applyCamera').should('have.been.calledWith', { advanced: [{ zoom: 2.25 }] });
+            cy.get('input[name="settings_torch"]').check();
+            cy.get('@enableTorch').should('have.been.calledOnce');
+            cy.get('input[name="settings_torch"]').uncheck();
+            cy.get('@disableTorch').should('have.been.calledOnce');
+        });
+
         it('hides zoom and torch controls when unsupported', () => {
-            // Labels wrap the inputs and are set to display:none when capability missing
-            cy.get('label:has(select[name="settings_zoom"])').should('have.css', 'display', 'none');
+            cy.window().then((win: any) => {
+                cy.stub(win.MediaStreamTrack.prototype, 'getCapabilities').returns({}).as('capabilities');
+            });
+            // Reopen the camera with neither capability advertised.
+            cy.get('input[name="locate"]').uncheck();
+            cy.get('@capabilities').should('have.been.called');
+            cy.get('label:has(input[name="settings_zoom"])').should('have.css', 'display', 'none');
             cy.get('label:has(input[name="settings_torch"])').should('have.css', 'display', 'none');
         });
     });

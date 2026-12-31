@@ -23,15 +23,9 @@
 <section id="container" class="container">
     <h3>Working with file-input</h3>
 
-    <p>This example let's you select an image from your local filesystem.
-        QuaggaJS then tries to decode the barcode using
-        the preferred method (<strong>Code128</strong> or <strong>EAN</strong>).
-        There is no server interaction needed as the
-        file is simply accessed through the <a
-                href="http://www.w3.org/TR/file-upload/">File API</a>.</p>
-
-    <p>This also works great on a wide range of mobile-phones where the camera
-        access through <code>getUserMedia</code> is still very limited.</p>
+    <p>Select an image to decode it in your browser. Change the reader or scan-line
+        settings and click <strong>Rerun</strong> to try the same image again.
+        The image stays on your device.</p>
 
     <div class="controls">
         <fieldset class="input-group">
@@ -56,6 +50,14 @@
                     <option value="code_93">Code 93</option>
                     <option value="pharmacode">Pharmacode</option>
                 </select>
+            </label>
+            <label>
+                <span>Scan-line processors</span>
+                <select name="decoder_scanline-processors"></select>
+            </label>
+            <label>
+                <span>Scan-line extensions and slices</span>
+                <select name="decoder_scanline-extensions"></select>
             </label>
             <label>
                 <span>Resolution (long side)</span>
@@ -86,6 +88,10 @@
                 <span>Single Channel</span>
                 <input type="checkbox" name="input-stream_single-channel" />
             </label>
+            <label title="Retry tighter boxes once if Locate is on and no barcode was read">
+                <span>Refine on miss</span>
+                <input type="checkbox" name="locator_refine-on-miss" />
+            </label>
             <label>
                 <span>Locate (barcode finder)</span>
                 <input type="checkbox" checked="checked" name="locate" />
@@ -105,6 +111,7 @@
 </footer>
 <script src="vendor/jquery-1.9.0.min.js" type="text/javascript"></script>
 <script src="dist/quagga.min.js" type="text/javascript"></script>
+<script src="scanline_presets.js" type="text/javascript"></script>
 <script src="file_input.js" type="text/javascript"></script>
 </body>
 </html>

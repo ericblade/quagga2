@@ -1,4 +1,24 @@
-import BarcodeReader, { BarcodeCorrection, BarcodePosition, Barcode, BarcodeInfo } from './barcode_reader';
+import BarcodeReader, {
+    BarcodeCorrection,
+    Barcode,
+    BarcodeInfo,
+} from './barcode_reader';
+
+function calculateCorrection(
+    expected: readonly number[],
+    normalized: readonly number[],
+    indices: readonly number[],
+): number {
+    let { length } = indices;
+    let sumNormalized = 0;
+    let sumExpected = 0;
+
+    while (length--) {
+        sumExpected += expected[indices[length]];
+        sumNormalized += normalized[indices[length]];
+    }
+    return sumExpected / sumNormalized;
+}
 
 class Code128Reader extends BarcodeReader {
     CODE_SHIFT = 98;
@@ -16,114 +36,114 @@ class Code128Reader extends BarcodeReader {
     // ASCII 29 is the Group Separator character used to represent FNC1 in GS1-128 barcodes
     FNC1_CHAR = String.fromCharCode(29);
     CODE_PATTERN = [
-            [2, 1, 2, 2, 2, 2],
-            [2, 2, 2, 1, 2, 2],
-            [2, 2, 2, 2, 2, 1],
-            [1, 2, 1, 2, 2, 3],
-            [1, 2, 1, 3, 2, 2],
-            [1, 3, 1, 2, 2, 2],
-            [1, 2, 2, 2, 1, 3],
-            [1, 2, 2, 3, 1, 2],
-            [1, 3, 2, 2, 1, 2],
-            [2, 2, 1, 2, 1, 3],
-            [2, 2, 1, 3, 1, 2],
-            [2, 3, 1, 2, 1, 2],
-            [1, 1, 2, 2, 3, 2],
-            [1, 2, 2, 1, 3, 2],
-            [1, 2, 2, 2, 3, 1],
-            [1, 1, 3, 2, 2, 2],
-            [1, 2, 3, 1, 2, 2],
-            [1, 2, 3, 2, 2, 1],
-            [2, 2, 3, 2, 1, 1],
-            [2, 2, 1, 1, 3, 2],
-            [2, 2, 1, 2, 3, 1],
-            [2, 1, 3, 2, 1, 2],
-            [2, 2, 3, 1, 1, 2],
-            [3, 1, 2, 1, 3, 1],
-            [3, 1, 1, 2, 2, 2],
-            [3, 2, 1, 1, 2, 2],
-            [3, 2, 1, 2, 2, 1],
-            [3, 1, 2, 2, 1, 2],
-            [3, 2, 2, 1, 1, 2],
-            [3, 2, 2, 2, 1, 1],
-            [2, 1, 2, 1, 2, 3],
-            [2, 1, 2, 3, 2, 1],
-            [2, 3, 2, 1, 2, 1],
-            [1, 1, 1, 3, 2, 3],
-            [1, 3, 1, 1, 2, 3],
-            [1, 3, 1, 3, 2, 1],
-            [1, 1, 2, 3, 1, 3],
-            [1, 3, 2, 1, 1, 3],
-            [1, 3, 2, 3, 1, 1],
-            [2, 1, 1, 3, 1, 3],
-            [2, 3, 1, 1, 1, 3],
-            [2, 3, 1, 3, 1, 1],
-            [1, 1, 2, 1, 3, 3],
-            [1, 1, 2, 3, 3, 1],
-            [1, 3, 2, 1, 3, 1],
-            [1, 1, 3, 1, 2, 3],
-            [1, 1, 3, 3, 2, 1],
-            [1, 3, 3, 1, 2, 1],
-            [3, 1, 3, 1, 2, 1],
-            [2, 1, 1, 3, 3, 1],
-            [2, 3, 1, 1, 3, 1],
-            [2, 1, 3, 1, 1, 3],
-            [2, 1, 3, 3, 1, 1],
-            [2, 1, 3, 1, 3, 1],
-            [3, 1, 1, 1, 2, 3],
-            [3, 1, 1, 3, 2, 1],
-            [3, 3, 1, 1, 2, 1],
-            [3, 1, 2, 1, 1, 3],
-            [3, 1, 2, 3, 1, 1],
-            [3, 3, 2, 1, 1, 1],
-            [3, 1, 4, 1, 1, 1],
-            [2, 2, 1, 4, 1, 1],
-            [4, 3, 1, 1, 1, 1],
-            [1, 1, 1, 2, 2, 4],
-            [1, 1, 1, 4, 2, 2],
-            [1, 2, 1, 1, 2, 4],
-            [1, 2, 1, 4, 2, 1],
-            [1, 4, 1, 1, 2, 2],
-            [1, 4, 1, 2, 2, 1],
-            [1, 1, 2, 2, 1, 4],
-            [1, 1, 2, 4, 1, 2],
-            [1, 2, 2, 1, 1, 4],
-            [1, 2, 2, 4, 1, 1],
-            [1, 4, 2, 1, 1, 2],
-            [1, 4, 2, 2, 1, 1],
-            [2, 4, 1, 2, 1, 1],
-            [2, 2, 1, 1, 1, 4],
-            [4, 1, 3, 1, 1, 1],
-            [2, 4, 1, 1, 1, 2],
-            [1, 3, 4, 1, 1, 1],
-            [1, 1, 1, 2, 4, 2],
-            [1, 2, 1, 1, 4, 2],
-            [1, 2, 1, 2, 4, 1],
-            [1, 1, 4, 2, 1, 2],
-            [1, 2, 4, 1, 1, 2],
-            [1, 2, 4, 2, 1, 1],
-            [4, 1, 1, 2, 1, 2],
-            [4, 2, 1, 1, 1, 2],
-            [4, 2, 1, 2, 1, 1],
-            [2, 1, 2, 1, 4, 1],
-            [2, 1, 4, 1, 2, 1],
-            [4, 1, 2, 1, 2, 1],
-            [1, 1, 1, 1, 4, 3],
-            [1, 1, 1, 3, 4, 1],
-            [1, 3, 1, 1, 4, 1],
-            [1, 1, 4, 1, 1, 3],
-            [1, 1, 4, 3, 1, 1],
-            [4, 1, 1, 1, 1, 3],
-            [4, 1, 1, 3, 1, 1],
-            [1, 1, 3, 1, 4, 1],
-            [1, 1, 4, 1, 3, 1],
-            [3, 1, 1, 1, 4, 1],
-            [4, 1, 1, 1, 3, 1],
-            [2, 1, 1, 4, 1, 2],
-            [2, 1, 1, 2, 1, 4],
-            [2, 1, 1, 2, 3, 2],
-            [2, 3, 3, 1, 1, 1, 2],
-        ];
+        [2, 1, 2, 2, 2, 2],
+        [2, 2, 2, 1, 2, 2],
+        [2, 2, 2, 2, 2, 1],
+        [1, 2, 1, 2, 2, 3],
+        [1, 2, 1, 3, 2, 2],
+        [1, 3, 1, 2, 2, 2],
+        [1, 2, 2, 2, 1, 3],
+        [1, 2, 2, 3, 1, 2],
+        [1, 3, 2, 2, 1, 2],
+        [2, 2, 1, 2, 1, 3],
+        [2, 2, 1, 3, 1, 2],
+        [2, 3, 1, 2, 1, 2],
+        [1, 1, 2, 2, 3, 2],
+        [1, 2, 2, 1, 3, 2],
+        [1, 2, 2, 2, 3, 1],
+        [1, 1, 3, 2, 2, 2],
+        [1, 2, 3, 1, 2, 2],
+        [1, 2, 3, 2, 2, 1],
+        [2, 2, 3, 2, 1, 1],
+        [2, 2, 1, 1, 3, 2],
+        [2, 2, 1, 2, 3, 1],
+        [2, 1, 3, 2, 1, 2],
+        [2, 2, 3, 1, 1, 2],
+        [3, 1, 2, 1, 3, 1],
+        [3, 1, 1, 2, 2, 2],
+        [3, 2, 1, 1, 2, 2],
+        [3, 2, 1, 2, 2, 1],
+        [3, 1, 2, 2, 1, 2],
+        [3, 2, 2, 1, 1, 2],
+        [3, 2, 2, 2, 1, 1],
+        [2, 1, 2, 1, 2, 3],
+        [2, 1, 2, 3, 2, 1],
+        [2, 3, 2, 1, 2, 1],
+        [1, 1, 1, 3, 2, 3],
+        [1, 3, 1, 1, 2, 3],
+        [1, 3, 1, 3, 2, 1],
+        [1, 1, 2, 3, 1, 3],
+        [1, 3, 2, 1, 1, 3],
+        [1, 3, 2, 3, 1, 1],
+        [2, 1, 1, 3, 1, 3],
+        [2, 3, 1, 1, 1, 3],
+        [2, 3, 1, 3, 1, 1],
+        [1, 1, 2, 1, 3, 3],
+        [1, 1, 2, 3, 3, 1],
+        [1, 3, 2, 1, 3, 1],
+        [1, 1, 3, 1, 2, 3],
+        [1, 1, 3, 3, 2, 1],
+        [1, 3, 3, 1, 2, 1],
+        [3, 1, 3, 1, 2, 1],
+        [2, 1, 1, 3, 3, 1],
+        [2, 3, 1, 1, 3, 1],
+        [2, 1, 3, 1, 1, 3],
+        [2, 1, 3, 3, 1, 1],
+        [2, 1, 3, 1, 3, 1],
+        [3, 1, 1, 1, 2, 3],
+        [3, 1, 1, 3, 2, 1],
+        [3, 3, 1, 1, 2, 1],
+        [3, 1, 2, 1, 1, 3],
+        [3, 1, 2, 3, 1, 1],
+        [3, 3, 2, 1, 1, 1],
+        [3, 1, 4, 1, 1, 1],
+        [2, 2, 1, 4, 1, 1],
+        [4, 3, 1, 1, 1, 1],
+        [1, 1, 1, 2, 2, 4],
+        [1, 1, 1, 4, 2, 2],
+        [1, 2, 1, 1, 2, 4],
+        [1, 2, 1, 4, 2, 1],
+        [1, 4, 1, 1, 2, 2],
+        [1, 4, 1, 2, 2, 1],
+        [1, 1, 2, 2, 1, 4],
+        [1, 1, 2, 4, 1, 2],
+        [1, 2, 2, 1, 1, 4],
+        [1, 2, 2, 4, 1, 1],
+        [1, 4, 2, 1, 1, 2],
+        [1, 4, 2, 2, 1, 1],
+        [2, 4, 1, 2, 1, 1],
+        [2, 2, 1, 1, 1, 4],
+        [4, 1, 3, 1, 1, 1],
+        [2, 4, 1, 1, 1, 2],
+        [1, 3, 4, 1, 1, 1],
+        [1, 1, 1, 2, 4, 2],
+        [1, 2, 1, 1, 4, 2],
+        [1, 2, 1, 2, 4, 1],
+        [1, 1, 4, 2, 1, 2],
+        [1, 2, 4, 1, 1, 2],
+        [1, 2, 4, 2, 1, 1],
+        [4, 1, 1, 2, 1, 2],
+        [4, 2, 1, 1, 1, 2],
+        [4, 2, 1, 2, 1, 1],
+        [2, 1, 2, 1, 4, 1],
+        [2, 1, 4, 1, 2, 1],
+        [4, 1, 2, 1, 2, 1],
+        [1, 1, 1, 1, 4, 3],
+        [1, 1, 1, 3, 4, 1],
+        [1, 3, 1, 1, 4, 1],
+        [1, 1, 4, 1, 1, 3],
+        [1, 1, 4, 3, 1, 1],
+        [4, 1, 1, 1, 1, 3],
+        [4, 1, 1, 3, 1, 1],
+        [1, 1, 3, 1, 4, 1],
+        [1, 1, 4, 1, 3, 1],
+        [3, 1, 1, 1, 4, 1],
+        [4, 1, 1, 1, 3, 1],
+        [2, 1, 1, 4, 1, 2],
+        [2, 1, 1, 2, 1, 4],
+        [2, 1, 1, 2, 3, 2],
+        [2, 3, 3, 1, 1, 1, 2],
+    ];
     SINGLE_CODE_ERROR = 0.64;
     AVG_CODE_ERROR = 0.30;
     FORMAT = 'code_128';
@@ -133,14 +153,14 @@ class Code128Reader extends BarcodeReader {
         const bestMatch = {
             error: Number.MAX_VALUE,
             code: -1,
-            start: start,
+            start,
             end: start,
             correction: {
                 bar: 1,
                 space: 1,
             },
         };
-        let counter = [0, 0, 0, 0, 0, 0];
+        const counter = [0, 0, 0, 0, 0, 0];
         const offset = start;
         let isWhite = !this._row[offset];
         let counterPos = 0;
@@ -165,28 +185,32 @@ class Code128Reader extends BarcodeReader {
                         return null;
                     }
                     if (this.CODE_PATTERN[bestMatch.code]) {
-                        bestMatch.correction.bar = this.calculateCorrection(
-                            this.CODE_PATTERN[bestMatch.code], counter,
-                            this.MODULE_INDICES.bar);
-                        bestMatch.correction.space = this.calculateCorrection(
-                            this.CODE_PATTERN[bestMatch.code], counter,
-                            this.MODULE_INDICES.space);
+                        bestMatch.correction.bar = calculateCorrection(
+                            this.CODE_PATTERN[bestMatch.code],
+                            counter,
+                            this.MODULE_INDICES.bar,
+                        );
+                        bestMatch.correction.space = calculateCorrection(
+                            this.CODE_PATTERN[bestMatch.code],
+                            counter,
+                            this.MODULE_INDICES.space,
+                        );
                     }
                     return bestMatch;
-                } else {
-                    counterPos++;
                 }
+                counterPos++;
+
                 counter[counterPos] = 1;
                 isWhite = !isWhite;
             }
         }
         return null;
-    };
+    }
 
-    protected _correct(counter: Array<number>, correction: BarcodeCorrection) {
+    protected _correct(counter: number[], correction: BarcodeCorrection) {
         this._correctBars(counter, correction.bar, this.MODULE_INDICES.bar);
         this._correctBars(counter, correction.space, this.MODULE_INDICES.space);
-    };
+    }
 
     // TODO: _findStart and decodeCode share similar code, can we re-use some?
     protected _findStart(): BarcodeInfo | null {
@@ -221,12 +245,16 @@ class Code128Reader extends BarcodeReader {
                     if (bestMatch.error < this.AVG_CODE_ERROR) {
                         bestMatch.start = i - sum;
                         bestMatch.end = i;
-                        bestMatch.correction.bar = this.calculateCorrection(
-                            this.CODE_PATTERN[bestMatch.code], counter,
-                            this.MODULE_INDICES.bar);
-                        bestMatch.correction.space = this.calculateCorrection(
-                            this.CODE_PATTERN[bestMatch.code], counter,
-                            this.MODULE_INDICES.space);
+                        bestMatch.correction.bar = calculateCorrection(
+                            this.CODE_PATTERN[bestMatch.code],
+                            counter,
+                            this.MODULE_INDICES.bar,
+                        );
+                        bestMatch.correction.space = calculateCorrection(
+                            this.CODE_PATTERN[bestMatch.code],
+                            counter,
+                            this.MODULE_INDICES.space,
+                        );
                         return bestMatch;
                     }
 
@@ -244,9 +272,9 @@ class Code128Reader extends BarcodeReader {
             }
         }
         return null;
-    };
+    }
 
-    public decode(row?: Array<number>, start?: BarcodePosition): Barcode | null {
+    public decode(): Barcode | null {
         const startInfo = this._findStart();
         if (startInfo === null) {
             return null;
@@ -293,8 +321,9 @@ class Code128Reader extends BarcodeReader {
         // result length before the last non-stop symbol (the check symbol) was decoded
         let resultLengthBeforeCheck = 0;
         let multiplier = 0;
-        let rawResult: Array<number> = [];
-        let result: Array<string | number> = []; // TODO: i think this should be string only, but it creates problems if it is
+        const rawResult: number[] = [];
+        // TODO: i think result should be string only, but it creates problems if it is
+        const result: (string | number)[] = [];
         // FNC4 adds 128 to the next character of code set A or B (ISO 8859-1).
         // Two in a row turn that on, or off again, for all characters after them.
         let upperNext = false;
@@ -323,83 +352,88 @@ class Code128Reader extends BarcodeReader {
                 }
                 decodedCodes.push(code);
 
+                // _findStart only selects A, B or C. Unhandled symbols stay in decodedCodes without adding text.
                 switch (codeset) {
-                case this.CODE_A:
-                    if (code.code < 64) {
-                        pushChar(32 + code.code);
-                    } else if (code.code < 96) {
-                        pushChar(code.code - 64);
-                    } else {
-                        switch (code.code) {
-                        case this.CODE_SHIFT:
-                            shiftNext = true;
-                            codeset = this.CODE_B;
-                            break;
-                        case this.CODE_B:
-                            codeset = this.CODE_B;
-                            break;
-                        case this.CODE_C:
-                            codeset = this.CODE_C;
-                            break;
-                        case this.FNC4_A:
-                            handleFNC4();
-                            break;
-                        case this.FNC1:
-                            result.push(this.FNC1_CHAR);
-                            break;
-                        case this.STOP_CODE:
-                            done = true;
-                            break;
+                    case this.CODE_A:
+                        if (code.code < 64) {
+                            pushChar(32 + code.code);
+                        } else if (code.code < 96) {
+                            pushChar(code.code - 64);
+                        } else {
+                            switch (code.code) {
+                                case this.CODE_SHIFT:
+                                    shiftNext = true;
+                                    codeset = this.CODE_B;
+                                    break;
+                                case this.CODE_B:
+                                    codeset = this.CODE_B;
+                                    break;
+                                case this.CODE_C:
+                                    codeset = this.CODE_C;
+                                    break;
+                                case this.FNC4_A:
+                                    handleFNC4();
+                                    break;
+                                case this.FNC1:
+                                    result.push(this.FNC1_CHAR);
+                                    break;
+                                case this.STOP_CODE:
+                                    done = true;
+                                    break;
+                                // no default
+                            }
                         }
-                    }
-                    break;
-                case this.CODE_B:
-                    if (code.code < 96) {
-                        pushChar(32 + code.code);
-                    } else {
-                        switch (code.code) {
-                            case this.CODE_SHIFT:
-                                shiftNext = true;
-                                codeset = this.CODE_A;
-                                break;
-                            case this.CODE_A:
-                                codeset = this.CODE_A;
-                                break;
-                            case this.CODE_C:
-                                codeset = this.CODE_C;
-                                break;
-                            case this.FNC4_B:
-                                handleFNC4();
-                                break;
-                            case this.FNC1:
-                                result.push(this.FNC1_CHAR);
-                                break;
-                            case this.STOP_CODE:
-                                done = true;
-                                break;
+                        break;
+                    case this.CODE_B:
+                        if (code.code < 96) {
+                            pushChar(32 + code.code);
+                        } else {
+                            switch (code.code) {
+                                case this.CODE_SHIFT:
+                                    shiftNext = true;
+                                    codeset = this.CODE_A;
+                                    break;
+                                case this.CODE_A:
+                                    codeset = this.CODE_A;
+                                    break;
+                                case this.CODE_C:
+                                    codeset = this.CODE_C;
+                                    break;
+                                case this.FNC4_B:
+                                    handleFNC4();
+                                    break;
+                                case this.FNC1:
+                                    result.push(this.FNC1_CHAR);
+                                    break;
+                                case this.STOP_CODE:
+                                    done = true;
+                                    break;
+                                // no default
+                            }
                         }
-                    }
-                    break;
-                case this.CODE_C:
-                    if (code.code < 100) {
-                        result.push(code.code < 10 ? '0' + code.code : code.code);
-                    } else {
-                        switch (code.code) {
-                        case this.CODE_A:
-                            codeset = this.CODE_A;
-                            break;
-                        case this.CODE_B:
-                            codeset = this.CODE_B;
-                            break;
-                        case this.FNC1:
-                            result.push(this.FNC1_CHAR);
-                            break;
-                        case this.STOP_CODE:
-                            done = true;
-                            break;
+                        break;
+                    case this.CODE_C:
+                        if (code.code < 100) {
+                            result.push(code.code < 10 ? `0${code.code}` : code.code);
+                        } else {
+                            switch (code.code) {
+                                case this.CODE_A:
+                                    codeset = this.CODE_A;
+                                    break;
+                                case this.CODE_B:
+                                    codeset = this.CODE_B;
+                                    break;
+                                case this.FNC1:
+                                    result.push(this.FNC1_CHAR);
+                                    break;
+                                case this.STOP_CODE:
+                                    done = true;
+                                    break;
+                                // no default
+                            }
                         }
-                    }
-                    break;
+                        break;
+                    // no default
                 }
             } else {
                 done = true;
@@ -414,7 +448,7 @@ class Code128Reader extends BarcodeReader {
         }
 
         code.end = this._nextUnset(this._row, code.end);
-        if (!this._verifyTrailingWhitespace(code)){
+        if (!this._verifyTrailingWhitespace(code)) {
             return null;
         }
 
@@ -430,44 +464,27 @@ class Code128Reader extends BarcodeReader {
         // drop whatever the check symbol added to the result (e.g. FNC1_CHAR when its value is 102)
         result.length = resultLengthBeforeCheck;
 
-
         return {
             code: result.join(''),
             start: startInfo.start,
             end: code.end,
-            codeset: codeset as number,
-            startInfo: startInfo,
-            decodedCodes: decodedCodes,
+            codeset: codeset!,
+            startInfo,
+            decodedCodes,
             endInfo: code,
             format: this.FORMAT,
         };
-    };
+    }
 
     protected _verifyTrailingWhitespace(endInfo: BarcodeInfo): BarcodeInfo | null {
+        const trailingWhitespaceEnd = endInfo.end + ((endInfo.end - endInfo.start) / 2);
 
-        var self = this,
-            trailingWhitespaceEnd;
-
-        trailingWhitespaceEnd = endInfo.end + ((endInfo.end - endInfo.start) / 2);
-        if (trailingWhitespaceEnd < self._row.length) {
-            if (self._matchRange(endInfo.end, trailingWhitespaceEnd, 0)) {
-                return endInfo;
-            }
+        if (trailingWhitespaceEnd < this._row.length
+            && this._matchRange(endInfo.end, trailingWhitespaceEnd, 0)) {
+            return endInfo;
         }
+
         return null;
-    };
-
-
-    public calculateCorrection(expected: ReadonlyArray<number>, normalized: ReadonlyArray<number>, indices: ReadonlyArray<number>): number {
-        var length = indices.length,
-            sumNormalized = 0,
-            sumExpected = 0;
-
-        while (length--) {
-            sumExpected += expected[indices[length]];
-            sumNormalized += normalized[indices[length]];
-        }
-        return sumExpected / sumNormalized;
     }
 }
 

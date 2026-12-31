@@ -25,11 +25,34 @@ Quagga.init({
 
 ## External Reader Priority {#external-reader-priority}
 
-External readers follow the **same priority rules** as built-in readers:
+Register each external reader with `Quagga.registerReader(name, ReaderClass)`
+before adding it to `readers`. Quagga tries readers in array order within
+each stage. It tries scan lines first, then [whole-image readers](#image-based-readers)
+if no scan line produces a confirmed result or `multiple` is enabled.
 
-1. **Registration first**: Call `Quagga.registerReader(name, ReaderClass)` before using the reader
-2. **Position determines priority**: The reader's position in the `readers` array determines when it attempts to decode
-3. **First success wins**: The first reader to return a valid result is used
+External scan-line readers can see the same region again after an unsuccessful
+pass. The default [processor list](../reference/configuration.md#decoder-scanline-processors)
+uses adaptive thresholds first, then up to six midpoint passes for each
+[scan-line length](../reference/configuration.md#decoder-scanline-extensions).
+Each entry's `slices` count applies per processor and box. An empty processor
+list skips scan-line readers. Image-level readers receive the image separately.
+
+For a reader that implements `decodePattern`, the decoder can [confirm the result on nearby lines](../reference/configuration.md#decoder-adjacent-line-checks).
+Set the reader class's static `defaultAdjacentLineChecks` to supply its default.
+The decoder setting overrides that default, and the individual reader config takes
+precedence over both. Whole-image calls to `decodeImage` skip this check.
+
+A reader class can also define static `adjacentLineOptions`. These options
+are independent of the number of matches required.
+
+- `spacing` controls the distance between parallel lines. The default
+  `"dominantAxis"` moves one pixel along the axis with the larger shift.
+  `"euclidean"` moves one pixel in total, even on a diagonal.
+- `startTolerance` is the permitted difference in start position after clipping.
+  Use `0` for an exact match (the default) or `1` to allow a one-sample shift.
+
+EAN and UPC use `{ spacing: "euclidean", startTolerance: 1 }` to account for
+rounding at the first guard bar. Pharmacode uses the stricter defaults.
 
 ### Example: Prioritizing External Readers {#prioritizing-external-readers}
 
@@ -158,7 +181,26 @@ class SimpleBarReader extends BarcodeReader {
 
 ## Image-Based Readers {#image-based-readers}
 
-For non-linear barcodes (like QR codes), implement `decodeImage()` instead:
+`decodePattern()` receives a single line of binary samples. If your reader
+needs pixels from several rows, as a QR reader does, implement `decodeImage()`.
+
+By default, Quagga calls `decodeImage()` when the locator finds no boxes or when all
+scan-line attempts fail, including any enabled locator refinement. With
+`locate: false`, Quagga first tries scan lines across the configured scan area.
+With [`multiple: true`](../reference/configuration.md#decoder-multiple),
+Quagga calls every configured image reader even when scan lines succeeded.
+Return one result or `{ barcodes: [first, second] }` for several matches.
+Quagga appends entries with a `codeResult` in reader order, including duplicates.
+For example, a QR reader can add a QR code next to a UPC that Quagga already
+read. Supply a `box` on each match if your reader knows the location.
+
+Each image reader gets at most one call per frame, in configured order.
+Return a result on success or `null` to try the next image reader. Quagga
+awaits asynchronous readers. The image wrapper contains grayscale pixels for
+the entire scan area, even when the locator found several candidate boxes.
+If all readers miss, the original boxes remain available in the processed result.
+
+For example, an image reader can delegate to an asynchronous method.
 
 ```javascript
 class MyImageReader extends BarcodeReader {
