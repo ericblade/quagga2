@@ -12,3 +12,4 @@ cypress/videos
 .nyc_node
 coverage-node/
 docs/_data/coverage.json
+docs/_data/documentation.yml

@@ -136,3 +136,7 @@ Quagga2 is used by developers worldwide in various applications, including inven
 ## About This Documentation
 
 This documentation is maintained alongside the Quagga2 codebase. If you find errors or have suggestions for improvement, please [open an issue](https://github.com/ericblade/quagga2/issues) or submit a pull request.
+
+{% if site.data.documentation.updated %}
+Documentation last updated on **{{ site.data.documentation.updated }}** (UTC).
+{% endif %}

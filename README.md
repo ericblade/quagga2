@@ -1,5 +1,8 @@
 # quagga2
 
+[![Node line coverage](https://img.shields.io/badge/dynamic/json?url=https://ericblade.github.io/quagga2/coverage/node/coverage-summary.json&query=%24.total.lines.pct&suffix=%25&label=Node%20line%20coverage&color=blue)](https://ericblade.github.io/quagga2/coverage/node/)
+[![Browser line coverage](https://img.shields.io/badge/dynamic/json?url=https://ericblade.github.io/quagga2/coverage/browser/coverage-summary.json&query=%24.total.lines.pct&suffix=%25&label=Browser%20line%20coverage&color=blue)](https://ericblade.github.io/quagga2/coverage/browser/)
+
 [![Rolling Versions](https://img.shields.io/badge/Rolling%20Versions-Enabled-brightgreen)](https://rollingversions.com/ericblade/quagga2)
 
 [![Join the chat at https://gitter.im/quaggaJS/Lobby](https://badges.gitter.im/quaggaJS/Lobby.svg)](https://gitter.im/quaggaJS/Lobby?utm_source=badge&utm_medium=badge&utm_campaign=pr-badge&utm_content=badge)
