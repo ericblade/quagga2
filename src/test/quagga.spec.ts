@@ -7,6 +7,10 @@ import QuaggaJSStaticInterface from '../quagga';
 
 const { ErrorCode } = QuaggaJSStaticInterface;
 
+// A relative URL can resolve inside the Cypress spec iframe route.
+// One byte is enough to exercise image decode failure without a network request.
+const invalidImage = 'data:image/jpeg;base64,AA==';
+
 const mockQuaggaInstance = {
     context: {},
     initializeData: () => {},
@@ -134,7 +138,7 @@ describe('src/quagga.js', () => {
 
         it('start(config) with a bad file source rejects with a decode-related image error', () => {
             const result = QuaggaJSStaticInterface.start({
-                inputStream: { type: 'ImageStream', src: 'dummy.jpg' },
+                inputStream: { type: 'ImageStream', src: invalidImage, sequence: false },
             });
             expect(result).to.be.a('promise');
             return result!.catch((err) => {
@@ -151,7 +155,9 @@ describe('src/quagga.js', () => {
 
         it('start(config) returns a Promise when no callback is provided', () => {
             // When config is provided without a callback, start should return a Promise.
-            const result = QuaggaJSStaticInterface.start({ inputStream: { type: 'ImageStream', src: 'dummy.jpg' } });
+            const result = QuaggaJSStaticInterface.start({
+                inputStream: { type: 'ImageStream', src: invalidImage, sequence: false },
+            });
             expect(result).to.be.a('promise');
             return result!.catch((err) => {
                 expect(err).to.exist;

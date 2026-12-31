@@ -20,6 +20,9 @@ const fs = require('fs');
 const path = require('path');
 
 module.exports = (on, config) => {
+    if (process.env.BABEL_ENV === 'coverage') {
+        require('@cypress/code-coverage/task')(on, config);
+    }
     config.env = config.env || {};
     config.env.BUILD_ENV = 'production';
     // Resolve path to the temporary bundle test fixture

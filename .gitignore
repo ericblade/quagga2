@@ -9,3 +9,5 @@ dist/
 lib/quagga.js
 cypress/videos
 .nyc_output
+.nyc_node
+coverage-node/
