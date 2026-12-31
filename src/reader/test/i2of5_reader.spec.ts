@@ -50,6 +50,17 @@ describe('I2of5 Reader', () => {
         expect(decode(toRow('123456', 2), false)).to.equal('123456');
     });
 
+    for (const [barWidth, spaceWidth] of [[3, 1], [1, 3]]) {
+        it(`needs normalization for ${barWidth}px bars and ${spaceWidth}px spaces`, () => {
+            // Scale each module independently by color, preserving the 3:1 wide-to-narrow ratio.
+            const row = toRow('123456', 1).flatMap((pixel) => (
+                new Array<number>(pixel ? barWidth : spaceWidth).fill(pixel)
+            ));
+            expect(decode(row.slice(), false)).to.equal(null);
+            expect(decode(row.slice(), true)).to.equal('123456');
+        });
+    }
+
     it('decodes with normalizeBarSpaceWidth when a mark precedes the quiet zone', () => {
         expect(decode(toRow('123456', 2, true), false)).to.equal('123456');
         expect(decode(toRow('123456', 2, true), true)).to.equal('123456');
