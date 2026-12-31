@@ -48,6 +48,7 @@ import UPCReader from '../reader/upc_reader';
 import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
 import Bresenham from './bresenham';
 import clipScanline from './clip_scanline';
+import scanRadial from './scan_radial';
 import resolveScanlineExtensions from './scanline_extensions';
 import { resolveScanlineProcessors } from './scanline_processors';
 
@@ -184,6 +185,7 @@ export default {
                     const Reader = READERS[reader];
                     const requiredMatches = configuration.adjacentLineChecks
                         ?? config.adjacentLineChecks
+                        ?? (config.circular ? Reader.defaultCircularLineChecks : undefined)
                         ?? Reader.defaultAdjacentLineChecks
                         ?? 0;
                     return { reader: new Reader(configuration, supplements), requiredMatches };
@@ -404,7 +406,9 @@ export default {
                 }
             }
 
-            const result = scanBox(box, getLine(box), pass);
+            const result = pass.circular
+                ? scanRadial(box, inputImageWrapper.size, pass, _barcodeReaders)
+                : scanBox(box, getLine(box), pass);
             if (!result) {
                 return null;
             }
@@ -440,6 +444,15 @@ export default {
         }
 
         function runPasses(decode) {
+            // Radial scans handle processor retries on each spoke and use the box radius.
+            if (config.circular) {
+                return decode({
+                    circular: true,
+                    processors,
+                    extensions,
+                    sample: sampleLine,
+                });
+            }
             for (const { extension, slices } of extensions) {
                 // Different endpoints need fresh grayscale samples.
                 const samples = [];

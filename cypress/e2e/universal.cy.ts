@@ -7,6 +7,7 @@ import '../../src/common/test/cluster.spec.js';
 import '../../src/common/test/cv_utils.spec.js';
 import '../../src/common/test/events.spec.ts';
 import '../../src/decoder/test/adjacent_lines.spec.js';
+import '../../src/decoder/test/circular.spec.ts';
 import '../../src/decoder/test/clip_scanline.spec.ts';
 import '../../src/decoder/test/scanline_processors.spec.ts';
 import '../../src/input/test/camera_access.spec.ts';

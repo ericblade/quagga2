@@ -326,6 +326,35 @@ Different readers have different performance characteristics:
 - Multiple readers enabled simultaneously
 - Readers with supplements configured
 
+## Scanning circular Interleaved 2 of 5 {#circular-i2of5}
+
+**Use `locate: false` for circular barcodes.** Automatic localization is
+unreliable for concentric rings. It can miss the symbol entirely or draw
+separate boxes around parts of the same circle. Guide users to center the
+rings in the viewfinder or in the area set by `inputStream.area`. Keep the
+whole symbol visible.
+
+```javascript
+const result = await Quagga.decodeSingle({
+  src: "circular-label.png",
+  locate: false,
+  decoder: {
+    circular: true,
+    readers: ["i2of5_reader"]
+  }
+});
+```
+
+Quagga reads from the outside toward the center, like tracing a wheel's
+spokes inward. By default, three different spokes must agree. If narrow
+rings blur together, move closer or try a larger `inputStream.size`.
+
+**Check the expected length and value in your application.** Circular mode
+accepts a single pair of digits and allows smaller gaps around the symbol.
+Unrelated markings can resemble a short code. Keep leading zeros when
+comparing values. See [circular decoder settings](configuration.md#decoder-circular)
+for the scan and confirmation options.
+
 ## Scanning Pharmacode reliably {#pharmacode-scan-lines}
 
 Automatic localization is unreliable for Pharmacode. Design your application
