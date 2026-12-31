@@ -614,6 +614,19 @@ function logSymbols(result: QuaggaJSResultObject['codeResult']) {
 Check reader-specific fields before using them too. For example,
 `codeset` comes from Code 128, and Pharmacode omits `endInfo`.
 
+### Digit positions for 2 of 5
+
+For both 2 of 5 readers, `decodedCodes` starts and ends with guard patterns.
+Each digit between the guards covers samples from `start` (inclusive) to
+`end` (exclusive), counted in decoding order from the beginning of the
+scan line. For a reverse read, map that range back to the original line
+of length `n` with `[n - end, n - start)`.
+
+Standard 2 of 5 includes the space after each digit's fifth bar. In
+Interleaved 2 of 5, the bars encode the first digit of a pair and the
+spaces encode the second. Both digits report the same span of ten runs,
+even when `normalizeBarSpaceWidth` is enabled.
+
 ### Pattern error in decodedCodes {#pattern-error}
 
 Some readers compare the measured widths of bars and spaces with a set of

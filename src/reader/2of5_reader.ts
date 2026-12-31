@@ -170,19 +170,25 @@ class TwoOfFiveReader extends BarcodeReader {
         decodedCodes: (BarcodeInfo | BarcodePosition)[],
     ): BarcodeInfo | null {
         let pos = 0;
+        // The start pattern is the first entry in decodedCodes.
+        let offset = decodedCodes[0]?.end ?? 0;
         const counterLength = counters.length;
         const counter = [0, 0, 0, 0, 0];
         let code: BarcodeInfo | null = null;
 
         while (pos < counterLength) {
+            const start = offset;
             for (let i = 0; i < 5; i++) {
                 counter[i] = counters[pos] * this.barSpaceRatio[0];
+                offset += counters[pos] + counters[pos + 1];
                 pos += 2;
             }
             code = this._decodeCode(counter);
             if (!code) {
                 return null;
             }
+            code.start = start;
+            code.end = offset;
             result.push(`${code.code}`);
             decodedCodes.push(code);
         }
