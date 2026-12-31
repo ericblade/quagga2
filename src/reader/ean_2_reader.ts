@@ -1,10 +1,10 @@
+import { Barcode, BarcodeInfo } from './barcode_reader';
 import EANReader, { CODE_G_START } from './ean_reader';
-import { BarcodePosition, Barcode, BarcodeInfo } from './barcode_reader';
-
 
 class EAN2Reader extends EANReader {
     FORMAT = 'ean_2';
-    public decode(row?: Array<number>, start?: number): Barcode | null {
+
+    public decode(row?: number[], start?: number): Barcode | null {
         if (row) {
             this._row = row;
         }
@@ -16,7 +16,7 @@ class EAN2Reader extends EANReader {
         const decodedCodes = [];
         let code: BarcodeInfo | null = null;
 
-        if (offset === undefined){
+        if (offset === undefined) {
             return null;
         }
 
@@ -36,7 +36,7 @@ class EAN2Reader extends EANReader {
             }
         }
 
-        if (result.length !== 2 || (parseInt(result.join('')) % 4) !== codeFrequency) {
+        if (result.length !== 2 || (parseInt(result.join(''), 10) % 4) !== codeFrequency) {
             return null;
         }
 
@@ -45,12 +45,12 @@ class EAN2Reader extends EANReader {
         return {
             code: result.join(''),
             decodedCodes,
-            end: (code as BarcodeInfo).end,
+            end: (code!).end,
             format: this.FORMAT,
-            startInfo: startInfo as BarcodePosition,
-            start: (startInfo as BarcodePosition).start,
+            startInfo: startInfo!,
+            start: (startInfo!).start,
         };
     }
-};
+}
 
 export default EAN2Reader;

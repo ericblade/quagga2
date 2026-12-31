@@ -4,17 +4,18 @@ Complete reference for all Quagga2 methods, callbacks, and events.
 
 ## Core Methods {#core-methods}
 
-### `Quagga.init(config, callback)` {#quagga-init}
+### `Quagga.init(config, callback?)` {#quagga-init}
 
 Initializes the library with the given configuration and requests camera access if using live stream mode.
 
 **Parameters**:
 
 - `config` (Object) - Configuration object. See [Configuration Reference](configuration.md) for complete details.
-- `callback` (Function) - Called when initialization completes: `callback(err)`
-  - `err` (Error | null) - Error object if initialization failed, `null` on success
+- `callback` (Function, optional) receives an error if initialization fails. On success Quagga calls it without an error.
 
-**Returns**: `void`
+**Without a callback**, `init(config)` returns a `Promise<void>` that resolves when Quagga is ready or rejects if initialization fails.
+
+**With a callback**, `init(config, callback)` returns `undefined`. Start scanning inside the callback. Awaiting this form can let your code continue before the camera is ready.
 
 **Example - Live Camera**:
 
@@ -67,6 +68,17 @@ The callback receives an `err` parameter if initialization fails. Common causes:
 - Browser doesn't support required APIs
 - Invalid configuration parameters
 
+When using promises, wait for initialization before starting the scanner.
+
+```javascript
+try {
+  await Quagga.init(config);
+  await Quagga.start();
+} catch (error) {
+  console.error("Scanner failed to start", error);
+}
+```
+
 Check for errors before calling `start()`. See [Error codes](#error-codes) for programmatic handling.
 
 **Target Element**:
@@ -75,28 +87,15 @@ If no `target` is specified, Quagga looks for an element matching the CSS select
 
 ### `Quagga.start()` {#quagga-start}
 
-Starts the video stream and begins locating and decoding barcodes.
+Starts or resumes scanning. Live scanning requires camera permission.
 
-**Parameters**: None
+| Call | Return value | When it completes |
+| --- | --- | --- |
+| `start()` | `void \| Promise<void>` | A live stream starts synchronously. A single update can return a promise for the frame being decoded, or return immediately if there is no frame to process. |
+| `start(config)` | `Promise<void>` | Resolves once initialization succeeds and scanning starts. Rejects on initialization or synchronous startup errors. |
+| `start(config, callback)` | `void` | Calls the callback on startup, passing an error if startup fails. |
 
-**Returns**: `void`
-
-**Example**:
-
-```javascript
-Quagga.init(config, function(err) {
-  if (!err) {
-    Quagga.start();
-  }
-});
-```
-
-**Prerequisites**:
-
-- `Quagga.init()` must have completed successfully
-- For live stream: Camera permission must be granted
-
-**Note**: Call this in the `init()` callback after checking for errors.
+Calling `start()` before initialization completes throws synchronously. Both forms that take a configuration initialize Quagga for you. They report startup and can complete before the first frame finishes decoding. Use [`onDetected`](#quagga-ondetected) to receive successful reads.
 
 ### `Quagga.stop()` {#quagga-stop}
 

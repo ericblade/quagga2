@@ -40,10 +40,10 @@ describe('CameraAccess (node)', () => {
                 expect.fail('Should have thrown');
             } catch (err: unknown) {
                 const json = JSON.stringify(err);
-                const parsed = JSON.parse(json);
-                expect(parsed.message).to.include('enumerateDevices is not defined');
-                expect(parsed.message).to.include('iOS');
-                expect(parsed.code).to.equal(-1);
+                const parsed: unknown = JSON.parse(json);
+                expect(parsed).to.have.property('message').that.includes('enumerateDevices is not defined');
+                expect(parsed).to.have.property('message').that.includes('iOS');
+                expect(parsed).to.have.property('code', -1);
             }
         });
     });
@@ -67,10 +67,10 @@ describe('CameraAccess (node)', () => {
                 expect.fail('Should have thrown');
             } catch (err: unknown) {
                 const json = JSON.stringify(err);
-                const parsed = JSON.parse(json);
-                expect(parsed.message).to.include('getUserMedia is not defined');
-                expect(parsed.message).to.include('iOS');
-                expect(parsed.code).to.equal(-1);
+                const parsed: unknown = JSON.parse(json);
+                expect(parsed).to.have.property('message').that.includes('getUserMedia is not defined');
+                expect(parsed).to.have.property('message').that.includes('iOS');
+                expect(parsed).to.have.property('code', -1);
             }
         });
     });
@@ -206,9 +206,13 @@ describe('CameraAccess (node)', () => {
             }
         });
 
-        it('works (no-op)', () => {
-            // eslint-disable-next-line @typescript-eslint/no-unused-expressions,no-unused-expressions
-            expect(Quagga.CameraAccess.release).to.not.throw;
+        it('resolves without an active camera and leaves the stream unset', async () => {
+            expect(CameraAccess.getActiveStream()).to.equal(null);
+            const releasing = CameraAccess.release();
+            expect(releasing).to.be.a('promise');
+            await releasing;
+            expect(CameraAccess.getActiveStream()).to.equal(null);
+            expect(CameraAccess.requestedVideoElement).to.equal(null);
         });
     });
 

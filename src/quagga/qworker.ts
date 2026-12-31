@@ -3,22 +3,59 @@
  * to refer to until it is re-implemented. We may be able to fix/use some of this.
  */
 
-import { QuaggaJSConfigObject, QuaggaJSReaderConfig, BarcodeReaderConstructor } from "../../type-definitions/quagga";
+import type { BarcodeReaderConstructor, QuaggaJSConfigObject, XYSize } from '../../type-definitions/quagga';
+import type { InputStream } from '../input/input_stream/input_stream.d';
+import type { FrameGrabber, ReaderList, ScanResult } from '../QuaggaContext';
 
-// TODO: need a typescript interface for FrameGrabber
+type WorkerConfig = Omit<QuaggaJSConfigObject, 'inputStream'> & {
+    inputStream: Omit<QuaggaJSConfigObject['inputStream'], 'target'> & { target: null };
+};
 
-interface QWorkerThread {
-    imageData: Uint8Array;
+type WorkerCommand =
+    | { cmd: 'init'; config: WorkerConfig; imageData: Uint8Array; size: Pick<XYSize, 'x' | 'y'> }
+    | { cmd: 'process'; imageData: Uint8Array }
+    | { cmd: 'setReaders'; readers: ReaderList }
+    | { cmd: 'registerReader'; name: string; reader: BarcodeReaderConstructor };
+
+type WorkerReply =
+    | { event: 'initialized'; imageData: Uint8Array }
+    | { event: 'processed'; imageData: Uint8Array; result: ScanResult | null }
+    | { event: 'error'; message: string };
+
+interface WorkerImage {
+    data: Uint8Array;
+}
+
+interface WorkerQuagga {
+    ImageWrapper: new (size: Pick<XYSize, 'x' | 'y'>, data: Uint8Array) => WorkerImage;
+    init(config: WorkerConfig, ready: () => void, image: WorkerImage): void;
+    onProcessed(callback: (result: ScanResult | null) => void): void;
+    registerReader(name: string, reader: BarcodeReaderConstructor): void;
+    setReaders(readers: ReaderList): void;
+    start(): void;
+}
+
+// The serialized worker runs in a dedicated worker scope, outside the DOM.
+declare const self: {
+    onmessage: (event: MessageEvent<WorkerCommand>) => void;
+    postMessage(message: WorkerReply, transfer?: Transferable[]): void;
+};
+// The worker factory is injected under this exact name by the legacy bundle.
+// eslint-disable-next-line @typescript-eslint/naming-convention
+declare const __factorySource__: string | undefined;
+declare const publishResult: ((result: ScanResult | null, image: Uint8Array) => void) | undefined;
+
+export interface QWorkerThread {
     busy: boolean;
+    imageData: Uint8Array;
     worker: Worker;
 }
 
-let workerPool: Array<QWorkerThread> = [];
+let workerPool: QWorkerThread[] = [];
 
-export function updateWorkers(frameGrabber: any) {
-    let availableWorker: QWorkerThread;
+export function updateWorkers(frameGrabber: FrameGrabber): boolean | null {
     if (workerPool.length) {
-        availableWorker = workerPool.filter((workerThread) => !workerThread.busy)[0];
+        const availableWorker = workerPool.find((workerThread) => !workerThread.busy);
         if (availableWorker) {
             frameGrabber.attachData(availableWorker.imageData);
             if (frameGrabber.grab()) {
@@ -26,17 +63,16 @@ export function updateWorkers(frameGrabber: any) {
                 availableWorker.worker.postMessage({
                     cmd: 'process',
                     imageData: availableWorker.imageData,
-                }, [availableWorker.imageData.buffer]);
+                } satisfies WorkerCommand, [availableWorker.imageData.buffer]);
             }
             return true;
-        } else {
-            return false;
         }
+        return false;
     }
     return null;
 }
 
-function configForWorker(config: QuaggaJSConfigObject) {
+function configForWorker(config: QuaggaJSConfigObject): WorkerConfig {
     return {
         ...config,
         inputStream: {
@@ -46,43 +82,33 @@ function configForWorker(config: QuaggaJSConfigObject) {
     };
 }
 
-// @ts-ignore
-function workerInterface(factory) {
-    if (factory) {
-        var Quagga = factory().default;
-        if (!Quagga) {
-// @ts-ignore
-            self.postMessage({ 'event': 'error', message: 'Quagga could not be created' });
-            return;
-        }
+// Keep this function self-contained. generateWorkerBlob serializes its source.
+function workerInterface(factory?: () => { default?: WorkerQuagga }) {
+    const Quagga = factory?.().default;
+    if (!Quagga) {
+        self.postMessage({ event: 'error', message: 'Quagga could not be created' });
+        return;
     }
-// @ts-ignore
-    var imageWrapper;
+    let imageWrapper: WorkerImage;
 
-// @ts-ignore
-    function onProcessed(result) {
+    function onProcessed(result: ScanResult | null) {
         self.postMessage({
-            'event': 'processed',
-// @ts-ignore
+            event: 'processed',
             imageData: imageWrapper.data,
-            result: result,
-// @ts-ignore
+            result,
         }, [imageWrapper.data.buffer]);
     }
 
     function workerInterfaceReady() {
         self.postMessage({
-            'event': 'initialized',
-// @ts-ignore
+            event: 'initialized',
             imageData: imageWrapper.data,
-// @ts-ignore
         }, [imageWrapper.data.buffer]);
     }
 
-// @ts-ignore
     self.onmessage = function (e) {
         if (e.data.cmd === 'init') {
-            var config = e.data.config;
+            const { config } = e.data;
             config.numOfWorkers = 0;
             imageWrapper = new Quagga.ImageWrapper({
                 x: e.data.size.x,
@@ -91,7 +117,6 @@ function workerInterface(factory) {
             Quagga.init(config, workerInterfaceReady, imageWrapper);
             Quagga.onProcessed(onProcessed);
         } else if (e.data.cmd === 'process') {
-// @ts-ignore
             imageWrapper.data = new Uint8Array(e.data.imageData);
             Quagga.start();
         } else if (e.data.cmd === 'setReaders') {
@@ -103,24 +128,20 @@ function workerInterface(factory) {
 }
 
 function generateWorkerBlob() {
-    var blob,
-        factorySource;
-
-    /* jshint ignore:start */
-    // @ts-ignore
-    if (typeof __factorySource__ !== 'undefined') {
-        // @ts-ignore
-        factorySource = __factorySource__; // eslint-disable-line no-undef
-    }
-    /* jshint ignore:end */
-
-    blob = new Blob(['(' + workerInterface.toString() + ')(' + factorySource + ');'],
-        { type: 'text/javascript' });
+    const factorySource = typeof __factorySource__ === 'undefined' ? undefined : __factorySource__;
+    const blob = new Blob(
+        [`(${workerInterface.toString()})(${factorySource});`],
+        { type: 'text/javascript' },
+    );
 
     return window.URL.createObjectURL(blob);
 }
 
-export function initWorker(config: QuaggaJSConfigObject, inputStream: any, cb: Function) {
+export function initWorker(
+    config: QuaggaJSConfigObject,
+    inputStream: InputStream,
+    cb: (worker: QWorkerThread) => void,
+): void {
     const blobURL = generateWorkerBlob();
     const worker = new Worker(blobURL);
 
@@ -130,7 +151,7 @@ export function initWorker(config: QuaggaJSConfigObject, inputStream: any, cb: F
         busy: true,
     };
 
-    workerThread.worker.onmessage = function (e) {
+    workerThread.worker.onmessage = function (e: MessageEvent<WorkerReply>) {
         if (e.data.event === 'initialized') {
             URL.revokeObjectURL(blobURL);
             workerThread.busy = false;
@@ -142,15 +163,13 @@ export function initWorker(config: QuaggaJSConfigObject, inputStream: any, cb: F
         } else if (e.data.event === 'processed') {
             workerThread.imageData = new Uint8Array(e.data.imageData);
             workerThread.busy = false;
-            // TODO: how to thread publishResult into here? TypeScript says it's not here. https://github.com/ericblade/quagga2/issues/466#issuecomment-1724248080 says it's necessary?
-            // @ts-ignore
+            // TODO: connect publishResult when worker support returns. See #466.
             if (typeof publishResult !== 'undefined') {
-                // @ts-ignore
                 publishResult(e.data.result, workerThread.imageData);
             }
         } else if (e.data.event === 'error') {
             if (typeof ENV !== 'undefined' && ENV.development) {
-                console.log('Worker error: ' + e.data.message);
+                console.log(`Worker error: ${e.data.message}`);
             }
         }
     };
@@ -160,16 +179,21 @@ export function initWorker(config: QuaggaJSConfigObject, inputStream: any, cb: F
         size: { x: inputStream.getWidth(), y: inputStream.getHeight() },
         imageData: workerThread.imageData,
         config: configForWorker(config),
-    }, [workerThread.imageData.buffer]);
+    } satisfies WorkerCommand, [workerThread.imageData.buffer]);
 }
 
-export function adjustWorkerPool(capacity: number, config?: QuaggaJSConfigObject, inputStream?: any, cb?: Function) {
+export function adjustWorkerPool(
+    capacity: number,
+    config?: QuaggaJSConfigObject,
+    inputStream?: InputStream,
+    cb?: () => void,
+): void {
     const increaseBy = capacity - workerPool.length;
     if (increaseBy === 0 && cb) {
         cb();
     } else if (increaseBy < 0) {
         const workersToTerminate = workerPool.slice(increaseBy);
-        workersToTerminate.forEach(function (workerThread) {
+        workersToTerminate.forEach((workerThread) => {
             workerThread.worker.terminate();
             if (typeof ENV !== 'undefined' && ENV.development) {
                 console.log('Worker terminated!');
@@ -187,7 +211,7 @@ export function adjustWorkerPool(capacity: number, config?: QuaggaJSConfigObject
             }
         };
 
-        if (config) {
+        if (config && inputStream) {
             for (let i = 0; i < increaseBy; i++) {
                 initWorker(config, inputStream, workerInitialized);
             }
@@ -195,10 +219,12 @@ export function adjustWorkerPool(capacity: number, config?: QuaggaJSConfigObject
     }
 }
 
-export function setReaders(readers: Array<QuaggaJSReaderConfig>) {
-    workerPool.forEach((workerThread) => workerThread.worker.postMessage({ cmd: 'setReaders', readers }));
+export function setReaders(readers: ReaderList): void {
+    const command: WorkerCommand = { cmd: 'setReaders', readers };
+    workerPool.forEach(({ worker }) => worker.postMessage(command));
 }
 
-export function registerReader(name: string, reader: BarcodeReaderConstructor) {
-    workerPool.forEach((workerThread) => workerThread.worker.postMessage({ cmd: 'registerReader', name, reader }));
+export function registerReader(name: string, reader: BarcodeReaderConstructor): void {
+    const command: WorkerCommand = { cmd: 'registerReader', name, reader };
+    workerPool.forEach(({ worker }) => worker.postMessage(command));
 }

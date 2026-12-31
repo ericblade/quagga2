@@ -1,9 +1,17 @@
-import { describe, it, after } from 'mocha';
 import { expect } from 'chai';
-import CameraAccess from '../../camera_access';
+import { describe, it, after } from 'mocha';
+import sinon from 'sinon';
 import { MediaTrackConstraintsWithDeprecated } from '../../../../type-definitions/quagga.d';
+import CameraAccess from '../../camera_access';
 
 const Quagga = { CameraAccess };
+
+function videoStream(video: HTMLVideoElement): MediaStream {
+    if (!(video.srcObject instanceof MediaStream)) {
+        throw new Error('Expected a MediaStream on the video element');
+    }
+    return video.srcObject;
+}
 
 describe('CameraAccess (browser)', () => {
     // TODO: consider moving the entire CameraAccess section to a separate library
@@ -54,23 +62,25 @@ describe('CameraAccess (browser)', () => {
     });
 
     describe('request', () => {
-        const video = document.createElement('video');
+        const requestVideo = document.createElement('video');
         after(() => {
-            video.pause();
-            Quagga.CameraAccess.release();
+            requestVideo.pause();
+            return Quagga.CameraAccess.release();
         });
         it('works', async () => {
-            await Quagga.CameraAccess.request(video, {});
-            expect(video.srcObject).to.not.equal(null);
-            // "as any" here to prevent typescript blowing up because it doesn't understand 'id' and
-            // 'active' as members of MediaStream | MediaSource | Blob .. why?
-            expect(((video?.srcObject) as any)?.id).to.be.a('string');
-            expect(((video?.srcObject) as any)?.active).to.equal(true);
+            await Quagga.CameraAccess.request(requestVideo, {});
+            expect(requestVideo.srcObject).to.not.equal(null);
+            expect(videoStream(requestVideo).id).to.be.a('string');
+            expect(videoStream(requestVideo).active).to.equal(true);
         });
 
         it('should allow deprecated constraints to be used', async () => {
-            await Quagga.CameraAccess.request(video, {
-                width: 320, height: 240, facing: 'user', minAspectRatio: 2, maxAspectRatio: 100,
+            await Quagga.CameraAccess.request(requestVideo, {
+                width: 320,
+                height: 240,
+                facing: 'user',
+                minAspectRatio: 2,
+                maxAspectRatio: 100,
             });
             const activeTrack = Quagga.CameraAccess.getActiveTrack();
             const constraints = activeTrack?.getConstraints() as MediaTrackConstraintsWithDeprecated;
@@ -91,15 +101,17 @@ describe('CameraAccess (browser)', () => {
         });
 
         it('will fail on NotAllowedError', async () => {
-            cy.stub(navigator.mediaDevices, 'getUserMedia').rejects(new DOMException('Not Allowed', 'NotAllowedError'));
+            const denied = new DOMException('Not Allowed', 'NotAllowedError');
+            const stub = sinon.stub(navigator.mediaDevices, 'getUserMedia').rejects(denied);
             const video = document.createElement('video');
             try {
-                const x = await Quagga.CameraAccess.request(video, { width: 320, height: 240 });
-                // eslint-disable-next-line @typescript-eslint/no-unused-expressions,no-unused-expressions
-                expect(x).to.not.exist;
+                await Quagga.CameraAccess.request(video, { width: 320, height: 240 });
+                expect.fail('Expected camera access to be denied');
             } catch (err) {
                 expect(err).to.be.an.instanceOf(DOMException);
-                expect(err.name).to.equal('NotAllowedError');
+                expect(err).to.have.property('name', 'NotAllowedError');
+            } finally {
+                stub.restore();
             }
         });
 
@@ -111,20 +123,21 @@ describe('CameraAccess (browser)', () => {
                 // eslint-disable-next-line @typescript-eslint/no-unused-expressions,no-unused-expressions
                 expect(x).to.not.exist;
             } catch (err) {
-                expect(err.message).to.equal('Unable to play video stream. Is webcam working?');
+                expect(err).to.have.property('message', 'Unable to play video stream. Is webcam working?');
             }
         });
         it('fails if getUserMedia is missing', async () => {
-            const origGetUserMedia = navigator.mediaDevices.getUserMedia;
-            navigator.mediaDevices.getUserMedia = undefined;
+            const devices: Partial<MediaDevices> = navigator.mediaDevices;
+            const origGetUserMedia = devices.getUserMedia;
+            devices.getUserMedia = undefined;
             const video = document.createElement('video');
             try {
                 await Quagga.CameraAccess.request(video, { width: 320, height: 240 });
                 expect.fail('Should have thrown due to missing getUserMedia');
             } catch (err) {
-                expect(err).to.exist;
+                expect(err).to.have.property('message').that.includes('getUserMedia is not defined');
             } finally {
-                navigator.mediaDevices.getUserMedia = origGetUserMedia;
+                devices.getUserMedia = origGetUserMedia;
             }
         });
     });
@@ -134,7 +147,7 @@ describe('CameraAccess (browser)', () => {
             const video = document.createElement('video');
             await Quagga.CameraAccess.request(video, {});
             await Quagga.CameraAccess.release();
-            expect(((video?.srcObject) as any)?.active).to.equal(false);
+            expect(videoStream(video).active).to.equal(false);
         });
     });
 

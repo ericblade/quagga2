@@ -1,9 +1,9 @@
 // TODO: when this file was written years ago, HTMLMediaElement.play() did not return a useful value
 // to let us know when the video started playing.  Now, it does.  So, we shouldn't need to run this
 // odd waitForVideo() function that polls to see if the video has started.
-import { createError, ErrorCode } from '../quagga/Exception';
 import omit from 'lodash/omit';
 import { getUserMedia, enumerateDevices } from '../common/mediaDevices';
+import { createError, ErrorCode } from '../quagga/Exception';
 import type {
     MediaTrackConstraintsWithDeprecated,
     QuaggaJSCameraAccess as CameraAccessType,
@@ -79,7 +79,7 @@ function deprecatedConstraints(videoConstraints: MediaTrackConstraintsWithDeprec
 export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDeprecated = {}): MediaStreamConstraints {
     const video = deprecatedConstraints(videoConstraints);
 
-    if (video && video.deviceId && video.facingMode) {
+    if (video?.deviceId && video.facingMode) {
         delete video.facingMode;
     }
     return { audio: false, video };
@@ -95,7 +95,7 @@ export function pickConstraints(videoConstraints: MediaTrackConstraintsWithDepre
  */
 async function enumerateVideoDevices(
     videoConstraints?: MediaTrackConstraintsWithDeprecated,
-): Promise<Array<MediaDeviceInfo>> {
+): Promise<MediaDeviceInfo[]> {
     const devices = await enumerateDevices();
     const videoDevices = devices.filter((device: MediaDeviceInfo) => device.kind === 'videoinput');
 
@@ -105,7 +105,7 @@ async function enumerateVideoDevices(
     }
 
     // Filter devices based on constraints by trying to get a media stream for each
-    const constrainedDevices: Array<MediaDeviceInfo> = [];
+    const constrainedDevices: MediaDeviceInfo[] = [];
 
     // Process constraints but exclude deviceId since we'll set it ourselves for each device
     const processedConstraints = deprecatedConstraints(videoConstraints);
@@ -121,8 +121,9 @@ async function enumerateVideoDevices(
                     deviceId: { exact: device.deviceId },
                 },
             };
+            // Release each camera before probing the next one on devices that only allow one open stream.
+            // eslint-disable-next-line no-await-in-loop
             const stream = await getUserMedia(constraints);
-            // Stop all tracks immediately after testing
             stream.getTracks().forEach((track) => track.stop());
             constrainedDevices.push(device);
         } catch {
@@ -142,7 +143,7 @@ function getActiveTrack(): MediaStreamTrack | null {
         return null;
     }
     const tracks = streamRef.getVideoTracks();
-    return tracks && tracks?.length ? tracks[0] : null;
+    return tracks?.length ? tracks[0] : null;
 }
 
 // TypeScript's DOM declarations omit the image capture fields on video tracks.
@@ -192,13 +193,16 @@ function getActiveStream(): MediaStream | null {
  */
 const QuaggaJSCameraAccess: CameraAccessType = {
     requestedVideoElement: null,
-    async request(video: HTMLVideoElement | null, videoConstraints?: MediaTrackConstraintsWithDeprecated): Promise<any> {
+    async request(
+        video: HTMLVideoElement | null,
+        videoConstraints?: MediaTrackConstraintsWithDeprecated,
+    ): Promise<void> {
         QuaggaJSCameraAccess.requestedVideoElement = video;
         const newConstraints = pickConstraints(videoConstraints);
         return initCamera(video, newConstraints);
     },
     release(): Promise<void> {
-        const tracks = streamRef && streamRef.getVideoTracks();
+        const tracks = streamRef?.getVideoTracks();
         if (QuaggaJSCameraAccess.requestedVideoElement !== null) {
             QuaggaJSCameraAccess.requestedVideoElement.pause();
         }
@@ -206,7 +210,7 @@ const QuaggaJSCameraAccess: CameraAccessType = {
         QuaggaJSCameraAccess.requestedVideoElement = null;
         return new Promise<void>((resolve) => {
             setTimeout(() => {
-                if (tracks && tracks.length) {
+                if (tracks?.length) {
                     tracks.forEach((track) => track.stop());
                 }
                 resolve();

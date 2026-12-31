@@ -2,13 +2,19 @@
 // FOR ANYONE IN HERE IN THE FUTURE: This is the default input_stream module used for the Node bundle.
 // webpack.config.js *replaces* this with input_stream_browser.ts when the bundle is being built for browser.
 
-import Exception, { createError, ErrorCode } from '../../quagga/Exception';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
 import { URL } from 'url';
 import { Point, XYSize } from '../../../type-definitions/quagga.d';
-import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
+import Exception, { createError, ErrorCode } from '../../quagga/Exception';
+import type {
+    InputStreamFactory,
+    InputStream,
+    EventHandlerList,
+    InputStreamConfig,
+    StreamEventArgs,
+} from './input_stream.d';
 
 let pixelLoaderPromise: Promise<typeof import('ndarray-pixels')> | undefined;
 
@@ -16,7 +22,11 @@ function getPixelLoader() {
     // Keep the rejection too. Webpack 4 can return empty exports after a failed module load.
     if (!pixelLoaderPromise) {
         pixelLoaderPromise = import('ndarray-pixels').catch((err: unknown) => {
-            throw createError(ErrorCode.MISSING_DEPENDENCY, 'missing dependencies: npm install ndarray-pixels sharp', err);
+            throw createError(
+                ErrorCode.MISSING_DEPENDENCY,
+                'missing dependencies: npm install ndarray-pixels sharp',
+                err,
+            );
         });
     }
     return pixelLoaderPromise;
@@ -31,15 +41,13 @@ const inputStreamFactory: InputStreamFactory = {
     },
     createImageStream(): InputStream {
         // console.warn('* InputStreamNode createImageStream');
-        let _config: { mime: string; size: number; src: any } | null = null;
+        let _config: InputStreamConfig | null = null;
 
         let width = 0;
         let height = 0;
         let loaded = false;
-        // TODO: frame should be a type NdArray, but NdArray doesn't have ts definitions
-        // TODO: there is a ts-ndarray that might work, though
-        let frame: any = null;
-        let baseUrl: string = '';
+        let frame: Awaited<ReturnType<typeof import('ndarray-pixels').getPixels>> | null = null;
+        let baseUrl = '';
         const ended = false;
         let calculatedWidth: number;
         let calculatedHeight: number;
@@ -47,14 +55,6 @@ const inputStreamFactory: InputStreamFactory = {
         const _eventHandlers: EventHandlerList = {};
         const _topRight: Point = { x: 0, y: 0, type: 'Point' };
         const _canvasSize: XYSize = { x: 0, y: 0, type: 'XYSize' };
-        /* eslint-disable no-unused-vars */ // false eslint errors? weird.
-        // @ts-ignore
-        let size = 0;
-        // @ts-ignore
-        let frameIdx = 0;
-        // @ts-ignore
-        let paused = false;
-        /* eslint-enable no-unused-vars */
 
         async function loadImageData(url: string): Promise<Buffer> {
             return new Promise((resolve, reject) => {
@@ -84,12 +84,17 @@ const inputStreamFactory: InputStreamFactory = {
 
                 client.get(url, (response) => {
                     if (!response.statusCode || response.statusCode < 200 || response.statusCode >= 300) {
-                        reject(createError(ErrorCode.IMAGE_LOAD_FAILED, `Failed to fetch ${url}: ${response.statusCode || 'unknown status'}`));
+                        // Zero also indicates that no HTTP status was received.
+                        reject(createError(
+                            ErrorCode.IMAGE_LOAD_FAILED,
+                            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
+                            `Failed to fetch ${url}: ${response.statusCode || 'unknown status'}`,
+                        ));
                         return;
                     }
 
                     const chunks: Buffer[] = [];
-                    response.on('data', (chunk) => chunks.push(chunk));
+                    response.on('data', (chunk: Buffer) => chunks.push(chunk));
                     response.on('end', () => resolve(Buffer.concat(chunks)));
                     response.on('error', reject);
                 }).on('error', reject);
@@ -99,7 +104,10 @@ const inputStreamFactory: InputStreamFactory = {
         async function loadImages(): Promise<void> {
             loaded = false;
             if (!baseUrl) {
-                throw createError(ErrorCode.MISSING_IMAGE_SOURCE, 'Image source (src) is required in stream configuration');
+                throw createError(
+                    ErrorCode.MISSING_IMAGE_SOURCE,
+                    'Image source (src) is required in stream configuration',
+                );
             }
             let imageData: Buffer;
             try {
@@ -134,10 +142,7 @@ const inputStreamFactory: InputStreamFactory = {
                 if (typeof ENV !== 'undefined' && ENV.development) {
                     console.log('* InputStreamNode pixels.shape', pixels.shape);
                 }
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 frame = pixels;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                 [width, height] = pixels.shape;
                 // eslint-disable-next-line no-nested-ternary
                 calculatedWidth = _config?.size
@@ -167,13 +172,13 @@ const inputStreamFactory: InputStreamFactory = {
             }
         }
 
-        function publishEvent(eventName: string, args: Array<any>): void {
+        function publishEvent(eventName: string, args: StreamEventArgs = []): void {
             const handlers = _eventHandlers[eventName];
 
             if (handlers && handlers.length > 0) {
                 for (let j = 0; j < handlers.length; j++) {
                     // eslint-disable-next-line @typescript-eslint/no-use-before-define
-                    handlers[j].apply(inputStream, args as any);
+                    handlers[j].apply(inputStream, args);
                 }
             }
         }
@@ -207,11 +212,8 @@ const inputStreamFactory: InputStreamFactory = {
             },
 
             setInputStream(stream) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 _config = stream;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                baseUrl = _config?.src || '';
-                size = 1;
+                baseUrl = _config?.src ?? '';
                 return loadImages().catch((err) => {
                     const shouldLog = typeof process !== 'undefined'
                         ? process.env.NODE_ENV !== 'test'
@@ -233,17 +235,10 @@ const inputStreamFactory: InputStreamFactory = {
                 return _config;
             },
 
-            pause() {
-                paused = true;
-            },
-
-            play() {
-                paused = false;
-            },
-
-            setCurrentTime(time) {
-                frameIdx = time;
-            },
+            // A Node image stream has one still frame and no playback state.
+            pause() { },
+            play() { },
+            setCurrentTime() { },
 
             addEventListener(event, f) {
                 if (_eventNames.indexOf(event) !== -1) {
@@ -257,7 +252,6 @@ const inputStreamFactory: InputStreamFactory = {
             clearEventHandlers() {
                 Object.keys(_eventHandlers).forEach((ind) => delete _eventHandlers[ind]);
             },
-
 
             setTopRight(topRight) {
                 _topRight.x = topRight.x;
@@ -281,7 +275,6 @@ const inputStreamFactory: InputStreamFactory = {
                 if (!loaded) {
                     return null;
                 }
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-return
                 return frame;
             },
         };

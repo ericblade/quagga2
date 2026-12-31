@@ -1,5 +1,5 @@
+import { Barcode, BarcodeInfo } from './barcode_reader';
 import EANReader, { CODE_G_START } from './ean_reader';
-import { Barcode, BarcodePosition, BarcodeInfo } from './barcode_reader';
 
 const CHECK_DIGIT_ENCODINGS = [24, 20, 18, 17, 12, 6, 3, 10, 9, 5];
 
@@ -12,8 +12,8 @@ function determineCheckDigit(codeFrequency: number) {
     return null;
 }
 
-function extensionChecksum(result: Array<number>) {
-    const length = result.length;
+function extensionChecksum(result: number[]) {
+    const { length } = result;
     let sum = 0;
 
     for (let i = length - 2; i >= 0; i -= 2) {
@@ -29,7 +29,8 @@ function extensionChecksum(result: Array<number>) {
 
 class EAN5Reader extends EANReader {
     FORMAT = 'ean_5';
-    public decode(row?: Array<number>, start?: number): Barcode | null {
+
+    public decode(row?: number[], start?: number): Barcode | null {
         if (start === undefined) {
             return null;
         }
@@ -74,12 +75,12 @@ class EAN5Reader extends EANReader {
         return {
             code: result.join(''),
             decodedCodes,
-            end: (code as BarcodeInfo).end,
+            end: (code!).end,
             format: this.FORMAT,
-            startInfo: startInfo as BarcodePosition,
-            start: (startInfo as BarcodePosition).start,
+            startInfo: startInfo!,
+            start: (startInfo!).start,
         };
     }
-};
+}
 
 export default EAN5Reader;

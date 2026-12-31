@@ -9,8 +9,8 @@
  */
 
 import { expect } from 'chai';
-import { describe, it } from 'mocha';
 import { vec2, mat2 } from 'gl-matrix';
+import { describe, it } from 'mocha';
 
 describe('gl-matrix behavior verification', () => {
     describe('vec2 operations', () => {
@@ -90,7 +90,7 @@ describe('gl-matrix behavior verification', () => {
             ];
 
             // Should work with array methods like map
-            const scaled = vectors.map(v => vec2.scale(vec2.create(), v, 2));
+            const scaled = vectors.map((v) => vec2.scale(vec2.create(), v, 2));
 
             expect(scaled[1][0]).to.equal(2);
             expect(scaled[1][1]).to.equal(2);
@@ -102,7 +102,7 @@ describe('gl-matrix behavior verification', () => {
             const angle = Math.PI / 2; // 90 degrees
             const rotation = [
                 Math.cos(angle), Math.sin(angle),
-                -Math.sin(angle), Math.cos(angle)
+                -Math.sin(angle), Math.cos(angle),
             ];
             const rotMat = mat2.copy(mat2.create(), rotation);
 
@@ -146,7 +146,7 @@ describe('gl-matrix behavior verification', () => {
                     y,
                     toVec2() {
                         return vec2.clone([this.x, this.y]);
-                    }
+                    },
                 };
             }
 

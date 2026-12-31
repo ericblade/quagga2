@@ -51,11 +51,12 @@ const Rasterizer = {
                     colorMap[i] = 0;
                 }
 
-                colorMap[0] = imageData[0];
+                const { 0: backgroundColor } = imageData;
+                colorMap[0] = backgroundColor;
                 cc = null;
                 for (cy = 1; cy < height - 1; cy++) {
                     labelindex = 0;
-                    bc = colorMap[0];
+                    bc = backgroundColor;
                     for (cx = 1; cx < width - 1; cx++) {
                         pos = cy * width + cx;
                         if (labelData[pos] === 0) {
@@ -115,7 +116,7 @@ const Rasterizer = {
                             if (labelData[pos] === Rasterizer.DIR.INSIDE_EDGE) {
                                 bc = imageData[pos];
                             } else {
-                                bc = colorMap[0];
+                                bc = backgroundColor;
                             }
                         } else {
                             labelindex = labelData[pos];
@@ -175,6 +176,8 @@ const Rasterizer = {
                             case Rasterizer.CONTOUR_DIR.UNKNOWN_DIR:
                                 ctx.strokeStyle = 'green';
                                 break;
+                            // Unrecognized directions keep the current stroke color.
+                            // no default
                         }
 
                         p = q.firstVertex;

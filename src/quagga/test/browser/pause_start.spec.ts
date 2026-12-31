@@ -1,268 +1,138 @@
-import { describe, it, afterEach, beforeEach } from 'mocha';
 import { expect } from 'chai';
-import Quagga from '../../../quagga';
+import {
+    describe,
+    it,
+    afterEach,
+    beforeEach,
+} from 'mocha';
+import sinon from 'sinon';
 import CameraAccess from '../../../input/camera_access';
+import Quagga from '../../../quagga';
+import QuaggaInstance from '../../quagga';
 
-// These tests verify that Quagga.pause() and Quagga.start() work correctly with LiveStream.
-// The tests use Cypress's fake camera device (via --use-fake-ui-for-media-stream and
-// --use-fake-device-for-media-stream Chrome flags) to test pause/start functionality.
+describe('Live scan frequency', () => {
+    it('uses 60 scans per second when frequency is zero', () => {
+        const scanner = new QuaggaInstance();
+        scanner.context.config = { frequency: 0 };
+        const sandbox = sinon.createSandbox();
+        try {
+            sandbox.stub(performance, 'now').returns(0);
+            const frame = sandbox.stub(window, 'requestAnimationFrame');
+            const update = sandbox.stub(scanner, 'update');
+            scanner.startContinuousUpdate();
+            expect(update.callCount).to.equal(1);
+            // Feed simulated timestamps on either side of 1000 / 60 ms. No real frames are scheduled.
+            frame.firstCall.args[0](16);
+            expect(update.callCount).to.equal(1);
+            frame.secondCall.args[0](17);
+            expect(update.callCount).to.equal(2);
+        } finally {
+            sandbox.restore();
+        }
+    });
+});
 
-describe('Quagga pause/start (browser)', () => {
+function delay(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+        setTimeout(resolve, ms);
+    });
+}
+
+// Cypress provides a fake camera for these LiveStream tests.
+describe('Quagga pause/start (browser)', function () {
+    this.timeout(15000);
+
+    let container: HTMLDivElement;
     let processedCount: number;
-    let processedHandler: () => void;
 
-    beforeEach(() => {
+    function processedHandler(): void {
+        processedCount += 1;
+    }
+
+    beforeEach(async () => {
         processedCount = 0;
-        processedHandler = () => {
-            processedCount += 1;
-        };
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        await Quagga.init({
+            inputStream: {
+                type: 'LiveStream',
+                target: container,
+                constraints: { width: 320, height: 240 },
+            },
+            decoder: { readers: ['ean_reader'] },
+            locate: false,
+        });
+        Quagga.onProcessed(processedHandler);
+        await Quagga.start();
     });
 
     afterEach(async () => {
         Quagga.offProcessed(processedHandler);
-        await Quagga.stop();
+        try {
+            await Quagga.stop();
+        } finally {
+            container.remove();
+        }
     });
 
     describe('pause()', () => {
-        it('should stop frame processing when called after start()', function (done) {
-            this.timeout(10000);
+        it('should stop frame processing when called after start()', async () => {
+            await delay(500);
+            const countBeforePause = processedCount;
+            expect(countBeforePause).to.be.greaterThan(0, 'Should process some frames before pause');
 
-            // Create a container for the video element
-            const container = document.createElement('div');
-            container.id = 'test-container-pause';
-            document.body.appendChild(container);
-
-            Quagga.init({
-                inputStream: {
-                    type: 'LiveStream',
-                    target: container,
-                    constraints: {
-                        width: 320,
-                        height: 240,
-                    },
-                },
-                decoder: {
-                    readers: ['ean_reader'],
-                },
-                locate: false,
-            }, (err) => {
-                if (err) {
-                    container.remove();
-                    done(err);
-                    return;
-                }
-
-                Quagga.onProcessed(processedHandler);
-                Quagga.start();
-
-                // Wait for some frames to be processed
-                setTimeout(() => {
-                    const countBeforePause = processedCount;
-                    expect(countBeforePause).to.be.greaterThan(0, 'Should process some frames before pause');
-
-                    // Pause and wait to ensure no more frames are processed
-                    Quagga.pause();
-
-                    // Wait and verify no more frames are processed
-                    setTimeout(() => {
-                        const countAfterPause = processedCount;
-                        expect(countAfterPause).to.equal(countBeforePause,
-                            'No frames should be processed after pause');
-
-                        container.remove();
-                        done();
-                    }, 200);
-                }, 500);
-            });
+            Quagga.pause();
+            await delay(200);
+            expect(processedCount).to.equal(countBeforePause, 'No frames should be processed after pause');
         });
     });
 
     describe('start() after pause()', () => {
-        it('should resume frame processing when called after pause()', function (done) {
-            this.timeout(15000);
+        it('should resume frame processing when called after pause()', async () => {
+            await delay(500);
+            expect(processedCount).to.be.greaterThan(0, 'Should process some frames before pause');
 
-            // Create a container for the video element
-            const container = document.createElement('div');
-            container.id = 'test-container-resume';
-            document.body.appendChild(container);
-
-            Quagga.init({
-                inputStream: {
-                    type: 'LiveStream',
-                    target: container,
-                    constraints: {
-                        width: 320,
-                        height: 240,
-                    },
-                },
-                decoder: {
-                    readers: ['ean_reader'],
-                },
-                locate: false,
-            }, (err) => {
-                if (err) {
-                    container.remove();
-                    done(err);
-                    return;
-                }
-
-                Quagga.onProcessed(processedHandler);
-                Quagga.start();
-
-                // Wait for some frames to be processed
-                setTimeout(() => {
-                    const countBeforePause = processedCount;
-                    expect(countBeforePause).to.be.greaterThan(0, 'Should process some frames before pause');
-
-                    // Pause
-                    Quagga.pause();
-
-                    // Wait to ensure pause takes effect
-                    setTimeout(() => {
-                        const countAfterPause = processedCount;
-
-                        // Resume by calling start()
-                        Quagga.start();
-
-                        // Wait for more frames to be processed after resume
-                        setTimeout(() => {
-                            const countAfterResume = processedCount;
-                            expect(countAfterResume).to.be.greaterThan(countAfterPause,
-                                'Should process more frames after resume');
-
-                            container.remove();
-                            done();
-                        }, 500);
-                    }, 200);
-                }, 500);
-            });
+            Quagga.pause();
+            await delay(200);
+            const countAfterPause = processedCount;
+            await Quagga.start();
+            await delay(500);
+            expect(processedCount).to.be.greaterThan(countAfterPause, 'Should process more frames after resume');
         });
 
-        it('should correctly handle multiple pause/start cycles', function (done) {
-            this.timeout(12000);
+        it('should correctly handle multiple pause/start cycles', async () => {
+            await delay(250);
+            const count1 = processedCount;
+            expect(count1).to.be.greaterThan(0, 'Should process frames in first cycle');
 
-            const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+            Quagga.pause();
+            await delay(100);
+            expect(processedCount).to.equal(count1, 'No frames during first pause');
 
-            const runTest = async () => {
-                // Create a container for the video element
-                const container = document.createElement('div');
-                container.id = 'test-container-cycles';
-                document.body.appendChild(container);
+            await Quagga.start();
+            await delay(250);
+            const count2 = processedCount;
+            expect(count2).to.be.greaterThan(count1, 'Should process frames in second cycle');
 
-                try {
-                    await new Promise<void>((resolve, reject) => {
-                        Quagga.init({
-                            inputStream: {
-                                type: 'LiveStream',
-                                target: container,
-                                constraints: { width: 320, height: 240 },
-                            },
-                            decoder: { readers: ['ean_reader'] },
-                            locate: false,
-                        }, (err) => (err ? reject(err) : resolve()));
-                    });
+            Quagga.pause();
+            await delay(100);
+            expect(processedCount).to.equal(count2, 'No frames during second pause');
 
-                    Quagga.onProcessed(processedHandler);
-                    Quagga.start();
-
-                    // First cycle - start processing
-                    await delay(250);
-                    const count1 = processedCount;
-                    expect(count1).to.be.greaterThan(0, 'Should process frames in first cycle');
-
-                    // First pause
-                    Quagga.pause();
-                    await delay(100);
-                    expect(processedCount).to.equal(count1, 'No frames during first pause');
-
-                    // Second cycle - resume processing
-                    Quagga.start();
-                    await delay(250);
-                    const count2 = processedCount;
-                    expect(count2).to.be.greaterThan(count1, 'Should process frames in second cycle');
-
-                    // Second pause
-                    Quagga.pause();
-                    await delay(100);
-                    expect(processedCount).to.equal(count2, 'No frames during second pause');
-
-                    // Third cycle - resume processing
-                    Quagga.start();
-                    await delay(250);
-                    expect(processedCount).to.be.greaterThan(count2, 'Should process frames in third cycle');
-
-                    done();
-                } catch (err) {
-                    done(err);
-                } finally {
-                    container.remove();
-                }
-            };
-
-            runTest();
+            await Quagga.start();
+            await delay(250);
+            expect(processedCount).to.be.greaterThan(count2, 'Should process frames in third cycle');
         });
     });
 
     describe('pause() with MediaStream track', () => {
-        it('should keep the camera track active when paused', function (done) {
-            this.timeout(10000);
+        it('should keep the camera track active when paused', async () => {
+            expect(CameraAccess.getActiveStream()?.active).to.equal(true, 'Stream should be active before pause');
+            expect(CameraAccess.getActiveTrack()?.readyState).to.equal('live', 'Track should be live before pause');
 
-            // Create a container for the video element
-            const container = document.createElement('div');
-            container.id = 'test-container-track';
-            document.body.appendChild(container);
-
-            Quagga.init({
-                inputStream: {
-                    type: 'LiveStream',
-                    target: container,
-                    constraints: {
-                        width: 320,
-                        height: 240,
-                    },
-                },
-                decoder: {
-                    readers: ['ean_reader'],
-                },
-                locate: false,
-            }, (err) => {
-                if (err) {
-                    container.remove();
-                    done(err);
-                    return;
-                }
-
-                Quagga.start();
-
-                // Check that the camera stream is active
-                const streamBefore = CameraAccess.getActiveStream();
-                expect(streamBefore).to.not.be.null;
-                expect(streamBefore?.active).to.equal(true, 'Stream should be active before pause');
-
-                const trackBefore = CameraAccess.getActiveTrack();
-                expect(trackBefore).to.not.be.null;
-                expect(trackBefore?.readyState).to.equal('live', 'Track should be live before pause');
-
-                // Pause
-                Quagga.pause();
-
-                // Verify that the camera stream is still active after pause
-                // (pause() only stops frame processing, not the camera)
-                setTimeout(() => {
-                    const streamAfter = CameraAccess.getActiveStream();
-                    expect(streamAfter).to.not.be.null;
-                    expect(streamAfter?.active).to.equal(true,
-                        'Stream should remain active after pause');
-
-                    const trackAfter = CameraAccess.getActiveTrack();
-                    expect(trackAfter).to.not.be.null;
-                    expect(trackAfter?.readyState).to.equal('live',
-                        'Track should remain live after pause');
-
-                    container.remove();
-                    done();
-                }, 200);
-            });
+            Quagga.pause();
+            await delay(200);
+            expect(CameraAccess.getActiveStream()?.active).to.equal(true, 'Stream should remain active after pause');
+            expect(CameraAccess.getActiveTrack()?.readyState).to.equal('live', 'Track should remain live after pause');
         });
     });
 });

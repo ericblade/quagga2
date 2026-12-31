@@ -110,24 +110,16 @@ describe('src/quagga.js', () => {
             // This should throw because init() was never called (framegrabber is undefined)
             expect(() => QuaggaJSStaticInterface.start()).to.throw(
                 'start() was called before init() completed. '
-                + 'Call init() first, or call start(config) to combine init and start.'
+                + 'Call init() first, or call start(config) to combine init and start.',
             );
         });
 
-        it('error message when calling start before init includes helpful guidance', () => {
-            try {
-                QuaggaJSStaticInterface.start();
-                expect.fail('Expected an error to be thrown');
-            } catch (err: unknown) {
-                const error = err as Error;
-                expect(error).to.have.property('code', ErrorCode.NOT_INITIALIZED);
-                expect(error.message).to.include('start() was called before init() completed');
-                expect(error.message).to.include('Call init() first');
-                expect(error.message).to.include('start(config)');
-            }
+        it('reports NOT_INITIALIZED when calling start before init', () => {
+            expect(() => QuaggaJSStaticInterface.start()).to.throw()
+                .with.property('code', ErrorCode.NOT_INITIALIZED);
         });
 
-        it('start(config) rejects with "Image source (src) is required in stream configuration" when the source is missing', () => {
+        it('start(config) rejects with a missing source error when src is empty', () => {
             const result = QuaggaJSStaticInterface.start({
                 inputStream: { type: 'ImageStream', src: '' },
             });
@@ -152,7 +144,7 @@ describe('src/quagga.js', () => {
                 expect(
                     message.includes('error decoding pixels in loadImages')
                     || message.includes('getImageData')
-                    || message.includes('source width is 0')
+                    || message.includes('source width is 0'),
                 ).to.equal(true);
             });
         });
@@ -189,7 +181,7 @@ describe('src/quagga.js', () => {
             // Pass the spy function directly (not invoked) - sinon spies are callable
             const result = QuaggaJSStaticInterface.start(
                 { inputStream: { type: 'ImageStream' } },
-                callback
+                callback,
             );
             expect(result).to.equal(undefined);
         });

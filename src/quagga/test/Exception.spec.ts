@@ -23,21 +23,23 @@ describe('src/quagga/Exception', () => {
         it('serializes message and code when JSON.stringify is called', () => {
             const ex = new Exception('Test error message', -1);
             const json = JSON.stringify(ex);
-            const parsed = JSON.parse(json);
-            expect(parsed.message).to.equal('Test error message');
-            expect(parsed.code).to.equal(-1);
-            expect(parsed.name).to.equal('Error');
+            const parsed: unknown = JSON.parse(json);
+            expect(parsed).to.have.property('message', 'Test error message');
+            expect(parsed).to.have.property('code', -1);
+            expect(parsed).to.have.property('name', 'Error');
         });
 
         it('includes descriptive error message in JSON output', () => {
-            const errorDesc = 'getUserMedia is not defined. This may mean that the user has declined camera access, or the browser does not support media APIs. If you are running in iOS, you must use Safari.';
+            const errorDesc = 'getUserMedia is not defined. This may mean that the user has declined camera access,'
+                + ' or the browser does not support media APIs.'
+                + ' If you are running in iOS, you must use Safari.';
             const ex = new Exception(errorDesc, -1);
             const json = JSON.stringify(ex);
-            const parsed = JSON.parse(json);
-            expect(parsed.message).to.include('getUserMedia is not defined');
-            expect(parsed.message).to.include('iOS');
-            expect(parsed.message).to.include('Safari');
-            expect(parsed.code).to.equal(-1);
+            const parsed: unknown = JSON.parse(json);
+            expect(parsed).to.have.property('message').that.includes('getUserMedia is not defined');
+            expect(parsed).to.have.property('message').that.includes('iOS');
+            expect(parsed).to.have.property('message').that.includes('Safari');
+            expect(parsed).to.have.property('code', -1);
         });
 
         it('returns proper object from toJSON method', () => {

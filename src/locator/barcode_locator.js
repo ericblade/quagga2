@@ -1,6 +1,6 @@
-import { createError, ErrorCode } from '../quagga/Exception';
 import { vec2, mat2 } from 'gl-matrix';
-import ImageWrapper from '../common/image_wrapper';
+import ArrayHelper from '../common/array_helper';
+import axialMean from '../common/axial_mean';
 import {
     calculatePatchSize,
     otsuThreshold,
@@ -12,15 +12,13 @@ import {
     halfSample,
     computeImageArea,
 } from '../common/cv_utils';
-import { supportsAngle, spansBarcode } from './refine';
-import axialMean from '../common/axial_mean';
-import ArrayHelper from '../common/array_helper';
 import ImageDebug from '../common/image_debug';
+import ImageWrapper from '../common/image_wrapper';
+import { createError, ErrorCode } from '../quagga/Exception';
 import Rasterizer from './rasterizer';
-import Tracer from './tracer';
+import { supportsAngle, spansBarcode } from './refine';
 import skeletonizer from './skeletonizer';
-
-
+import Tracer from './tracer';
 
 let _config;
 let _currentImageWrapper;
@@ -47,9 +45,7 @@ let _skeletonizer;
 function initBuffers() {
     if (_config.halfSample) {
         _currentImageWrapper = new ImageWrapper({
-            // eslint-disable-next-line no-bitwise
             x: _inputImageWrapper.size.x / 2 | 0,
-            // eslint-disable-next-line no-bitwise
             y: _inputImageWrapper.size.y / 2 | 0,
         });
     } else {
@@ -58,9 +54,7 @@ function initBuffers() {
 
     _patchSize = calculatePatchSize(_config.patchSize, _currentImageWrapper.size);
 
-    // eslint-disable-next-line no-bitwise
     _numPatches.x = _currentImageWrapper.size.x / _patchSize.x | 0;
-    // eslint-disable-next-line no-bitwise
     _numPatches.y = _currentImageWrapper.size.y / _patchSize.y | 0;
 
     _binaryImageWrapper = new ImageWrapper(_currentImageWrapper.size, undefined, Uint8Array, false);
@@ -71,13 +65,18 @@ function initBuffers() {
     const skeletonImageDataSize = _patchSize.x * _patchSize.y * 4;
     // Round up to next power of 2 for asm.js heap requirement
     // Use minimum 64KB for optimal asm.js performance (avoids V8 warnings)
-    const bufferSize = Math.max(65536, Math.pow(2, Math.ceil(Math.log2(skeletonImageDataSize))));
+    const bufferSize = Math.max(65536, 2 ** Math.ceil(Math.log2(skeletonImageDataSize)));
     const skeletonImageData = new ArrayBuffer(bufferSize);
-    _subImageWrapper = new ImageWrapper(_patchSize,
-        new Uint8Array(skeletonImageData, 0, _patchSize.x * _patchSize.y));
-    _skelImageWrapper = new ImageWrapper(_patchSize,
+    _subImageWrapper = new ImageWrapper(
+        _patchSize,
+        new Uint8Array(skeletonImageData, 0, _patchSize.x * _patchSize.y),
+    );
+    _skelImageWrapper = new ImageWrapper(
+        _patchSize,
         new Uint8Array(skeletonImageData, _patchSize.x * _patchSize.y * 3, _patchSize.x * _patchSize.y),
-        undefined, true);
+        undefined,
+        true,
+    );
     _skeletonizer = skeletonizer(
         { Math, Uint8Array },
         { size: _patchSize.x },
@@ -85,9 +84,7 @@ function initBuffers() {
     );
 
     _imageToPatchGrid = new ImageWrapper({
-        // eslint-disable-next-line no-bitwise
         x: (_currentImageWrapper.size.x / _subImageWrapper.size.x) | 0,
-        // eslint-disable-next-line no-bitwise
         y: (_currentImageWrapper.size.y / _subImageWrapper.size.y) | 0,
     }, undefined, Array, true);
     _patchGrid = new ImageWrapper(_imageToPatchGrid.size, undefined, undefined, true);
@@ -127,8 +124,6 @@ function boxFromPatches(patches) {
     let miny = Infinity;
     let maxx = -Infinity;
     let maxy = -Infinity;
-    let box;
-    let scale;
 
     // draw all patches which are to be taken into consideration
     for (i = 0; i < patches.length; i++) {
@@ -139,12 +134,12 @@ function boxFromPatches(patches) {
     }
 
     overAvg = axialMean(patches.map((p) => p.rad));
-    overAvg = (overAvg * 180 / Math.PI + 90) % 180 - 90;
+    overAvg = ((((overAvg * 180) / Math.PI) + 90) % 180) - 90;
     if (overAvg < 0) {
         overAvg += 180;
     }
 
-    overAvg = (180 - overAvg) * Math.PI / 180;
+    overAvg = ((180 - overAvg) * Math.PI) / 180;
     transMat = mat2.copy(mat2.create(), [Math.cos(overAvg), Math.sin(overAvg), -Math.sin(overAvg), Math.cos(overAvg)]);
 
     // iterate over patches and rotate by angle
@@ -155,7 +150,10 @@ function boxFromPatches(patches) {
         }
 
         if (typeof ENV !== 'undefined' && ENV.development && _config.debug.boxFromPatches.showTransformed) {
-            ImageDebug.drawPath(patch.box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, { color: '#99ff00', lineWidth: 2 });
+            ImageDebug.drawPath(patch.box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, {
+                color: '#99ff00',
+                lineWidth: 2,
+            });
         }
     }
 
@@ -163,28 +161,34 @@ function boxFromPatches(patches) {
     for (i = 0; i < patches.length; i++) {
         patch = patches[i];
         for (j = 0; j < 4; j++) {
-            if (patch.box[j][0] < minx) {
-                minx = patch.box[j][0];
+            const { 0: x, 1: y } = patch.box[j];
+            if (x < minx) {
+                minx = x;
             }
-            if (patch.box[j][0] > maxx) {
-                maxx = patch.box[j][0];
+            if (x > maxx) {
+                maxx = x;
             }
-            if (patch.box[j][1] < miny) {
-                miny = patch.box[j][1];
+            if (y < miny) {
+                miny = y;
             }
-            if (patch.box[j][1] > maxy) {
-                maxy = patch.box[j][1];
+            if (y > maxy) {
+                maxy = y;
             }
         }
     }
 
-    box = [[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy]];
+    const box = [
+        [minx, miny],
+        [maxx, miny],
+        [maxx, maxy],
+        [minx, maxy],
+    ];
 
     if (typeof ENV !== 'undefined' && ENV.development && _config.debug.boxFromPatches.showTransformedBox) {
         ImageDebug.drawPath(box, { x: 0, y: 1 }, _canvasContainer.ctx.binary, { color: '#ff0000', lineWidth: 2 });
     }
 
-    scale = _config.halfSample ? 2 : 1;
+    const scale = _config.halfSample ? 2 : 1;
     // reverse rotation;
     transMat = mat2.invert(transMat, transMat);
     for (j = 0; j < 4; j++) {
@@ -275,58 +279,6 @@ function binarizeImage() {
 }
 
 /**
- * Iterate over the entire image
- * extract patches
- */
-function findPatches() {
-    let i;
-    let j;
-    let x;
-    let y;
-    let moments;
-    let patchesFound = [];
-    let rasterizer;
-    let rasterResult;
-    let patch;
-    for (i = 0; i < _numPatches.x; i++) {
-        for (j = 0; j < _numPatches.y; j++) {
-            x = _subImageWrapper.size.x * i;
-            y = _subImageWrapper.size.y * j;
-
-            // seperate parts
-            skeletonize(x, y);
-
-            // Rasterize, find individual bars
-            _skelImageWrapper.zeroBorder();
-            ArrayHelper.init(_labelImageWrapper.data, 0);
-            rasterizer = Rasterizer.create(_skelImageWrapper, _labelImageWrapper);
-            rasterResult = rasterizer.rasterize(0);
-
-            if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showLabels) {
-                _labelImageWrapper.overlay(_canvasContainer.dom.binary, Math.floor(360 / rasterResult.count),
-                    { x, y });
-            }
-
-            // calculate moments from the skeletonized patch
-            moments = _labelImageWrapper.moments(rasterResult.count);
-
-            // extract eligible patches
-            patchesFound = patchesFound.concat(describePatch(moments, [i, j], x, y));
-        }
-    }
-
-    if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showFoundPatches) {
-        for (i = 0; i < patchesFound.length; i++) {
-            patch = patchesFound[i];
-            ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary,
-                { color: '#99ff00', lineWidth: 2 });
-        }
-    }
-
-    return patchesFound;
-}
-
-/**
  * Finds those connected areas which contain at least 5 patches
  * and returns them ordered DESC by the number of contained patches
  * @param {Number} maxLabel
@@ -336,7 +288,6 @@ function findBiggestConnectedAreas(maxLabel) {
     let sum;
     let labelHist = [];
     let topLabels = [];
-
 
     for (i = 0; i < maxLabel; i++) {
         labelHist.push(0);
@@ -395,8 +346,12 @@ function findBoxes(topLabels, maxLabel, groups) {
                     patch = patches[j];
                     hsv[0] = (topLabels[i].label / (maxLabel + 1)) * 360;
                     hsv2rgb(hsv, rgb);
-                    ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary,
-                        { color: `rgb(${rgb.join(',')})`, lineWidth: 2 });
+                    ImageDebug.drawRect(
+                        patch.pos,
+                        _subImageWrapper.size,
+                        _canvasContainer.ctx.binary,
+                        { color: `rgb(${rgb.join(',')})`, lineWidth: 2 },
+                    );
                 }
             }
         }
@@ -491,6 +446,65 @@ function describePatch(moments, patchPos, x, y) {
 }
 
 /**
+ * Iterate over the entire image
+ * extract patches
+ */
+function findPatches() {
+    let i;
+    let j;
+    let x;
+    let y;
+    let moments;
+    let patchesFound = [];
+    let rasterizer;
+    let rasterResult;
+    let patch;
+    for (i = 0; i < _numPatches.x; i++) {
+        for (j = 0; j < _numPatches.y; j++) {
+            x = _subImageWrapper.size.x * i;
+            y = _subImageWrapper.size.y * j;
+
+            // seperate parts
+            skeletonize(x, y);
+
+            // Rasterize, find individual bars
+            _skelImageWrapper.zeroBorder();
+            ArrayHelper.init(_labelImageWrapper.data, 0);
+            rasterizer = Rasterizer.create(_skelImageWrapper, _labelImageWrapper);
+            rasterResult = rasterizer.rasterize(0);
+
+            if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showLabels) {
+                _labelImageWrapper.overlay(
+                    _canvasContainer.dom.binary,
+                    Math.floor(360 / rasterResult.count),
+                    { x, y },
+                );
+            }
+
+            // calculate moments from the skeletonized patch
+            moments = _labelImageWrapper.moments(rasterResult.count);
+
+            // extract eligible patches
+            patchesFound = patchesFound.concat(describePatch(moments, [i, j], x, y));
+        }
+    }
+
+    if (typeof ENV !== 'undefined' && ENV.development && _config.debug.showFoundPatches) {
+        for (i = 0; i < patchesFound.length; i++) {
+            patch = patchesFound[i];
+            ImageDebug.drawRect(
+                patch.pos,
+                _subImageWrapper.size,
+                _canvasContainer.ctx.binary,
+                { color: '#99ff00', lineWidth: 2 },
+            );
+        }
+    }
+
+    return patchesFound;
+}
+
+/**
  * finds patches which are connected and share the same orientation
  * @param {Object} patchesFound
  */
@@ -578,8 +592,12 @@ function rasterizeAngularSimilarity(patchesFound) {
                 patch = _imageToPatchGrid.data[j];
                 hsv[0] = (_patchLabelGrid.data[j] / (label + 1)) * 360;
                 hsv2rgb(hsv, rgb);
-                ImageDebug.drawRect(patch.pos, _subImageWrapper.size, _canvasContainer.ctx.binary,
-                    { color: `rgb(${rgb.join(',')})`, lineWidth: 2 });
+                ImageDebug.drawRect(
+                    patch.pos,
+                    _subImageWrapper.size,
+                    _canvasContainer.ctx.binary,
+                    { color: `rgb(${rgb.join(',')})`, lineWidth: 2 },
+                );
             }
         }
     }
@@ -660,7 +678,6 @@ export default {
     },
 
     checkImageConstraints(inputStream, config) {
-        let patchSize;
         let width = inputStream.getWidth();
         let height = inputStream.getHeight();
         const thisHalfSample = config.halfSample ? 0.5 : 1;
@@ -685,20 +702,28 @@ export default {
             y: Math.floor(height * thisHalfSample),
         };
 
-        patchSize = calculatePatchSize(config.patchSize, size);
+        const patchSize = calculatePatchSize(config.patchSize, size);
         if (typeof ENV !== 'undefined' && ENV.development && config.debug?.showPatchSize) {
             console.log(`Patch-Size: ${JSON.stringify(patchSize)}`);
         }
 
-        inputStream.setWidth(Math.max(Math.floor(Math.floor(size.x / patchSize.x) * (1 / thisHalfSample) * patchSize.x), patchSize.x));
-        inputStream.setHeight(Math.max(Math.floor(Math.floor(size.y / patchSize.y) * (1 / thisHalfSample) * patchSize.y), patchSize.y));
+        inputStream.setWidth(Math.max(
+            Math.floor(Math.floor(size.x / patchSize.x) * (1 / thisHalfSample) * patchSize.x),
+            patchSize.x,
+        ));
+        inputStream.setHeight(Math.max(
+            Math.floor(Math.floor(size.y / patchSize.y) * (1 / thisHalfSample) * patchSize.y),
+            patchSize.y,
+        ));
 
         if ((inputStream.getWidth() % patchSize.x) === 0 && (inputStream.getHeight() % patchSize.y) === 0) {
             return true;
         }
 
-        throw createError(ErrorCode.INVALID_IMAGE_DIMENSIONS, `Image dimensions do not comply with the current settings: Width (${
-            width} )and height (${height
-        }) must a multiple of ${patchSize.x}`);
+        throw createError(
+            ErrorCode.INVALID_IMAGE_DIMENSIONS,
+            `Image dimensions do not comply with the current settings: Width (${width} )and height (${height})`
+                + ` must a multiple of ${patchSize.x}`,
+        );
     },
 };

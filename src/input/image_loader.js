@@ -5,6 +5,18 @@ export function generateImageFilename(directory, num) {
     return `${directory}image-${num.toString().padStart(3, '0')}.jpg`;
 }
 
+function addOnloadHandler(img, htmlImagesArray) {
+    // Install both handlers on the same image whose src is set by the loader.
+    /* eslint-disable no-param-reassign */
+    img.onload = function () {
+        htmlImagesArray.loaded(this);
+    };
+    img.onerror = function () {
+        htmlImagesArray.loaded(this);
+    };
+    /* eslint-enable no-param-reassign */
+}
+
 const ImageLoader = {};
 ImageLoader.load = function (directory, callback, offset, size, sequence, config) {
     const htmlImagesSrcArray = new Array(size);
@@ -43,7 +55,9 @@ ImageLoader.load = function (directory, callback, offset, size, sequence, config
         }
         if (notloadedImgs.length === 0) {
             if (typeof ENV !== 'undefined' && ENV.development && config?.debug?.showImageDetails) {
-                console.log(`Images loaded: ${htmlImagesArray.length} image${htmlImagesArray.length !== 1 ? 's' : ''} from ${sequence === false ? directory : directory + ' (sequence)'}`);
+                const count = htmlImagesArray.length;
+                const source = sequence === false ? directory : `${directory} (sequence)`;
+                console.log(`Images loaded: ${count} image${count !== 1 ? 's' : ''} from ${source}`);
             }
             if (sequence === false) {
                 findTagsInObjectURL(directory, ['orientation'])
@@ -67,14 +81,5 @@ ImageLoader.load = function (directory, callback, offset, size, sequence, config
         img.src = htmlImagesSrcArray[i];
     }
 };
-
-function addOnloadHandler(img, htmlImagesArray) {
-    img.onload = function () {
-        htmlImagesArray.loaded(this);
-    };
-    img.onerror = function () {
-        htmlImagesArray.loaded(this);
-    };
-}
 
 export default (ImageLoader);

@@ -33,7 +33,7 @@ export default class Exception extends Error {
      * so JSON.stringify would only include {code: -1} without this method.
      * This ensures consumers receive meaningful error information.
      */
-    toJSON(): { message: string; code?: number; name: string } {
+    toJSON(): { code?: number; message: string; name: string } {
         return {
             name: this.name,
             message: this.message,
@@ -53,6 +53,8 @@ export function createError(code: QuaggaError['code'], message: string, cause?: 
 // Preserve instanceof TypeError for configuration validation.
 export function configurationError(message: string): QuaggaError {
     const error = new TypeError(message);
+    // Install the method on the new error so it uses that error as its receiver.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     Object.defineProperty(error, 'toJSON', { value: Exception.prototype.toJSON });
     return Object.assign(error, { code: ErrorCode.INVALID_CONFIGURATION });
 }

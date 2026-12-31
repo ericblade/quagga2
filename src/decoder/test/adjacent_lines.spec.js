@@ -2,10 +2,18 @@
 import { expect } from 'chai';
 import sinon from 'sinon';
 import ImageWrapper from '../../common/image_wrapper';
-import BarcodeDecoder from '../barcode_decoder';
+import {
+    EANReader,
+    EAN8Reader,
+    UPCReader,
+    UPCEReader,
+    PharmacodeReader,
+    Code128Reader,
+    Code39Reader,
+} from '../../reader';
 import { confirmAdjacentLines } from '../adjacent_line_validation';
+import BarcodeDecoder from '../barcode_decoder';
 import Bresenham from '../bresenham';
-import { EANReader, EAN8Reader, UPCReader, UPCEReader, PharmacodeReader, Code128Reader, Code39Reader } from '../../reader';
 
 describe('Reader-requested neighboring scan lines', () => {
     const original = { code: '123', start: 5, direction: 1 };
@@ -66,7 +74,9 @@ describe('Reader-requested neighboring scan lines', () => {
     it('uses the active processor on the original line and both confirming lines', () => {
         const image = new ImageWrapper({ x: 100, y: 40 });
         // Encode the row number in the grayscale samples.
-        image.data.forEach((_, i) => { image.data[i] = Math.floor(i / image.size.x); });
+        image.data.forEach((_, i) => {
+            image.data[i] = Math.floor(i / image.size.x);
+        });
         const rows = [];
         const processor = ({ line }) => {
             rows.push(line[0]);
@@ -279,7 +289,7 @@ describe('Pharmacode at a fractional scan position (#743)', () => {
         const spy = sinon.spy(Bresenham, 'getBarcodeLine');
         try {
             expect(decodeRows([14, 15, 16])?.codeResult.code).to.equal('210');
-            const sampledRows = spy.getCalls().map(call => Math.trunc(call.args[1].y));
+            const sampledRows = spy.getCalls().map((call) => Math.trunc(call.args[1].y));
             expect(sampledRows).to.deep.equal([15, 14, 16]);
         } finally {
             spy.restore();
@@ -294,7 +304,7 @@ describe('Rotated Pharmacode confirmation', () => {
     // Exercise the real Pharmacode reader with a known box. Two narrow bars
     // encode 3 in either direction, so rotating the image cannot change the value.
     function decodeAt(degrees, halfHeight = 12) {
-        const angle = degrees * Math.PI / 180;
+        const angle = (degrees * Math.PI) / 180;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
         const size = 2 * center;
@@ -317,8 +327,12 @@ describe('Rotated Pharmacode confirmation', () => {
 
         // Rotate the box with the bars. Leave white space at both ends so the
         // reader can find the symbol. Supplying the box bypasses the locator.
-        const box = [[-75, -12], [-75, 12], [75, 12], [75, -12]].map(([x, y]) =>
-            [center + x * cos - y * sin, center + x * sin + y * cos]);
+        const box = [
+            [-75, -12],
+            [-75, 12],
+            [75, 12],
+            [75, -12],
+        ].map(([x, y]) => [center + x * cos - y * sin, center + x * sin + y * cos]);
         const decoder = BarcodeDecoder.create({ readers: ['pharmacode_reader'], debug: {} }, image);
         return decoder.decodeFromBoundingBox(box);
     }

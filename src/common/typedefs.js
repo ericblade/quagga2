@@ -32,9 +32,9 @@ if (typeof Math.imul !== 'function') {
 }
 
 if (typeof Object.assign !== 'function') {
-    Object.assign = function (target) { // .length of function is 2
-
-'use strict';
+    // .length of function is 2
+    Object.assign = function (target) {
+        'use strict';
 
         if (target === null) { // TypeError if undefined or null
             // eslint-disable-next-line no-restricted-syntax -- Match native Object.assign on older browsers.

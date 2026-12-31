@@ -47,9 +47,7 @@ describe('Quagga.init LiveStream target (browser)', () => {
 
         it(`rejects for "${target}" without throwing synchronously or requesting the camera`, async () => {
             const promise = Quagga.init(config);
-            if (!promise) {
-                throw new Error('Quagga.init() did not return a Promise');
-            }
+            expect(promise).to.be.a('promise');
             await promise.then(() => expect.fail('Expected Quagga.init() to reject'), checkError);
             expect(request.callCount).to.equal(0);
         });

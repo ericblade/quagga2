@@ -71,7 +71,13 @@ describe('Locator refinement', () => {
             const refine = sandbox.stub(BarcodeLocator, 'refine').returns([{ index: 1, box: refined }]);
             const decode = sandbox.stub().returns({ barcodes: original.map((item) => ({ box: item })) });
             const image = sandbox.stub().resolves(null);
-            scanner.context.decoder = { decodeFromBoundingBoxes: decode, decodeFromImage: image };
+            scanner.context.inputImageWrapper = new ImageWrapper({ x: 40, y: 40, type: 'XYSize' });
+            scanner.context.decoder = {
+                decodeFromBoundingBoxes: decode,
+                decodeFromImage: image,
+                registerReader: sandbox.stub(),
+                setReaders: sandbox.stub(),
+            };
             const publish = sandbox.stub(scanner, 'publishResult');
             return {
                 scanner, locate, refine, decode, image, publish, refined, original,

@@ -1,4 +1,3 @@
-import { createError, ErrorCode } from '../quagga/Exception';
 import { vec2 } from 'gl-matrix';
 import {
     XYSize,
@@ -8,6 +7,7 @@ import {
     Moment,
     SparseImageWrapper,
 } from '../../type-definitions/quagga.d';
+import { createError, ErrorCode } from '../quagga/Exception';
 import ArrayHelper from './array_helper';
 import { hsv2rgb } from './cv_utils';
 
@@ -19,7 +19,7 @@ function assertNumberPositive(val: number): asserts val is PositiveNumber {
 }
 
 class ImageWrapper implements SparseImageWrapper {
-    data: TypedArray | Array<number>;
+    data: TypedArray | number[];
 
     size: XYSize;
 
@@ -29,7 +29,7 @@ class ImageWrapper implements SparseImageWrapper {
     // manipulation are contained within.
     constructor(
         size: XYSize,
-        data?: TypedArray | Array<number>,
+        data?: TypedArray | number[],
         ArrayType: TypedArrayConstructor | ArrayConstructor = Uint8Array,
         initialize?: boolean,
     ) {
@@ -125,7 +125,7 @@ class ImageWrapper implements SparseImageWrapper {
     // TODO: this function is entirely too large for me to reason out right at this moment that i'm handling
     // all the rest of it, so this is a verbatim copy of the javascript source, with only tweaks
     // necessary to get it to run, no thought put into it yet.
-    moments(labelCount: number): Array<Moment> {
+    moments(labelCount: number): Moment[] {
         const { data } = this;
         let x;
         let y;
@@ -133,16 +133,14 @@ class ImageWrapper implements SparseImageWrapper {
         const width = this.size.x;
         let val;
         let ysq;
-        const labelSum: Array<Moment> = [];
+        const labelSum: Moment[] = [];
         let i;
         let label;
         let mu11;
         let mu02;
         let mu20;
-        let x_;
-        let y_;
         let tmp;
-        const result: Array<Moment> = [];
+        const result: Moment[] = [];
         const { PI } = Math;
         const PI_4 = PI / 4;
 
@@ -183,15 +181,14 @@ class ImageWrapper implements SparseImageWrapper {
             label = labelSum[i];
             // eslint-disable-next-line no-restricted-globals
             if (!isNaN(label.m00) && label.m00 !== 0) {
-                x_ = label.m10 / label.m00;
-                y_ = label.m01 / label.m00;
-                mu11 = label.m11 / label.m00 - x_ * y_;
-                mu02 = label.m02 / label.m00 - y_ * y_;
-                mu20 = label.m20 / label.m00 - x_ * x_;
+                const centroidX = label.m10 / label.m00;
+                const centroidY = label.m01 / label.m00;
+                mu11 = label.m11 / label.m00 - centroidX * centroidY;
+                mu02 = label.m02 / label.m00 - centroidY * centroidY;
+                mu20 = label.m20 / label.m00 - centroidX * centroidX;
                 tmp = (mu02 - mu20) / (2 * mu11);
                 tmp = 0.5 * Math.atan(tmp) + (mu11 >= 0 ? PI_4 : -PI_4) + PI;
-                // eslint-disable-next-line no-mixed-operators
-                label.theta = (tmp * 180 / PI + 90) % 180 - 90;
+                label.theta = ((((tmp * 180) / PI) + 90) % 180) - 90;
                 if (label.theta < 0) {
                     label.theta += 180;
                 }

@@ -51,6 +51,311 @@ const MIN_QUIET_ZONE_WIDTHS = 1;
 const ALLOWED_WIDE_BAR_RATIOS = [2.0, 2.5, 3.0];
 const WIDE_BAR_RATIO_TOLERANCE = 0.05; // Allow 5% deviation from the detected ratio
 
+/**
+ * Smooth bar widths to reduce edge-detection jitter from colored barcodes.
+ * Applies median filter to adjacent bars: if a bar is 1–3px different from neighbors,
+ * snap it to the median of local bars to stabilize measurements.
+ */
+function smoothBarWidths(bars: number[]): number[] {
+    if (bars.length <= 2) {
+        return bars; // Not enough bars to smooth
+    }
+
+    const smoothed = bars.slice();
+    for (let i = 1; i < smoothed.length - 1; i++) {
+        const prev = smoothed[i - 1];
+        const curr = smoothed[i];
+        const next = smoothed[i + 1];
+
+        // If current bar is significantly different from neighbors, snap to median
+        const median = [prev, curr, next].sort((a, b) => a - b)[1];
+        const deviation = Math.abs(curr - median);
+
+        // If deviation is small (1–3px), snap to median to reduce noise
+        if (deviation > 0 && deviation <= 3) {
+            smoothed[i] = median;
+        }
+    }
+    return smoothed;
+}
+
+/**
+ * Validate that bars have at most 2 distinct sizes (narrow and/or wide).
+ * Pharmacode bars must be either all one size, or two sizes (narrow + wide).
+ * If 3+ distinct sizes detected, this is not a valid pharmacode.
+ */
+function validateBarSizeCount(bars: number[]): boolean {
+    if (bars.length === 0) {
+        return false;
+    }
+
+    // Cluster bars into size groups with 35% tolerance to handle edge-detection jitter
+    // This matches the tolerance used for space validation (CV <= 0.35)
+    const tolerance = 0.35;
+    const clusters: number[][] = [];
+
+    for (const bar of bars) {
+        let foundCluster = false;
+        for (const cluster of clusters) {
+            const clusterAvg = cluster.reduce((a, b) => a + b, 0) / cluster.length;
+            if (Math.abs(bar - clusterAvg) <= clusterAvg * tolerance) {
+                cluster.push(bar);
+                foundCluster = true;
+                break;
+            }
+        }
+        if (!foundCluster) {
+            clusters.push([bar]);
+        }
+    }
+
+    // Must have exactly 1 or 2 clusters (not 3+)
+    if (clusters.length > 2) {
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * Check if space widths are uniform enough for a valid Pharmacode
+ */
+function validateSpaces(spaces: number[]): boolean {
+    if (spaces.length === 0) {
+        return true; // Single bar (though invalid for Pharmacode)
+    }
+
+    const mean = spaces.reduce((a, b) => a + b, 0) / spaces.length;
+    if (mean === 0) {
+        return false;
+    }
+
+    // Calculate coefficient of variation
+    const variance = spaces.reduce((sum, s) => sum + ((s - mean) ** 2), 0) / spaces.length;
+    const stdDev = Math.sqrt(variance);
+    const cv = stdDev / mean;
+
+    return cv <= MAX_SPACE_VARIANCE;
+}
+
+/**
+ * Validate that narrow and wide bars follow a consistent ratio (1:2, 1:2.5, or 1:3)
+ * This is a spec requirement for pharmacodes
+ */
+function validateBarRatios(bars: number[], spaces: number[]): { narrowWidth: number, wideRatio: number } | null {
+    // If all bars are essentially the same width (low variance), need to determine if narrow or wide
+    const avgAll = bars.reduce((a, b) => a + b, 0) / bars.length;
+    const varAll = bars.reduce((a, b) => a + Math.abs(b - avgAll), 0) / bars.length;
+    const cvAll = avgAll === 0 ? 0 : varAll / avgAll;
+
+    if (cvAll <= 0.1) {
+        // Low variance: could be all-narrow or all-wide
+        // Use space widths as a hint: spaces should be ~1.25x the narrow bar width
+        const avgSpace = spaces.length > 0
+            ? (spaces.reduce((a, b) => a + b, 0) / spaces.length)
+            : 0;
+
+        if (avgSpace > 0) {
+            const spaceToBarRatio = avgSpace / avgAll;
+            // If spaces are much smaller than bars, bars are likely wide (ratio should be ~0.3-0.5)
+            // If spaces are comparable to bars or larger, bars are likely narrow (ratio should be ~1.0-1.5)
+            if (spaceToBarRatio < 0.7) {
+                // Bars are likely wide; infer narrow width from them
+                // Use the closest allowed ratio
+                const inferredNarrow = avgAll / 2.5; // Try middle ratio first
+                return { narrowWidth: inferredNarrow, wideRatio: 2.5 };
+            }
+        }
+
+        // Default: treat as all-narrow
+        return { narrowWidth: avgAll, wideRatio: 2.0 };
+    }
+    // Explore multiple possible thresholds (midpoints between sorted unique widths)
+    // and pick the one that best matches an allowed ratio with low per-bar deviation.
+    const sortedUnique = Array.from(new Set(bars.slice().sort((a, b) => a - b)));
+    if (sortedUnique.length < 2) {
+        // All bars identical: treat as single-width (valid pharmacode of all narrow or all wide)
+        const avgWidth = bars.reduce((a, b) => a + b, 0) / bars.length;
+        return { narrowWidth: avgWidth, wideRatio: 2.0 };
+    }
+
+    interface Candidate {
+        avgN: number;
+        avgW: number;
+        matchedRatio: number;
+        narrowBars: number[];
+        ratio: number;
+        ratioDiff: number;
+        threshold: number;
+        wideBars: number[];
+    }
+
+    const candidates: Candidate[] = [];
+
+    // Generate candidate thresholds at midpoints between consecutive unique widths
+    for (let i = 0; i < sortedUnique.length - 1; i++) {
+        const t = (sortedUnique[i] + sortedUnique[i + 1]) / 2;
+        const n: number[] = [];
+        const w: number[] = [];
+        for (const b of bars) {
+            if (b < t) {
+                n.push(b);
+            } else {
+                w.push(b);
+            }
+        }
+
+        if (n.length === 0 || w.length === 0) {
+            continue; // need both groups
+        }
+
+        const avgN = n.reduce((a, b) => a + b, 0) / n.length;
+        const avgW = w.reduce((a, b) => a + b, 0) / w.length;
+        const ratio = avgW / avgN;
+
+        // Find closest allowed ratio
+        let bestRatio = ALLOWED_WIDE_BAR_RATIOS[0];
+        let bestDiff = Math.abs(ratio - bestRatio);
+        for (const r of ALLOWED_WIDE_BAR_RATIOS) {
+            const d = Math.abs(ratio - r);
+            if (d < bestDiff) {
+                bestDiff = d;
+                bestRatio = r;
+            }
+        }
+
+        candidates.push({
+            threshold: t,
+            narrowBars: n,
+            wideBars: w,
+            avgN,
+            avgW,
+            ratio,
+            ratioDiff: bestDiff,
+            matchedRatio: bestRatio,
+        });
+    }
+
+    // Sort candidates by how close the ratio is to allowed ratios
+    candidates.sort((a, b) => a.ratioDiff - b.ratioDiff);
+
+    for (const c of candidates) {
+        // Check ratio within tolerance
+        const tolerance = c.matchedRatio * WIDE_BAR_RATIO_TOLERANCE;
+        if (Math.abs(c.ratio - c.matchedRatio) > tolerance) {
+            continue;
+        }
+
+        // Per-bar consistency checks
+        // Use 15% tolerance instead of 30% to reject bars with too much width variation
+        // Real pharmacodes have consistent bar widths; tilted/curved ones show variation
+        const narrowTolerance = c.avgN * 0.15;
+        const wideTolerance = c.avgW * 0.15;
+        let ok = true;
+        for (const b of c.narrowBars) {
+            if (Math.abs(b - c.avgN) > narrowTolerance) {
+                ok = false; break;
+            }
+        }
+        if (!ok) continue;
+        for (const b of c.wideBars) {
+            if (Math.abs(b - c.avgW) > wideTolerance) {
+                ok = false; break;
+            }
+        }
+        if (!ok) continue;
+
+        // A lone gap always passes the uniformity test. Only mixed-width
+        // patterns give us an identifiable wide bar to compare it with.
+        // Allow one pixel of rounding in each measured width.
+        const maxGap = (Math.max(...c.wideBars) + 1) * MAX_GAP_TO_WIDE_BAR + 1;
+        if (spaces.some((space) => space > maxGap)) {
+            return null;
+        }
+
+        // Accept first viable candidate (closest ratio)
+        return { narrowWidth: c.avgN, wideRatio: c.matchedRatio };
+    }
+
+    return null;
+}
+
+/**
+ * Validate periodicity of bar and space widths
+ * Real pharmacodes have consistent bar/space widths with low variation
+ * Tilted barcodes create varying widths due to angle-dependent cross-sections
+ * Uses coefficient of variation (CV = stdDev / mean) to detect this
+ */
+function validatePeriodicity(bars: number[], spaces: number[]): boolean {
+    // Calculate coefficient of variation for bars
+    if (bars.length > 0) {
+        const barMean = bars.reduce((a, b) => a + b, 0) / bars.length;
+        const barVariance = bars.reduce((a, b) => a + ((b - barMean) ** 2), 0) / bars.length;
+        const barStdDev = Math.sqrt(barVariance);
+        const barCV = barMean !== 0 ? barStdDev / barMean : 0;
+
+        // Reject if bar CV is too high (indicates tilted/curved barcode with varying cross-sections)
+        // Threshold of 0.65 allows for reasonable variation in valid codes while still catching severe misalignments
+        if (barCV > 0.65) {
+            return false;
+        }
+    }
+
+    // Calculate coefficient of variation for spaces
+    if (spaces.length > 0) {
+        const spaceMean = spaces.reduce((a, b) => a + b, 0) / spaces.length;
+        const spaceVariance = spaces.reduce((a, b) => a + ((b - spaceMean) ** 2), 0) / spaces.length;
+        const spaceStdDev = Math.sqrt(spaceVariance);
+        const spaceCV = spaceMean !== 0 ? spaceStdDev / spaceMean : 0;
+
+        // Reject if space CV is too high
+        if (spaceCV > 0.55) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Classify bars as narrow or wide and decode the value
+ */
+function decodeBars(bars: number[], narrowWidth?: number): { pattern: string, value: number } | null {
+    // Use provided narrowWidth if available (from validateBarRatios inference)
+    // Otherwise, find the minimum bar width (likely narrow bar)
+    const minWidth = narrowWidth ?? Math.min(...bars);
+
+    // If all bars are similar width, it might be a valid Pharmacode with all narrow or all wide bars
+    // But we need to determine the threshold
+    const threshold = minWidth * WIDE_BAR_THRESHOLD;
+
+    // Calculate the Pharmacode value using the correct algorithm
+    // Position n starts at 0 on the RIGHT (last bar in array)
+    // Narrow bar at position n adds 2^n
+    // Wide bar at position n adds 2^(n+1)
+    let value = 0;
+
+    // Reverse bars to process right-to-left
+    const reversedBars = bars.slice().reverse();
+
+    for (let i = 0; i < reversedBars.length; i++) {
+        const isWide = reversedBars[i] > threshold;
+        if (isWide) {
+            value += 2 ** (i + 1);
+        } else {
+            value += 2 ** i;
+        }
+    }
+
+    // Build human-readable bar pattern for debugging
+    let pattern = '';
+    for (let i = reversedBars.length - 1; i >= 0; i--) {
+        pattern += reversedBars[i] > threshold ? 'W' : 'N';
+    }
+
+    return { value, pattern };
+}
+
 class PharmacodeReader extends BarcodeReader {
     FORMAT = 'pharmacode';
 
@@ -134,38 +439,10 @@ class PharmacodeReader extends BarcodeReader {
     }
 
     /**
-     * Smooth bar widths to reduce edge-detection jitter from colored barcodes.
-     * Applies median filter to adjacent bars: if a bar is 1–3px different from neighbors,
-     * snap it to the median of local bars to stabilize measurements.
-     */
-    protected _smoothBarWidths(bars: number[]): number[] {
-        if (bars.length <= 2) {
-            return bars; // Not enough bars to smooth
-        }
-
-        const smoothed = bars.slice();
-        for (let i = 1; i < smoothed.length - 1; i++) {
-            const prev = smoothed[i - 1];
-            const curr = smoothed[i];
-            const next = smoothed[i + 1];
-
-            // If current bar is significantly different from neighbors, snap to median
-            const median = [prev, curr, next].sort((a, b) => a - b)[1];
-            const deviation = Math.abs(curr - median);
-
-            // If deviation is small (1–3px), snap to median to reduce noise
-            if (deviation > 0 && deviation <= 3) {
-                smoothed[i] = median;
-            }
-        }
-        return smoothed;
-    }
-
-    /**
      * Extract all bar and space widths from the pattern.
      * Uses real-time quiet zone detection to stop extraction before reaching image edge.
      */
-    protected _extractBarsAndSpaces(startPos: number): { bars: number[], spaces: number[], end: number } | null {
+    protected _extractBarsAndSpaces(startPos: number): { bars: number[], end: number, spaces: number[] } | null {
         const bars: number[] = [];
         const spaces: number[] = [];
 
@@ -286,253 +563,19 @@ class PharmacodeReader extends BarcodeReader {
         }
 
         // Validate that spaces are uniform (pharmacode requirement)
-        if (!this._validateSpaces(spaces)) {
+        if (!validateSpaces(spaces)) {
             return null;
         }
 
         // Validate that bars have at most 2 distinct sizes (narrow and/or wide)
-        if (!this._validateBarSizeCount(bars)) {
+        if (!validateBarSizeCount(bars)) {
             return null;
         }
 
         // Apply smoothing to reduce edge-detection jitter on colored barcodes
-        const smoothedBars = this._smoothBarWidths(bars);
+        const smoothedBars = smoothBarWidths(bars);
 
         return { bars: smoothedBars, spaces, end: pos };
-    }
-
-    /**
-     * Validate that bars have at most 2 distinct sizes (narrow and/or wide).
-     * Pharmacode bars must be either all one size, or two sizes (narrow + wide).
-     * If 3+ distinct sizes detected, this is not a valid pharmacode.
-     */
-    protected _validateBarSizeCount(bars: number[]): boolean {
-        if (bars.length === 0) {
-            return false;
-        }
-
-        // Cluster bars into size groups with 35% tolerance to handle edge-detection jitter
-        // This matches the tolerance used for space validation (CV <= 0.35)
-        const tolerance = 0.35;
-        const clusters: number[][] = [];
-
-        for (const bar of bars) {
-            let foundCluster = false;
-            for (const cluster of clusters) {
-                const clusterAvg = cluster.reduce((a, b) => a + b, 0) / cluster.length;
-                if (Math.abs(bar - clusterAvg) <= clusterAvg * tolerance) {
-                    cluster.push(bar);
-                    foundCluster = true;
-                    break;
-                }
-            }
-            if (!foundCluster) {
-                clusters.push([bar]);
-            }
-        }
-
-        // Must have exactly 1 or 2 clusters (not 3+)
-        if (clusters.length > 2) {
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Check if space widths are uniform enough for a valid Pharmacode
-     */
-    protected _validateSpaces(spaces: number[]): boolean {
-        if (spaces.length === 0) {
-            return true; // Single bar (though invalid for Pharmacode)
-        }
-
-        const mean = spaces.reduce((a, b) => a + b, 0) / spaces.length;
-        if (mean === 0) {
-            return false;
-        }
-
-        // Calculate coefficient of variation
-        const variance = spaces.reduce((sum, s) => sum + Math.pow(s - mean, 2), 0) / spaces.length;
-        const stdDev = Math.sqrt(variance);
-        const cv = stdDev / mean;
-
-        return cv <= MAX_SPACE_VARIANCE;
-    }
-
-    /**
-     * Validate that narrow and wide bars follow a consistent ratio (1:2, 1:2.5, or 1:3)
-     * This is a spec requirement for pharmacodes
-     */
-    protected _validateBarRatios(bars: number[], spaces: number[]): { narrowWidth: number, wideRatio: number } | null {
-        // If all bars are essentially the same width (low variance), need to determine if narrow or wide
-        const avgAll = bars.reduce((a, b) => a + b, 0) / bars.length;
-        const varAll = bars.reduce((a, b) => a + Math.abs(b - avgAll), 0) / bars.length;
-        const cvAll = avgAll === 0 ? 0 : varAll / avgAll;
-
-        if (cvAll <= 0.1) {
-            // Low variance: could be all-narrow or all-wide
-            // Use space widths as a hint: spaces should be ~1.25x the narrow bar width
-            const avgSpace = spaces.length > 0 ?
-                (spaces.reduce((a, b) => a + b, 0) / spaces.length) :
-                0;
-
-            if (avgSpace > 0) {
-                const spaceToBarRatio = avgSpace / avgAll;
-                // If spaces are much smaller than bars, bars are likely wide (ratio should be ~0.3-0.5)
-                // If spaces are comparable to bars or larger, bars are likely narrow (ratio should be ~1.0-1.5)
-                if (spaceToBarRatio < 0.7) {
-                    // Bars are likely wide; infer narrow width from them
-                    // Use the closest allowed ratio
-                    const inferredNarrow = avgAll / 2.5; // Try middle ratio first
-                    return { narrowWidth: inferredNarrow, wideRatio: 2.5 };
-                }
-            }
-
-            // Default: treat as all-narrow
-            return { narrowWidth: avgAll, wideRatio: 2.0 };
-        }
-        // Explore multiple possible thresholds (midpoints between sorted unique widths)
-        // and pick the one that best matches an allowed ratio with low per-bar deviation.
-        const sortedUnique = Array.from(new Set(bars.slice().sort((a, b) => a - b)));
-        if (sortedUnique.length < 2) {
-            // All bars identical: treat as single-width (valid pharmacode of all narrow or all wide)
-            const avgWidth = bars.reduce((a, b) => a + b, 0) / bars.length;
-            return { narrowWidth: avgWidth, wideRatio: 2.0 };
-        }
-
-        type Candidate = {
-            threshold: number;
-            narrowBars: number[];
-            wideBars: number[];
-            avgN: number;
-            avgW: number;
-            ratio: number;
-            ratioDiff: number;
-            matchedRatio: number;
-        };
-
-        const candidates: Candidate[] = [];
-
-        // Generate candidate thresholds at midpoints between consecutive unique widths
-        for (let i = 0; i < sortedUnique.length - 1; i++) {
-            const t = (sortedUnique[i] + sortedUnique[i + 1]) / 2;
-            const n: number[] = [];
-            const w: number[] = [];
-            for (const b of bars) {
-                if (b < t) {
-                    n.push(b);
-                } else {
-                    w.push(b);
-                }
-            }
-
-            if (n.length === 0 || w.length === 0) {
-                continue; // need both groups
-            }
-
-            const avgN = n.reduce((a, b) => a + b, 0) / n.length;
-            const avgW = w.reduce((a, b) => a + b, 0) / w.length;
-            const ratio = avgW / avgN;
-
-            // Find closest allowed ratio
-            let bestRatio = ALLOWED_WIDE_BAR_RATIOS[0];
-            let bestDiff = Math.abs(ratio - bestRatio);
-            for (const r of ALLOWED_WIDE_BAR_RATIOS) {
-                const d = Math.abs(ratio - r);
-                if (d < bestDiff) {
-                    bestDiff = d;
-                    bestRatio = r;
-                }
-            }
-
-            candidates.push({
-                threshold: t,
-                narrowBars: n,
-                wideBars: w,
-                avgN,
-                avgW,
-                ratio,
-                ratioDiff: bestDiff,
-                matchedRatio: bestRatio,
-            });
-        }
-
-        // Sort candidates by how close the ratio is to allowed ratios
-        candidates.sort((a, b) => a.ratioDiff - b.ratioDiff);
-
-        for (const c of candidates) {
-            // Check ratio within tolerance
-            const tolerance = c.matchedRatio * WIDE_BAR_RATIO_TOLERANCE;
-            if (Math.abs(c.ratio - c.matchedRatio) > tolerance) {
-                continue;
-            }
-
-            // Per-bar consistency checks
-            // Use 15% tolerance instead of 30% to reject bars with too much width variation
-            // Real pharmacodes have consistent bar widths; tilted/curved ones show variation
-            const narrowTolerance = c.avgN * 0.15;
-            const wideTolerance = c.avgW * 0.15;
-            let ok = true;
-            for (const b of c.narrowBars) {
-                if (Math.abs(b - c.avgN) > narrowTolerance) { ok = false; break; }
-            }
-            if (!ok) continue;
-            for (const b of c.wideBars) {
-                if (Math.abs(b - c.avgW) > wideTolerance) { ok = false; break; }
-            }
-            if (!ok) continue;
-
-            // A lone gap always passes the uniformity test. Only mixed-width
-            // patterns give us an identifiable wide bar to compare it with.
-            // Allow one pixel of rounding in each measured width.
-            const maxGap = (Math.max(...c.wideBars) + 1) * MAX_GAP_TO_WIDE_BAR + 1;
-            if (spaces.some((space) => space > maxGap)) {
-                return null;
-            }
-
-            // Accept first viable candidate (closest ratio)
-            return { narrowWidth: c.avgN, wideRatio: c.matchedRatio };
-        }
-
-        return null;
-    }
-
-    /**
-     * Validate periodicity of bar and space widths
-     * Real pharmacodes have consistent bar/space widths with low variation
-     * Tilted barcodes create varying widths due to angle-dependent cross-sections
-     * Uses coefficient of variation (CV = stdDev / mean) to detect this
-     */
-    protected _validatePeriodicity(bars: number[], spaces: number[]): boolean {
-        // Calculate coefficient of variation for bars
-        if (bars.length > 0) {
-            const barMean = bars.reduce((a, b) => a + b, 0) / bars.length;
-            const barVariance = bars.reduce((a, b) => a + Math.pow(b - barMean, 2), 0) / bars.length;
-            const barStdDev = Math.sqrt(barVariance);
-            const barCV = barMean !== 0 ? barStdDev / barMean : 0;
-
-            // Reject if bar CV is too high (indicates tilted/curved barcode with varying cross-sections)
-            // Threshold of 0.65 allows for reasonable variation in valid codes while still catching severe misalignments
-            if (barCV > 0.65) {
-                return false;
-            }
-        }
-
-        // Calculate coefficient of variation for spaces
-        if (spaces.length > 0) {
-            const spaceMean = spaces.reduce((a, b) => a + b, 0) / spaces.length;
-            const spaceVariance = spaces.reduce((a, b) => a + Math.pow(b - spaceMean, 2), 0) / spaces.length;
-            const spaceStdDev = Math.sqrt(spaceVariance);
-            const spaceCV = spaceMean !== 0 ? spaceStdDev / spaceMean : 0;
-
-            // Reject if space CV is too high
-            if (spaceCV > 0.55) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /**
@@ -567,45 +610,6 @@ class PharmacodeReader extends BarcodeReader {
         }
 
         return true;
-    }
-
-    /**
-     * Classify bars as narrow or wide and decode the value
-     */
-    protected _decodeBars(bars: number[], narrowWidth?: number): { value: number, pattern: string } | null {
-        // Use provided narrowWidth if available (from _validateBarRatios inference)
-        // Otherwise, find the minimum bar width (likely narrow bar)
-        const minWidth = narrowWidth ?? Math.min(...bars);
-
-        // If all bars are similar width, it might be a valid Pharmacode with all narrow or all wide bars
-        // But we need to determine the threshold
-        const threshold = minWidth * WIDE_BAR_THRESHOLD;
-
-        // Calculate the Pharmacode value using the correct algorithm
-        // Position n starts at 0 on the RIGHT (last bar in array)
-        // Narrow bar at position n adds 2^n
-        // Wide bar at position n adds 2^(n+1)
-        let value = 0;
-
-        // Reverse bars to process right-to-left
-        const reversedBars = bars.slice().reverse();
-
-        for (let i = 0; i < reversedBars.length; i++) {
-            const isWide = reversedBars[i] > threshold;
-            if (isWide) {
-                value += Math.pow(2, i + 1);
-            } else {
-                value += Math.pow(2, i);
-            }
-        }
-
-        // Build human-readable bar pattern for debugging
-        let pattern = '';
-        for (let i = reversedBars.length - 1; i >= 0; i--) {
-            pattern += reversedBars[i] > threshold ? 'W' : 'N';
-        }
-
-        return { value, pattern };
     }
 
     /**
@@ -666,8 +670,7 @@ class PharmacodeReader extends BarcodeReader {
         return false;
     }
 
-    public decode(row?: Array<number>, start?: BarcodePosition | number): Barcode | null {
-
+    public decode(): Barcode | null {
         // Find the start of the barcode
         const startInfo = this._findStart();
         if (!startInfo) {
@@ -704,19 +707,20 @@ class PharmacodeReader extends BarcodeReader {
         // Valid pharmacodes require proper quiet zones per pharmaceutical spec (min 6mm ≈ 16px at typical DPI)
         // Extractions reaching the image edge (end >= row.length - 2) indicate incomplete/invalid patterns
         // This catches tilted and curved barcodes that only appear straight at one specific angle
-        const EDGE_MARGIN = 0; // No margin: only reject if extraction goes PAST the row length (shouldn't happen but be safe)
+        // Allow extraction right up to the end of the row.
+        const EDGE_MARGIN = 0;
         const remainingSpace = this._row.length - end;
         if (remainingSpace < EDGE_MARGIN) {
             return null;
         }
 
         // Validate space uniformity
-        if (!this._validateSpaces(spaces)) {
+        if (!validateSpaces(spaces)) {
             return null;
         }
 
         // Validate periodicity of bar and space widths to reject tilted/curved barcodes
-        if (!this._validatePeriodicity(bars, spaces)) {
+        if (!validatePeriodicity(bars, spaces)) {
             return null;
         }
 
@@ -727,7 +731,7 @@ class PharmacodeReader extends BarcodeReader {
         }
 
         // Validate bar width ratios are consistent (1:2, 1:2.5, or 1:3)
-        const ratioInfo = this._validateBarRatios(bars, spaces);
+        const ratioInfo = validateBarRatios(bars, spaces);
         if (!ratioInfo) {
             return null;
         }
@@ -738,7 +742,7 @@ class PharmacodeReader extends BarcodeReader {
         }
 
         // Decode the bars, passing the inferred narrowWidth for all-wide/all-narrow patterns
-        const decoded = this._decodeBars(bars, ratioInfo.narrowWidth);
+        const decoded = decodeBars(bars, ratioInfo.narrowWidth);
         if (!decoded) {
             return null;
         }
@@ -757,7 +761,7 @@ class PharmacodeReader extends BarcodeReader {
         }
 
         // Build the decoded codes array for debugging/visualization
-        const decodedCodes: Array<BarcodeInfo> = bars.map((width, index) => ({
+        const decodedCodes: BarcodeInfo[] = bars.map((width) => ({
             code: width > (Math.min(...bars) * WIDE_BAR_THRESHOLD) ? 1 : 0,
             start: 0, // Could calculate actual positions if needed
             end: 0,
@@ -767,9 +771,9 @@ class PharmacodeReader extends BarcodeReader {
         return {
             code: value.toString(),
             start: startInfo.start,
-            end: end,
-            startInfo: startInfo,
-            decodedCodes: decodedCodes,
+            end,
+            startInfo,
+            decodedCodes,
             pattern: decoded.pattern,
             format: this.FORMAT,
         };

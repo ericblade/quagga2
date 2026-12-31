@@ -1,13 +1,17 @@
 // NOTE FOR ANYONE IN HERE IN THE FUTURE: This module is used when the module is built for use in Node.
-// Webpack.config.js explicitly REPLACES this module with the file called frame_grabber_browser when it is packing the Browser distribution.
+// Webpack replaces this Node module with frame_grabber_browser in browser builds.
 
-const { createError, ErrorCode } = require('../quagga/Exception');
-const CVUtils = require('../common/cv_utils');
+/* eslint-disable @typescript-eslint/no-var-requires -- Keep this Node module in CommonJS. */
 const Ndarray = require('ndarray');
 const Interp2D = require('ndarray-linear-interpolate').d2;
+const CVUtils = require('../common/cv_utils');
+const { createError, ErrorCode } = require('../quagga/Exception');
+/* eslint-enable @typescript-eslint/no-var-requires */
 
 const FrameGrabber = {};
 
+// Match the browser factory signature. Node reads pixels directly without a canvas.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 FrameGrabber.create = function (inputStream, canvas) {
     // console.warn('*** FrameGrabberNode create()');
     const _that = {};
@@ -39,7 +43,7 @@ FrameGrabber.create = function (inputStream, canvas) {
     }
 
     /**
-     * Uses the given array as frame-buffer
+     * Write directly into the caller’s frame buffer. The decoder reads this same array after grab().
      */
     _that.attachData = function (data) {
         _data = data;
@@ -74,7 +78,6 @@ FrameGrabber.create = function (inputStream, canvas) {
         // 2. interpolate
         for (let y = 0; y < _canvasSize.y; y++) {
             for (let x = 0; x < _canvasSize.x; x++) {
-                // eslint-disable-next-line no-bitwise
                 _canvasImageArray.set(x, y, (Interp2D(_grayImageArray, x * _stepSizeX, y * _stepSizeY)) | 0);
             }
         }

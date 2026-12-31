@@ -1,10 +1,11 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
 import sinon from 'sinon';
-import Quagga from '../../../quagga';
 import BarcodeLocator from '../../../locator/barcode_locator';
+import Quagga from '../../../quagga';
 import FrameGrabber from '../../frame_grabber_browser';
 import streams from '../../input_stream/input_stream_browser';
+import type { ScanResult } from '../../../QuaggaContext';
 
 describe('FrameGrabber Browser inputStream.halfSample', () => {
     it('draws once and writes every output pixel from complete 2x2 blocks', async () => {
@@ -36,7 +37,9 @@ describe('FrameGrabber Browser inputStream.halfSample', () => {
         try {
             expect(grabber.grab()).to.equal(true);
             expect(draw.callCount).to.equal(1);
-            expect(Array.from(grabber.getData())).to.deep.equal([
+            const data: unknown = grabber.getData();
+            if (!(data instanceof Uint8Array)) throw new Error('Expected grayscale pixels');
+            expect(Array.from(data)).to.deep.equal([
                 10, 14, 18, 22,
                 46, 50, 54, 58,
                 82, 86, 90, 94,
@@ -54,7 +57,7 @@ describe('FrameGrabber Browser inputStream.halfSample', () => {
             decoder: { readers: ['codabar_reader'] },
             locate: true,
             numOfWorkers: 0,
-        });
+        }) as ScanResult | null;
         expect(result?.codeResult?.code).to.equal('C$399.95A');
         expect(result?.boxes).to.include(result?.box);
     });
@@ -66,13 +69,18 @@ describe('FrameGrabber Browser inputStream.halfSample', () => {
                 inputStream: {
                     size: 0,
                     halfSample,
-                    area: { top: '10%', left: '5%', right: '5%', bottom: '10%' },
+                    area: {
+                        top: '10%',
+                        left: '5%',
+                        right: '5%',
+                        bottom: '10%',
+                    },
                 },
                 decoder: { readers: ['code_128_reader'] },
                 locator: { halfSample: false, patchSize: 'medium' },
                 locate: false,
                 numOfWorkers: 0,
-            });
+            }) as ScanResult | null;
             expect(result?.codeResult?.code).to.equal('München');
             // Patch alignment leaves a 640x224 region at (36, 31) in both modes.
             expect(result?.box?.[0][0]).to.equal(36);

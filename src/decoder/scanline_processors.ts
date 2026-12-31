@@ -1,5 +1,5 @@
-import { configurationError } from '../quagga/Exception';
 import { determineOtsuThreshold } from '../common/cv_utils';
+import { configurationError } from '../quagga/Exception';
 import type { QuaggaJSScanlineFunction, QuaggaJSScanlineProcessor } from '../../type-definitions/quagga';
 
 type Samples = Parameters<QuaggaJSScanlineFunction>[0];
@@ -124,7 +124,9 @@ export function resolveScanlineProcessors(entries: QuaggaJSScanlineProcessor[] =
         } else if (typeof entry === 'function' && !Object.is(entry, midpoint)) {
             processors.push(entry);
         } else {
-            throw configurationError(`Invalid decoder.scanlineProcessors[${i}]. Use a name or function, e.g. midpoint(0).`);
+            throw configurationError(
+                `Invalid decoder.scanlineProcessors[${i}]. Use a name or function, e.g. midpoint(0).`,
+            );
         }
     }
     return processors;

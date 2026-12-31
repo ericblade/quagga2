@@ -1,9 +1,14 @@
-import EANReader, { CODE_G_START, MIDDLE_PATTERN } from './ean_reader';
 import { BarcodePosition, BarcodeInfo } from './barcode_reader';
+import EANReader, { CODE_G_START, MIDDLE_PATTERN } from './ean_reader';
 
 class EAN8Reader extends EANReader {
     FORMAT = 'ean_8';
-    protected _decodePayload(inCode: BarcodePosition, result: Array<number>, decodedCodes: Array<BarcodePosition>): BarcodeInfo | null {
+
+    protected _decodePayload(
+        inCode: BarcodePosition,
+        result: number[],
+        decodedCodes: BarcodePosition[],
+    ): BarcodeInfo | null {
         let code: BarcodeInfo | BarcodePosition | null = inCode;
 
         // The first half has L patterns only. When the symbol is read backwards it has G patterns
@@ -45,7 +50,7 @@ class EAN8Reader extends EANReader {
         }
 
         return code as BarcodeInfo;
-    };
+    }
 }
 
 export default EAN8Reader;

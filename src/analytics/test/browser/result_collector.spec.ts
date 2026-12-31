@@ -1,20 +1,20 @@
 import { expect } from 'chai';
-import sinon, { SinonSpy } from 'sinon';
 import {
     describe,
     beforeEach,
     afterEach,
     it,
 } from 'mocha';
-import ResultCollector from '../../result_collector';
+import sinon, { SinonSpy } from 'sinon';
+import { XYSize, QuaggaJSResultCollector } from '../../../../type-definitions/quagga.d';
 import ImageDebug from '../../../common/image_debug';
-import { XYSize, QuaggaJSResultCollector, QuaggaJSCodeResult } from '../../../../type-definitions/quagga.d';
+import ResultCollector from '../../result_collector';
 
 interface MockCanvas {
-    getContext(): {};
+    getContext(): object;
+    height: number;
     toDataURL: sinon.SinonSpy;
     width: number;
-    height: number;
 }
 
 let canvasMock: MockCanvas;
@@ -33,10 +33,10 @@ describe('Result Collector', () => {
             },
         };
         canvasMock = {
-            getContext(): {} {
+            getContext(): object {
                 return {};
             },
-            toDataURL: sinon.spy(),
+            toDataURL: sinon.spy(() => 'data:image/png;base64,AAAA'),
             width: 0,
             height: 0,
         };
@@ -51,7 +51,6 @@ describe('Result Collector', () => {
     afterEach(() => {
         (document.createElement as SinonSpy).restore();
     });
-
 
     describe('create', () => {
         it('should return a new collector', () => {
@@ -89,9 +88,19 @@ describe('Result Collector', () => {
             const results = collector.getResults();
             expect(results).to.have.length(2);
 
-            results.forEach((result: QuaggaJSCodeResult) => {
-                expect(result).not.to.deep.equal(config.blacklist?.[0]);
-            });
+            expect(results.map((result) => result.codeResult)).to.deep.equal([
+                { code: '423423443', format: 'ean_13' },
+                { code: '3574660239843', format: 'code_128' },
+            ]);
+            expect(results[0].frame).to.equal('data:image/png;base64,AAAA');
+        });
+
+        it('should omit the frame when capture is disabled', () => {
+            config.capture = false;
+            const collector = ResultCollector.create(config);
+            const codeResult = { code: '423423443', format: 'ean_13' };
+            collector.addResult([], imageSize, codeResult);
+            expect(collector.getResults()).to.deep.equal([{ codeResult }]);
         });
 
         it('should add result if no filter is set', () => {

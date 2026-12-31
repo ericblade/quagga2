@@ -1,5 +1,5 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import CodabarReader from '../codabar_reader';
 
 // Element patterns from the Codabar spec: 7 elements (bar, space, ... bar), 1 = wide.

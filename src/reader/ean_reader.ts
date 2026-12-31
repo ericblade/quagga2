@@ -1,5 +1,10 @@
-import BarcodeReader, { BarcodeReaderConfig, BarcodeInfo, BarcodePosition, Barcode } from './barcode_reader';
 import merge from 'lodash/merge';
+import BarcodeReader, {
+    BarcodeReaderConfig,
+    BarcodeInfo,
+    BarcodePosition,
+    Barcode,
+} from './barcode_reader';
 import type { AdjacentLineOptions } from '../../type-definitions/quagga';
 
 // const CODE_L_START = 0;
@@ -35,6 +40,18 @@ const CODE_FREQUENCY = [0, 11, 13, 14, 19, 25, 28, 21, 22, 26];
 // const SINGLE_CODE_ERROR = 0.70;
 const AVG_CODE_ERROR = 0.48;
 
+function calculateFirstDigit(codeFrequency: number): number | null {
+    // console.warn('* calculateFirstDigit', codeFrequency);
+    for (let i = 0; i < CODE_FREQUENCY.length; i++) {
+        if (codeFrequency === CODE_FREQUENCY[i]) {
+            // console.warn('* returning', i);
+            return i;
+        }
+    }
+    // console.warn('* return null');
+    return null;
+}
+
 class EANReader extends BarcodeReader {
     // EAN-8, UPC-A and UPC-E inherit this default.
     static defaultAdjacentLineChecks = 1;
@@ -46,24 +63,28 @@ class EANReader extends BarcodeReader {
     SINGLE_CODE_ERROR = 0.70;
     STOP_PATTERN = [1, 1, 1]; // TODO: does this need to be in the class?
 
-    constructor(config?: BarcodeReaderConfig, supplements?: Array<BarcodeReader>) {
+    constructor(config?: BarcodeReaderConfig, supplements?: BarcodeReader[]) {
         super(merge({ supplements: [] }, config), supplements);
     }
 
-    protected _findPattern(pattern: ReadonlyArray<number>, offset: number, isWhite: boolean, tryHarder: boolean): BarcodePosition | null {
+    protected _findPattern(
+        pattern: readonly number[],
+        offset: number,
+        startsWhite: boolean,
+        tryHarder: boolean,
+    ): BarcodePosition | null {
         const counter = new Array<number>(pattern.length).fill(0);
         const bestMatch: BarcodePosition = {
             error: Number.MAX_VALUE,
             start: 0,
-            end: 0
+            end: 0,
         };
         const epsilon = AVG_CODE_ERROR;
-        // console.warn('* findPattern', pattern, offset, isWhite, tryHarder, epsilon);
+        // console.warn('* findPattern', pattern, offset, startsWhite, tryHarder, epsilon);
         let counterPos = 0;
-        if (!offset) {
-            offset = this._nextSet(this._row);
-        }
-        for (let i = offset; i < this._row.length; i++) {
+        const scanStart = offset || this._nextSet(this._row);
+        let isWhite = startsWhite;
+        for (let i = scanStart; i < this._row.length; i++) {
             // console.warn(`* loop i=${offset} len=${this._row.length} isWhite=${isWhite} counterPos=${counterPos}`);
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos] += 1;
@@ -104,25 +125,22 @@ class EANReader extends BarcodeReader {
         const bestMatch: BarcodeInfo = {
             error: Number.MAX_VALUE,
             code: -1,
-            start: start,
-            end: start
+            start,
+            end: start,
         };
         const epsilon = AVG_CODE_ERROR;
         let isWhite = !this._row[offset];
         let counterPos = 0;
 
-        if (!coderange) {
-            // console.warn('* decodeCode before length');
-            coderange = CODE_PATTERN.length;
-            // console.warn('* decodeCode after length');
-        }
+        // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing -- Zero also selects the full table.
+        const patternCount = coderange || CODE_PATTERN.length;
 
         for (let i = offset; i < this._row.length; i++) {
             if (this._row[i] ^ (isWhite ? 1 : 0)) {
                 counter[counterPos]++;
             } else {
                 if (counterPos === counter.length - 1) {
-                    for (let code = 0; code < coderange; code++) {
+                    for (let code = 0; code < patternCount; code++) {
                         const error = this._matchPattern(counter, CODE_PATTERN[code]);
                         bestMatch.end = i;
                         if (error < bestMatch.error!) {
@@ -136,9 +154,9 @@ class EANReader extends BarcodeReader {
                     }
                     // console.warn('* return bestMatch', JSON.stringify(bestMatch));
                     return bestMatch;
-                } else {
-                    counterPos++;
                 }
+                counterPos++;
+
                 counter[counterPos] = 1;
                 isWhite = !isWhite;
             }
@@ -174,19 +192,11 @@ class EANReader extends BarcodeReader {
         return null;
     }
 
-    private _calculateFirstDigit(codeFrequency: number): number | null {
-        // console.warn('* calculateFirstDigit', codeFrequency);
-        for (let i = 0; i < CODE_FREQUENCY.length; i++) {
-            if (codeFrequency === CODE_FREQUENCY[i]) {
-                // console.warn('* returning', i);
-                return i;
-            }
-        }
-        // console.warn('* return null');
-        return null;
-    }
-
-    protected _decodePayload(inCode: BarcodePosition, result: Array<number>, decodedCodes: Array<BarcodePosition>): BarcodeInfo | null {
+    protected _decodePayload(
+        inCode: BarcodePosition,
+        result: number[],
+        decodedCodes: BarcodePosition[],
+    ): BarcodeInfo | null {
         // console.warn('* decodePayload', inCode, result, decodedCodes);
         let outCode: BarcodeInfo | BarcodePosition | null = { ...inCode };
         let codeFrequency = 0x0;
@@ -208,7 +218,7 @@ class EANReader extends BarcodeReader {
             decodedCodes.push(outCode);
         }
 
-        const firstDigit = this._calculateFirstDigit(codeFrequency);
+        const firstDigit = calculateFirstDigit(codeFrequency);
         // console.warn('* firstDigit=', firstDigit);
         if (firstDigit === null) {
             // console.warn('* return null');
@@ -220,7 +230,7 @@ class EANReader extends BarcodeReader {
         let middlePattern = this._findPattern(MIDDLE_PATTERN, outCode.end, true, false);
         // console.warn('* findPattern=', JSON.stringify(middlePattern));
 
-        if (middlePattern === null || !middlePattern.end) {
+        if (!middlePattern?.end) {
             // console.warn('* return null');
             return null;
         }
@@ -228,7 +238,7 @@ class EANReader extends BarcodeReader {
         decodedCodes.push(middlePattern);
 
         for (let i = 0; i < 6; i++) {
-            middlePattern = this._decodeCode(middlePattern!.end, CODE_G_START);
+            middlePattern = this._decodeCode(middlePattern.end, CODE_G_START);
             // console.warn('* decodeCode=', JSON.stringify(middlePattern));
 
             if (!middlePattern) {
@@ -267,7 +277,9 @@ class EANReader extends BarcodeReader {
         return endInfo !== null ? this._verifyTrailingWhitespace(endInfo) : null;
     }
 
-    protected _checksum(result: Array<number>): boolean {
+    // UPC-E overrides this method and calls super._checksum() on the expanded UPC-A digits.
+    // eslint-disable-next-line class-methods-use-this
+    protected _checksum(result: number[]): boolean {
         // console.warn('* _checksum', result);
         let sum = 0;
 
@@ -298,7 +310,7 @@ class EANReader extends BarcodeReader {
         for (let i = 0; i < this.supplements.length; i++) {
             // console.warn('* extensions loop', i, this.supplements[i], this.supplements[i]._decode);
             try {
-                let result = this.supplements[i].decode(this._row, startInfo.end);
+                const result = this.supplements[i].decode(this._row, startInfo.end);
                 // console.warn('* decode result=', result);
                 if (result !== null) {
                     return {
@@ -319,13 +331,13 @@ class EANReader extends BarcodeReader {
         return null;
     }
 
-    public decode(row?: Array<number>, start?: BarcodePosition | number): Barcode | null {
+    public decode(): Barcode | null {
         // console.warn('* decode', row);
         // console.warn('* decode', start);
         const result = new Array<number>();
         const decodedCodes = new Array<BarcodeInfo | BarcodePosition>();
-        let resultInfo: Barcode | {} = {};
-        let startInfo = this._findStart();
+        let resultInfo: Pick<Barcode, 'code' | 'supplement'> | undefined;
+        const startInfo = this._findStart();
 
         if (!startInfo) {
             return null;
@@ -333,7 +345,7 @@ class EANReader extends BarcodeReader {
 
         let code: BarcodePosition | BarcodeInfo | null = {
             start: startInfo.start,
-            end: startInfo.end
+            end: startInfo.end,
         };
         decodedCodes.push(code);
 
@@ -371,7 +383,7 @@ class EANReader extends BarcodeReader {
             const lastCode = supplement.decodedCodes[supplement.decodedCodes.length - 1] as BarcodeInfo;
             const endInfo = {
                 start: lastCode.start + (((lastCode.end - lastCode.start) / 2) | 0),
-                end: lastCode.end
+                end: lastCode.end,
             };
 
             if (!this._verifyTrailingWhitespace(endInfo)) {
@@ -380,7 +392,7 @@ class EANReader extends BarcodeReader {
 
             resultInfo = {
                 supplement,
-                code: result.join('') + supplement.code
+                code: result.join('') + supplement.code,
             };
         }
 

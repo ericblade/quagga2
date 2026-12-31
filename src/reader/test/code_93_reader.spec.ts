@@ -1,5 +1,5 @@
-import { describe, it } from 'mocha';
 import { expect } from 'chai';
+import { describe, it } from 'mocha';
 import Code93Reader from '../code_93_reader';
 
 const MODULE = 3;
@@ -82,7 +82,7 @@ describe('Code 93 Reader', () => {
                 expect(result).not.to.be.null;
                 expect(result!.code).to.equal(code);
                 expect(result!.code.length).to.equal(code.length);
-                expect(JSON.parse(JSON.stringify(result)).code).to.equal(code);
+                expect(JSON.parse(JSON.stringify(result))).to.have.property('code', code);
             });
         });
     });

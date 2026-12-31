@@ -1,4 +1,6 @@
-interface Point { x: number; y: number }
+interface Point {
+    x: number; y: number
+}
 
 // Clip along the line so a rotated scan keeps its angle. Bresenham excludes
 // the far endpoint, so a full row or column can end at width or height.

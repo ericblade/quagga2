@@ -1,14 +1,28 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
+import { XYSize, Point } from '../../../type-definitions/quagga.d';
 import { createError, ErrorCode } from '../../quagga/Exception';
 import ImageLoader from '../image_loader';
-import { XYSize, Point } from '../../../type-definitions/quagga.d';
-import { InputStreamFactory, InputStream, EventHandlerList } from './input_stream.d';
+import type {
+    InputStreamFactory,
+    InputStream,
+    EventHandlerList,
+    ImageFrame,
+    InputStreamConfig,
+    StreamEventArgs,
+} from './input_stream.d';
+
+function scaledDimensions(width: number, height: number, size?: number): [number, number] {
+    if (!size) {
+        return [width, height];
+    }
+    return width / height > 1
+        ? [size, Math.floor((height / width) * size)]
+        : [Math.floor((width / height) * size), size];
+}
 
 const inputStreamFactory: InputStreamFactory = {
     createVideoStream(video): InputStream {
         console.debug('**** InputStreamBrowser createVideoStream');
-        let _config: { halfSample?: boolean; size: number; type: string } | null = null;
+        let _config: InputStreamConfig | null = null;
         const _eventNames = ['canrecord', 'ended'];
         const _eventHandlers: EventHandlerList = {};
         let _calculatedWidth: number;
@@ -20,10 +34,7 @@ const inputStreamFactory: InputStreamFactory = {
             const width = video.videoWidth;
             const height = video.videoHeight;
 
-            // eslint-disable-next-line no-nested-ternary
-            _calculatedWidth = _config?.size ? width / height > 1 ? _config.size : Math.floor((width / height) * _config.size) : width;
-            // eslint-disable-next-line no-nested-ternary
-            _calculatedHeight = _config?.size ? width / height > 1 ? Math.floor((height / width) * _config.size) : _config.size : height;
+            [_calculatedWidth, _calculatedHeight] = scaledDimensions(width, height, _config?.size);
 
             _canvasSize.x = _calculatedWidth;
             _canvasSize.y = _calculatedHeight;
@@ -53,10 +64,8 @@ const inputStreamFactory: InputStreamFactory = {
                 _calculatedHeight = height;
             },
 
-            setInputStream(config) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+            setInputStream(config: InputStreamConfig) {
                 _config = config;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                 this.setAttribute('src', (typeof config.src !== 'undefined') ? config.src : '');
                 return Promise.resolve();
             },
@@ -116,9 +125,8 @@ const inputStreamFactory: InputStreamFactory = {
                 });
             },
 
-            trigger(eventName, args) {
+            trigger(eventName, args = []) {
                 let j;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
                 const handlers = _eventHandlers[eventName];
 
                 if (eventName === 'canrecord') {
@@ -168,14 +176,14 @@ const inputStreamFactory: InputStreamFactory = {
     },
     createImageStream(): InputStream {
         // console.warn('**** InputStreamBrowser createImageStream');
-        let _config: { halfSample?: boolean; size: number; sequence: any } | null = null;
+        let _config: InputStreamConfig | null = null;
 
         let width = 0;
         let height = 0;
         let frameIdx = 0;
         let paused = true;
         let loaded = false;
-        let imgArray: any[] | null = null;
+        let imgArray: ImageFrame[] | null = null;
         let size = 0;
         const offset = 1;
         let baseUrl: string | null = null;
@@ -192,19 +200,20 @@ const inputStreamFactory: InputStreamFactory = {
             return new Promise((resolve, reject) => {
                 try {
                     if (!baseUrl) {
-                        reject(createError(ErrorCode.MISSING_IMAGE_SOURCE, 'Image source (src) is required in stream configuration'));
+                        reject(createError(
+                            ErrorCode.MISSING_IMAGE_SOURCE,
+                            'Image source (src) is required in stream configuration',
+                        ));
                         return;
                     }
-                    ImageLoader.load(baseUrl, (imgs: Array<{ tags: any; img: HTMLImageElement}>) => {
+                    ImageLoader.load(baseUrl, (imgs: ImageFrame[]) => {
                         try {
-                            if (!imgs || imgs.length === 0 || !imgs[0] || !imgs[0].img) {
+                            if (!imgs || imgs.length === 0 || !imgs[0]?.img) {
                                 reject(createError(ErrorCode.IMAGE_LOAD_FAILED, 'Image load failed'));
                                 return;
                             }
                             imgArray = imgs;
-                            // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-                            if (imgs[0].tags && imgs[0].tags.orientation) {
-                                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+                            if (imgs[0].tags?.orientation) {
                                 switch (imgs[0].tags.orientation) {
                                     case 6:
                                     case 8:
@@ -219,10 +228,9 @@ const inputStreamFactory: InputStreamFactory = {
                                 width = imgs[0].img.width;
                                 height = imgs[0].img.height;
                             }
-                            // eslint-disable-next-line no-nested-ternary
-                            calculatedWidth = _config?.size ? width / height > 1 ? _config.size : Math.floor((width / height) * _config.size) : width;
-                            // eslint-disable-next-line no-nested-ternary
-                            calculatedHeight = _config?.size ? width / height > 1 ? Math.floor((height / width) * _config.size) : _config.size : height;
+
+                            [calculatedWidth, calculatedHeight] = scaledDimensions(width, height, _config?.size);
+
                             _canvasSize.x = calculatedWidth;
                             _canvasSize.y = calculatedHeight;
                             loaded = true;
@@ -242,14 +250,14 @@ const inputStreamFactory: InputStreamFactory = {
             });
         }
 
-        function publishEvent(eventName: string, args: Array<any>): void {
+        function publishEvent(eventName: string, args: StreamEventArgs = []): void {
             let j;
             const handlers = _eventHandlers[eventName];
 
             if (handlers && handlers.length > 0) {
                 for (j = 0; j < handlers.length; j++) {
                     // eslint-disable-next-line @typescript-eslint/no-use-before-define
-                    handlers[j].apply(inputStream, args as any); // TODO: typescript complains that any[] is not valid for a second arg for apply?!
+                    handlers[j].apply(inputStream, args);
                 }
             }
         }
@@ -287,19 +295,9 @@ const inputStreamFactory: InputStreamFactory = {
             },
 
             setInputStream(stream) {
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                 _config = stream;
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-                if (stream.sequence === false) {
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                    baseUrl = stream.src;
-                    size = 1;
-                } else {
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                    baseUrl = stream.src;
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment,@typescript-eslint/no-unsafe-member-access
-                    size = stream.length;
-                }
+                baseUrl = stream.src ?? null;
+                size = stream.sequence === false ? 1 : stream.length ?? 1;
                 return loadImages();
             },
 
@@ -367,7 +365,6 @@ const inputStreamFactory: InputStreamFactory = {
                     return null;
                 }
                 if (!paused) {
-                    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
                     frame = imgArray?.[frameIdx];
                     if (frameIdx < (size - 1)) {
                         frameIdx++;
@@ -378,7 +375,6 @@ const inputStreamFactory: InputStreamFactory = {
                         }, 0);
                     }
                 }
-                // eslint-disable-next-line @typescript-eslint/no-unsafe-return
                 return frame;
             },
         };

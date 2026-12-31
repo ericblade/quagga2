@@ -11,7 +11,11 @@ function findOrCreateCanvas(selector: string, className: string) {
     return canvas;
 }
 
-function getCanvasAndContext(selector: string, className: string, options: { willReadFrequently: boolean; debug?: any }) {
+function getCanvasAndContext(
+    selector: string,
+    className: string,
+    options: Pick<InitCanvasesOptions, 'debug' | 'willReadFrequently'>,
+) {
     const canvas = findOrCreateCanvas(selector, className);
     if (typeof ENV !== 'undefined' && ENV.development && options.debug?.showImageDetails) {
         console.debug('* initCanvas getCanvasAndContext');
@@ -21,12 +25,15 @@ function getCanvasAndContext(selector: string, className: string, options: { wil
 }
 
 interface InitCanvasesOptions {
-    willReadFrequently: boolean;
     createOverlay: boolean;
-    debug?: any;
+    debug?: { showImageDetails?: boolean };
+    willReadFrequently: boolean;
 }
 
-function initCanvases(canvasSize: XYSize, { willReadFrequently, createOverlay, debug }: InitCanvasesOptions): CanvasContainer | null {
+function initCanvases(
+    canvasSize: XYSize,
+    { willReadFrequently, createOverlay, debug }: InitCanvasesOptions,
+): CanvasContainer | null {
     if (typeof document !== 'undefined') {
         const image = getCanvasAndContext('canvas.imgBuffer', 'imgBuffer', { willReadFrequently, debug });
         image.canvas.width = canvasSize.x;
@@ -38,7 +45,10 @@ function initCanvases(canvasSize: XYSize, { willReadFrequently, createOverlay, d
             context: null,
         };
         if (createOverlay) {
-            const overlayResult = getCanvasAndContext('canvas.drawingBuffer', 'drawingBuffer', { willReadFrequently, debug });
+            const overlayResult = getCanvasAndContext('canvas.drawingBuffer', 'drawingBuffer', {
+                willReadFrequently,
+                debug,
+            });
             overlayResult.canvas.width = canvasSize.x;
             overlayResult.canvas.height = canvasSize.y;
             overlay = overlayResult;
@@ -61,7 +71,7 @@ function initCanvases(canvasSize: XYSize, { willReadFrequently, createOverlay, d
 export default function initCanvas(context: QuaggaContext): CanvasContainer | null {
     const viewport = getViewPort(context?.config?.inputStream?.target);
     const type = context?.config?.inputStream?.type;
-    if (!type) return null;
+    if (!type || !context.inputStream) return null;
 
     // Default to true for backwards compatibility
     const createOverlay = context?.config?.canvas?.createOverlay !== false;
@@ -71,15 +81,15 @@ export default function initCanvas(context: QuaggaContext): CanvasContainer | nu
         {
             willReadFrequently: !!context?.config?.inputStream?.willReadFrequently,
             createOverlay,
-            debug: context?.config?.locator?.debug
-        }
+            debug: context?.config?.locator?.debug,
+        },
     );
     if (!container) return { dom: { image: null, overlay: null }, ctx: { image: null, overlay: null } };
 
     const { dom } = container;
     if (typeof document !== 'undefined') {
         if (viewport) {
-            if (type === 'ImageStream' && !viewport.contains(dom.image)) {
+            if (type === 'ImageStream' && dom.image && !viewport.contains(dom.image)) {
                 viewport.appendChild(dom.image);
             }
             if (dom.overlay && !viewport.contains(dom.overlay)) {

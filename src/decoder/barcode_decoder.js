@@ -1,5 +1,3 @@
-/* eslint-disable import/no-cycle */
-
 /**
  * Barcode Decoder Module
  *
@@ -29,11 +27,10 @@
  *   config.decoder.readers = ['my_reader', 'ean_reader']; // my_reader tried first
  */
 
-import { createError, ErrorCode } from '../quagga/Exception';
 import ImageDebug from '../common/image_debug';
-import { BarcodeDirection } from '../reader/barcode_reader';
-import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
+import { createError, ErrorCode } from '../quagga/Exception';
 import TwoOfFiveReader from '../reader/2of5_reader';
+import { BarcodeDirection } from '../reader/barcode_reader';
 import CodabarReader from '../reader/codabar_reader';
 import Code128Reader from '../reader/code_128_reader';
 import Code32Reader from '../reader/code_32_reader';
@@ -48,10 +45,11 @@ import I2of5Reader from '../reader/i2of5_reader';
 import PharmacodeReader from '../reader/pharmacode_reader';
 import UPCEReader from '../reader/upc_e_reader';
 import UPCReader from '../reader/upc_reader';
-import clipScanline from './clip_scanline';
+import validateAdjacentLineSettings, { confirmAdjacentLines } from './adjacent_line_validation';
 import Bresenham from './bresenham';
-import { resolveScanlineProcessors } from './scanline_processors';
+import clipScanline from './clip_scanline';
 import resolveScanlineExtensions from './scanline_extensions';
+import { resolveScanlineProcessors } from './scanline_processors';
 
 const READERS = {
     code_128_reader: Code128Reader,
@@ -76,6 +74,8 @@ function validateReaders(readers) {
     readers.forEach((reader) => {
         const names = typeof reader === 'string'
             ? [reader]
+            // Match reader initialization, which skips all falsy supplement settings.
+            // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
             : [reader?.format, ...(reader?.config?.supplements || [])];
         names.forEach((name) => {
             if (!Object.prototype.hasOwnProperty.call(READERS, name)) {
@@ -119,10 +119,6 @@ export default {
             },
         };
         let _barcodeReaders = [];
-
-        initCanvas();
-        initReaders(config.readers);
-        initConfig();
 
         function initCanvas() {
             if (typeof ENV !== 'undefined' && ENV.development && typeof document !== 'undefined') {
@@ -198,7 +194,11 @@ export default {
             });
             if (typeof ENV !== 'undefined' && ENV.development && config.debug?.printReaderInfo) {
                 console.log(`Registered Readers: ${nextReaders
-                    .map(({ reader, requiredMatches }) => JSON.stringify({ format: reader.FORMAT, config: reader.config, requiredMatches }))
+                    .map(({ reader, requiredMatches }) => JSON.stringify({
+                        format: reader.FORMAT,
+                        config: reader.config,
+                        requiredMatches,
+                    }))
                     .join(', ')}`);
             }
             // Keep the current readers until every replacement has initialized.
@@ -224,6 +224,14 @@ export default {
                     }
                 }
             }
+        }
+
+        initCanvas();
+        initReaders(config.readers);
+        initConfig();
+
+        function sampleLine(line) {
+            return Bresenham.getBarcodeLine(inputImageWrapper, line[0], line[1]);
         }
 
         function getLine(box) {
@@ -259,8 +267,14 @@ export default {
                 }
                 return reader.decodePattern(scanlineProcessor(samples).line);
             };
-            return confirmAdjacentLines(line, inputImageWrapper.size, result, requiredMatches,
-                decodeNeighbor, reader.constructor.adjacentLineOptions);
+            return confirmAdjacentLines(
+                line,
+                inputImageWrapper.size,
+                result,
+                requiredMatches,
+                decodeNeighbor,
+                reader.constructor.adjacentLineOptions,
+            );
         }
 
         /**
@@ -355,12 +369,14 @@ export default {
          * Decodes from a full image using readers that support image-based decoding.
          * Readers are tried in order (as specified in config.readers).
          * @param {Object} imageWrapper The image to decode
-         * @returns {Promise<Partial<import('../../type-definitions/quagga').QuaggaJSResultObject> | null>}
+         * @returns {Promise<import('../QuaggaContext').ScanResult | null>}
          */
         async function decodeFromImage(imageWrapper) {
             const barcodes = [];
             for (const { reader } of _barcodeReaders) {
-                /** @type {import('../../type-definitions/quagga').QuaggaJSResultObject | null} */
+                // Preserve reader order and stop at the first hit in single mode.
+                /** @type {import('../QuaggaContext').ScanResult | null} */
+                // eslint-disable-next-line no-await-in-loop
                 const result = await reader.decodeImage?.(imageWrapper);
                 if (result) {
                     if (!config.multiple) return result;
@@ -410,10 +426,6 @@ export default {
         const processors = resolveScanlineProcessors(config.scanlineProcessors);
         const extensions = resolveScanlineExtensions(config.scanlineExtensions);
 
-        function sampleLine(line) {
-            return Bresenham.getBarcodeLine(inputImageWrapper, line[0], line[1]);
-        }
-
         // A complete miss visits every line in order. Cache only on retries so
         // first-pass hits cost nothing extra. Readers may reverse the binary row.
         function cachedSampler(samples) {
@@ -433,7 +445,12 @@ export default {
                 const samples = [];
                 for (let i = 0; i < processors.length; i++) {
                     const sample = i === 0 || processors.length === 2 ? sampleLine : cachedSampler(samples);
-                    const result = decode({ processor: processors[i], sample, extension, slices });
+                    const result = decode({
+                        processor: processors[i],
+                        sample,
+                        extension,
+                        slices,
+                    });
                     if (result) {
                         return result;
                     }

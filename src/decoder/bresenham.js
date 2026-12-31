@@ -17,12 +17,10 @@ export function getScanAxis(x0, y0, x1, y1) {
  * @returns {{line: number[], min: number, max: number}}
  */
 Bresenham.getBarcodeLine = function (imageWrapper, p1, p2) {
-    /* eslint-disable no-bitwise */
     let x0 = p1.x | 0;
     let y0 = p1.y | 0;
     let x1 = p2.x | 0;
     let y1 = p2.y | 0;
-    /* eslint-disable no-bitwise */
     const steep = getScanAxis(x0, y0, x1, y1) === 'y';
     let error;
     let y;
