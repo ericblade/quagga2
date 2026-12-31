@@ -133,3 +133,59 @@ describe('Quagga pause/start (browser)', function () {
         });
     });
 });
+
+describe('Live processor errors with a simulated camera', function liveProcessorErrors() {
+    this.timeout(15000);
+    it('can pause on a processor error and resume without reopening the camera', async () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const failure = new Error('processor failed');
+        const detected = sinon.spy();
+        let failing = true;
+        let attempts = 0;
+        const log = sinon.stub(console, 'error');
+        const reported = new Promise<void>((resolve) => {
+            log.callsFake(() => resolve());
+        });
+        let onProcessed!: () => void;
+        const processed = new Promise<void>((resolve) => {
+            onProcessed = resolve;
+        });
+        try {
+            await Quagga.init({
+                inputStream: { type: 'LiveStream', target: container, constraints: { width: 320, height: 240 } },
+                locate: false,
+                liveErrorAction: 'pause',
+                decoder: {
+                    readers: ['ean_reader'],
+                    scanlineProcessors: [(samples: { line: number[] }) => {
+                        attempts++;
+                        if (failing) throw failure;
+                        return { line: samples.line.fill(0) };
+                    }],
+                },
+            });
+            Quagga.onDetected(detected);
+            const track = CameraAccess.getActiveTrack();
+            await Quagga.start();
+            await reported;
+            expect(attempts).to.equal(1);
+            expect(log.calledOnce).to.equal(true);
+            expect(log.firstCall.args[1]).to.equal(failure);
+            expect(track?.readyState).to.equal('live');
+            failing = false;
+            Quagga.onProcessed(onProcessed);
+            await Quagga.start();
+            await processed;
+            expect(attempts).to.be.greaterThan(1);
+            expect(CameraAccess.getActiveTrack()).to.equal(track);
+            expect(detected.called).to.equal(false);
+        } finally {
+            log.restore();
+            Quagga.offProcessed(onProcessed);
+            Quagga.offDetected(detected);
+            await Quagga.stop();
+            container.remove();
+        }
+    });
+});
