@@ -215,23 +215,30 @@ class I2of5Reader extends BarcodeReader {
         decodedCodes: (BarcodeInfo | BarcodePosition)[],
     ): BarcodeInfo[] | null {
         let pos = 0;
+        // Circular scans decode one pair per call. Continue after the last pair or the start guard.
+        let offset = decodedCodes[decodedCodes.length - 1]?.end ?? 0;
         const counterLength = counters.length;
         const counterPair = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]];
         let codes: BarcodeInfo[] | null = null;
 
         while (pos < counterLength) {
+            const start = offset;
             // Each digit is all bars or all spaces. The matcher scales each group
             // independently, so keep the relative widths within each group intact.
             for (let i = 0; i < 5; i++) {
                 counterPair[0][i] = counters[pos];
                 counterPair[1][i] = counters[pos + 1];
+                offset += counters[pos] + counters[pos + 1];
                 pos += 2;
             }
             codes = this._decodePair(counterPair);
             if (!codes) {
                 return null;
             }
+            // The bars and spaces encode two digits over the same ten runs.
             for (let i = 0; i < codes.length; i++) {
+                codes[i].start = start;
+                codes[i].end = offset;
                 result.push(`${codes[i].code}`);
                 decodedCodes.push(codes[i]);
             }

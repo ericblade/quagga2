@@ -22,6 +22,7 @@ import '../../src/quagga/test/quagga.spec.ts';
 // Tests for drawScannerArea method
 import '../../src/quagga/test/drawScannerArea.spec.ts';
 import '../../src/common/test/image_wrapper.spec.ts';
+import '../../src/reader/test/2of5_positions.spec.ts';
 import '../../src/reader/test/codabar_reader.spec.ts';
 import '../../src/reader/test/code_128_reader.spec.ts';
 import '../../src/reader/test/code_32_reader.spec.ts';
