@@ -80,6 +80,7 @@ This file controls which packages `npm-check-updates` can upgrade:
 
 4. **Test thoroughly:**
    ```bash
+   npm run lint
    npm run build-and-test
    ```
 
@@ -96,6 +97,7 @@ This file controls which packages `npm-check-updates` can upgrade:
    - Update `DEPENDENCIES.md` if upgrading previously-pinned packages
 
 3. **Test extensively:**
+   - Run `npm run lint`
    - Run full test suite: `npm run build-and-test`
    - Test example files in browser: `docs/examples/live_w_locator.html`
    - Check Cypress tests: `npm run cypress:run`
@@ -316,10 +318,13 @@ npm audit fix  # Use cautiously, may break things
 
 ### Before Pushing
 
+Run lint alongside the full test suite. Both `npm test` and `npm run build-and-test`
+skip lint, so run it separately. Report any failed or skipped checks.
+
 ```bash
 npm run check-types  # TypeScript compilation
 npm run lint         # ESLint checks
-npm run build-and-test         # Run tests
+npm run build-and-test  # Build and run npm test
 ```
 
 ## Publishing Checklist
@@ -328,7 +333,7 @@ When preparing a release:
 
 1. **Update version** in `package.json`
 2. **Update `DEPENDENCIES.md`** - Verify "Last updated" date
-3. **Run full test suite** - `npm run build-and-test`
+3. **Run lint and the full test suite** - `npm run lint` and `npm run build-and-test`
 4. **Check bundle sizes** - Compare `dist/` file sizes to previous version
 5. **Test examples** - Manually verify example HTML files work
 6. **Build all targets**:

@@ -24,11 +24,16 @@ npm run build
 
 #### Running tests
 
-There are several tests included in Quagga2, in the test/ folder.  Please make sure before you
-send in any pull requests, that you have run ```npm test``` against the existing tests, as well as
-implemented any tests that may be needed to test your new code.  If you're not sure how to properly 
-unit test your new code, then go ahead and make that pull request, and we'll try to help you before
-merging.
+Before opening a pull request, please run both checks from the repository root.
+
+```bash
+npm run lint
+npm test
+```
+
+`npm test` runs the browser and Node.js suites. Lint runs separately, and lint errors
+fail CI. Please add tests for your changes. If you're unsure how to test something,
+open the pull request and ask for help.
 
 #### Working on a changed copy of Quagga2 from another repository (ie, developing an external plugin)
 

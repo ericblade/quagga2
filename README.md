@@ -932,7 +932,8 @@ Coverage reports are generated in the coverage/ folder.
 
 ```console
 > npm install
-> npm run test
+> npm run lint
+> npm test
 ```
 
 Using Docker:
