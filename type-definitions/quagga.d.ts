@@ -508,9 +508,9 @@ export interface QuaggaJSStatic {
      */
     start(): Promise<void> | void;
 
-    /** Initialize and start scanning. Resolves on startup, before any asynchronous decode finishes. */
+    /** Resolves when live scanning starts or the single-frame update finishes. */
     start(config: QuaggaJSConfigObject, callback?: undefined): Promise<void>;
-    /** Report startup through the callback. */
+    /** Reports startup or single-frame completion, including decoding errors. */
     start(config: QuaggaJSConfigObject, callback: InitCallback): void;
     start(config: QuaggaJSConfigObject, callback?: InitCallback): Promise<void> | void;
 
@@ -946,6 +946,13 @@ export interface QuaggaJSConfigObject {
      * time can limit the actual rate. Does not affect decodeSingle().
      */
     frequency?: number;
+
+    /**
+     * What to do when a live frame throws or rejects. Pause keeps the camera open.
+     * Stop releases it. A frame without a barcode is a normal scan.
+     * @default 'continue'
+     */
+    liveErrorAction?: 'continue' | 'pause' | 'stop';
 
     /**
      * Canvas configuration options for controlling overlay and debug canvases.

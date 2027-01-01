@@ -89,34 +89,37 @@ const QuaggaJSStaticInterface = {
         return promise;
     },
     start(config, callback) {
-        // If config is provided, call init() then start()
         if (config) {
-            let cb = callback;
-            let promise;
-            if (!cb) {
-                promise = new Promise((resolve, reject) => {
-                    cb = (err) => {
-                        if (err) {
-                            reject(err);
-                        } else {
-                            resolve();
-                        }
-                    };
+            /**
+             * @param {() => void} success
+             * @param {(err: unknown) => void} failure
+             */
+            const startAfterInit = (success, failure) => {
+                this.init(config, (err) => {
+                    if (err) {
+                        failure(err);
+                        return;
+                    }
+                    let frame;
+                    try {
+                        frame = instance.start();
+                    } catch (startErr) {
+                        failure(startErr);
+                        return;
+                    }
+                    // Live startup completes immediately. A single frame can finish asynchronously.
+                    if (frame) {
+                        frame.then(success, failure);
+                    } else {
+                        success();
+                    }
                 });
+            };
+            if (callback) {
+                startAfterInit(callback, callback);
+                return undefined;
             }
-            this.init(config, (err) => {
-                if (err) {
-                    cb(err);
-                    return;
-                }
-                try {
-                    instance.start();
-                    cb();
-                } catch (startErr) {
-                    cb(startErr);
-                }
-            });
-            return promise;
+            return new Promise(startAfterInit);
         }
         // If init() hasn't been completed, throw an error
         if (!_context.framegrabber) {
@@ -129,7 +132,7 @@ const QuaggaJSStaticInterface = {
         return instance.stop();
     },
     pause() {
-        _context.stopped = true;
+        instance.pause();
     },
     onDetected(callback) {
         if (!callback || (typeof callback !== 'function' && (typeof callback !== 'object' || !callback.callback))) {
@@ -215,8 +218,15 @@ const QuaggaJSStaticInterface = {
                     // Sync the decodeSingle instance's canvas to the global _context so Quagga.canvas works
                     _context.canvasContainer = quaggaInstance.context.canvasContainer;
 
+                    // Deliver the result or original decode error without waiting for cleanup.
+                    const cleanup = () => {
+                        quaggaInstance.stop().catch((error) => {
+                            console.warn('Quagga.decodeSingle cleanup failed', error);
+                        });
+                    };
+
                     const onProcessed = (result) => {
-                        quaggaInstance.stop();
+                        cleanup();
                         if (resultCallback) {
                             resultCallback.call(null, result);
                         }
@@ -225,7 +235,7 @@ const QuaggaJSStaticInterface = {
                     Events.once('processed', onProcessed, true);
                     quaggaInstance.start()?.catch((error) => {
                         Events.unsubscribe('processed', onProcessed);
-                        quaggaInstance.stop();
+                        cleanup();
                         reject(error);
                     });
                 }, null, quaggaInstance);

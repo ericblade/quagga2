@@ -285,6 +285,7 @@ export default class Quagga {
     }
 
     async locateAndDecode(): Promise<void> {
+        const run = this.liveFrame;
         const { config, decoder, inputImageWrapper } = this.context;
         if (!decoder || !inputImageWrapper) return;
         const groups: LocatorPatch[][] | undefined = config?.locate && config.locator?.refineOnMiss ? [] : undefined;
@@ -292,12 +293,14 @@ export default class Quagga {
         let result: ScanResult | null = null;
         if (boxes) {
             result = await this.decodeBoxes(boxes, groups);
+            if (run !== this.liveFrame) return;
             result.boxes = boxes;
         }
 
         const multiple = config?.decoder?.multiple === true;
         if (multiple || !result || !this.hasCodeResult(result)) {
             const imageResult = await decoder.decodeFromImage(inputImageWrapper);
+            if (run !== this.liveFrame) return;
             if (multiple && result?.barcodes && imageResult?.barcodes) {
                 result.barcodes.push(...imageResult.barcodes);
             } else if (imageResult) {
@@ -324,29 +327,86 @@ export default class Quagga {
         return grabbed || !onUIThread ? this.locateAndDecode() : undefined;
     };
 
+    // The callback identifies the run. A restart invalidates results, but the
+    // old reader still owns the shared pixels until its update settles.
+    private liveFrame?: FrameRequestCallback;
+    private frameRequest?: number;
+    private decoding = false;
+
+    pause(): void {
+        this.context.stopped = true;
+        this.liveFrame = undefined;
+        if (this.frameRequest !== undefined) {
+            window.cancelAnimationFrame?.(this.frameRequest);
+            this.frameRequest = undefined;
+        }
+    }
+
+    private handleLiveError(error: unknown): void {
+        console.error('Quagga live frame failed', error);
+        const action = this.context.config?.liveErrorAction;
+        if (action === 'pause') {
+            this.pause();
+        } else if (action === 'stop') {
+            this.stop().catch((stopError: unknown) => {
+                console.error('Quagga could not stop after a live frame failed', stopError);
+            });
+        }
+    }
+
     startContinuousUpdate(): void {
-        let next: number | null = null;
-        // frequency specifies a maximum rate, not an absolute. If the system cannot
-        // achieve the requested frequency, scans will occur as fast as possible.
+        this.pause();
+        this.context.stopped = false;
         // A zero or omitted frequency selects the default 60 scans per second.
         const frequency = this.context.config?.frequency;
         const delay = frequency ? 1000 / frequency : 1000 / 60;
+        let next = 0;
+        let failed = false;
 
-        this.context.stopped = false;
-        const { context } = this;
-
-        const newFrame = (timestamp: number) => {
-            next = next || timestamp;
-            if (!context.stopped) {
-                if (timestamp >= next) {
-                    next += delay;
-                    this.update();
-                }
-                window.requestAnimationFrame(newFrame);
+        const finish = () => {
+            this.decoding = false;
+            // A pause followed by a restart may have installed a new callback.
+            if (this.liveFrame) {
+                this.frameRequest = window.requestAnimationFrame(this.liveFrame);
             }
         };
 
-        newFrame(performance.now());
+        const newFrame = (timestamp: number) => {
+            if (this.liveFrame !== newFrame) return;
+            this.frameRequest = undefined;
+            // A 60 Hz display can report 16.6 or 16.7 ms between rounded timestamps.
+            if (timestamp + 0.1 < next) {
+                this.frameRequest = window.requestAnimationFrame(newFrame);
+                return;
+            }
+            // Discard missed scans. A slightly early frame must not accumulate a timing advantage.
+            next = Math.max(timestamp, next) + delay;
+            this.decoding = true;
+            const success = () => {
+                failed = false;
+                finish();
+            };
+            const failure = (error: unknown) => {
+                if (this.liveFrame === newFrame && !failed) {
+                    this.handleLiveError(error);
+                    failed = true;
+                }
+                finish();
+            };
+            try {
+                const update = this.update();
+                if (update) {
+                    update.then(success, failure);
+                } else {
+                    success();
+                }
+            } catch (error) {
+                failure(error);
+            }
+        };
+
+        this.liveFrame = newFrame;
+        if (!this.decoding) newFrame(performance.now());
     }
 
     start(): Promise<void> | void {
@@ -358,7 +418,7 @@ export default class Quagga {
     }
 
     async stop(): Promise<void> {
-        this.context.stopped = true;
+        this.pause();
         // Set initAborted flag if stop() is called while init() is still in progress
         // (i.e., before framegrabber is initialized). This prevents the canRecord
         // callback from continuing after stop() was called.
@@ -367,8 +427,9 @@ export default class Quagga {
         }
         QWorkers.adjustWorkerPool(0);
         if (this.context.config?.inputStream && this.context.config.inputStream.type === 'LiveStream') {
+            const { inputStream } = this.context;
             await CameraAccess.release();
-            this.context.inputStream?.clearEventHandlers();
+            inputStream?.clearEventHandlers();
         }
     }
 

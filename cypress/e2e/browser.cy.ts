@@ -12,3 +12,4 @@ import '../../src/input/test/browser/frame_grabber_halfsample.spec.ts';
 import '../../src/quagga/test/browser/init_target.spec.ts';
 import '../../src/quagga/test/browser/pause_start.spec.ts';
 import '../../src/quagga/test/browser/initCanvas.spec.ts';
+import '../../src/quagga/test/browser/live_scheduling.spec.ts';

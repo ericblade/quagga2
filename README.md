@@ -533,11 +533,14 @@ high-level properties:
   locate: true,
   inputStream: {...},
   frequency: 10,
+  liveErrorAction: 'continue',
   decoder:{...},
   locator: {...},
   debug: false,
 }
 ```
+
+Use [`liveErrorAction`](docs/reference/configuration.md#liveerroraction) to pause or stop on a live frame error. By default, scanning continues.
 
 ### locate
 
