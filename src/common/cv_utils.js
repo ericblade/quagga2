@@ -547,7 +547,6 @@ export function loadImageArray(src, callback, canvas = document?.createElement('
         const ctx = canvas.getContext('2d');
         ctx.drawImage(this, 0, 0);
         const array = new Uint8Array(this.width * this.height);
-        ctx.drawImage(this, 0, 0);
         const { data } = ctx.getImageData(0, 0, this.width, this.height);
         computeGray(data, array);
         this.callback(array, {
