@@ -527,13 +527,7 @@ export interface QuaggaJSStatic {
      */
     pause(): void;
 
-    /**
-     * This method registers a callback(data) function that is
-     * called for each frame after the processing is done. The data object
-     * contains detailed information about the success/failure of the operation.
-     * The output varies, depending whether the detection and/or decoding were
-     * successful or not.
-     */
+    /** Called for each processed frame, including frames with no match. */
     onProcessed(callback: QuaggaJSResultCallbackFunction): void;
 
     /**
@@ -541,34 +535,24 @@ export interface QuaggaJSStatic {
      */
     offProcessed(callback?: QuaggaJSResultCallbackFunction): void;
 
-    /**
-     * Registers a callback(data) function which is triggered whenever a
-     * barcode- pattern has been located and decoded successfully. The passed
-     * data object contains information about the decoding process including the
-     * detected code which can be obtained by calling data.codeResult.code.
-     */
-    onDetected(callback: QuaggaJSResultCallbackFunction): void;
+    /** At least one barcode was decoded. Other boxes in the same array can be misses. */
+    onDetected(callback: QuaggaJSResultCallbackFunction<QuaggaJSDetectedResult>): void;
 
     /**
      * Removes a callback that was previously registered with @see onDetected
      */
-    offDetected(callback?: QuaggaJSResultCallbackFunction): void;
+    offDetected(callback?: QuaggaJSResultCallbackFunction<QuaggaJSDetectedResult>): void;
 
     ResultCollector: QuaggaJSResultCollector;
     registerResultCollector(resultCollector: QuaggaJSResultCollector): void;
     setReaders(readers: (QuaggaJSReaderConfig | string)[]): void;
     registerReader(name: string, reader: BarcodeReaderConstructor): void;
 
-    /**
-     * In contrast to the calls described
-     * above, this method does not rely on getUserMedia and operates on a single
-     * image instead. The provided callback is the same as in onDetected and
-     * contains the result data object.
-     */
+    /** Decode one image. The callback and promise receive the same processed frame. */
     decodeSingle(
         config: QuaggaJSConfigObject,
         resultCallback?: QuaggaJSResultCallbackFunction
-    ): Promise<QuaggaJSResultObject>;
+    ): Promise<QuaggaJSProcessedResult>;
 
     /**
      * Constructs used for debugging purposes
@@ -650,13 +634,21 @@ export interface QuaggaJSCameraAccess {
     requestedVideoElement: HTMLVideoElement | null;
 }
 
-/**
- * Called whenever an item is detected or a process step has been completed.
- */
-export interface QuaggaJSResultCallbackFunction {
-    (
-        data: QuaggaJSResultObject
-    ): void;
+/** A box can be undecoded, and a whole-image reader can omit scan-line geometry. */
+export type QuaggaJSResultItem = Partial<Omit<QuaggaJSResultObject, 'barcodes'>>;
+
+/** Nonempty lists are published directly. An empty list can stay on a missed frame. */
+export type QuaggaJSProcessedResult =
+    | (QuaggaJSResultItem & { barcodes?: [] })
+    | QuaggaJSResultItem[]
+    | null;
+
+export type QuaggaJSDetectedResult =
+    | (QuaggaJSResultItem & Pick<QuaggaJSResultObject, 'codeResult'>)
+    | QuaggaJSResultItem[];
+
+export interface QuaggaJSResultCallbackFunction<T = QuaggaJSProcessedResult> {
+    (data: T): void;
 }
 
 /**
@@ -787,12 +779,7 @@ export interface QuaggaJSResultCollectorFilterFunction {
     ): boolean;
 }
 
-/**
- * The callbacks passed into onProcessed, onDetected and decodeSingle receive a
- * data object upon execution. The data object contains the following
- * information. Depending on the success, some fields may be undefined or just
- * empty.
- */
+/** Full scan-line result. Use QuaggaJSProcessedResult or QuaggaJSDetectedResult for events. */
 export interface QuaggaJSResultObject {
     // eslint-disable-next-line @typescript-eslint/camelcase
     codeResult: QuaggaJSResultObject_CodeResult;

@@ -37,11 +37,59 @@ describe('Whole-image reader fallback', () => {
         readImage.resolves({ codeResult: { code: 'image', format: 'test' } });
     });
 
+    // decodeSingle forwards the processed event to both its callback and its promise.
+    async function scanFrame(locate: boolean, multiple: boolean) {
+        const processed = sinon.spy();
+        const detected = sinon.spy();
+        const callback = sinon.spy();
+        Quagga.onProcessed(processed);
+        Quagga.onDetected(detected);
+        try {
+            const result = await Quagga.decodeSingle({
+                src, locate, numOfWorkers: 0, decoder: { multiple, readers: imageReaders },
+            }, callback);
+            expect(processed.calledOnce).to.equal(true);
+            expect(processed.firstCall.args[0]).to.equal(result);
+            expect(callback.calledOnce).to.equal(true);
+            expect(callback.firstCall.args[0]).to.equal(result);
+            return { result, detected };
+        } finally {
+            Quagga.offProcessed(processed);
+            Quagga.offDetected(detected);
+        }
+    }
+
+    it('publishes null when neither the locator nor the image readers find a match', async () => {
+        readImage.resolves(null);
+        const locate = sinon.stub(BarcodeLocator, 'locate').returns(null);
+        try {
+            const { result, detected } = await scanFrame(true, false);
+            expect(result).to.equal(null);
+            expect(detected.called).to.equal(false);
+        } finally {
+            locate.restore();
+        }
+    });
+
+    it('publishes an empty wrapper for a single miss and box-only entries in multiple mode', async () => {
+        readImage.resolves(null);
+        const single = await scanFrame(false, false);
+        expect(single.result.barcodes).to.deep.equal([]);
+        expect(single.result.boxes).to.have.length(1);
+        expect(single.detected.called).to.equal(false);
+
+        const multiple = await scanFrame(false, true);
+        expect(multiple.result).to.have.length(1);
+        expect(multiple.result[0]).to.have.keys('box');
+        expect(multiple.detected.called).to.equal(false);
+    });
+
     for (const locate of [true, false]) {
         it(`awaits the image reader once after a scan-line miss with locate=${locate}`, async () => {
-            const result = await Quagga.decodeSingle({
-                src, locate, numOfWorkers: 0, decoder: { readers: imageReaders },
-            });
+            const { result, detected } = await scanFrame(locate, false);
+            expect(detected.calledOnce).to.equal(true);
+            expect(detected.firstCall.args[0]).to.equal(result);
+            expect(result).not.to.have.property('line');
             expect(readImage.calledOnce).to.equal(true);
             expect(readSecondImage.called).to.equal(false);
             expect(readImage.firstCall.args[0].data.length).to.be.greaterThan(0);
@@ -87,9 +135,9 @@ describe('Whole-image reader fallback', () => {
         readImage.resolves(null);
         const hit = { codeResult: { code: 'second', format: 'test' } };
         readSecondImage.resolves(hit);
-        const results = await Quagga.decodeSingle({
-            src, locate: false, numOfWorkers: 0, decoder: { multiple: true, readers: imageReaders },
-        });
+        const { result: results, detected } = await scanFrame(false, true);
+        expect(detected.calledOnce).to.equal(true);
+        expect(detected.firstCall.args[0]).to.equal(results);
         expect(results).to.have.length(2);
         expect(results[0]).to.have.keys('box');
         expect(results[1]).to.deep.equal(hit);
