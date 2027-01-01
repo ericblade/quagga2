@@ -20,16 +20,23 @@ describe('Interleaved 2 of 5 Decoder Tests', () => {
             settings: halfSample => halfSample ? { inputStream: { size: 0 } } : {},
         },
     ];
-    runDecoderTestBothHalfSample('i2of5', (halfSample) => generateConfig({
-        inputStream: { singleChannel: false },
-        locator: {
-            patchSize: 'small',
-            halfSample,
-        },
-        decoder: {
-            readers: ['i2of5_reader'],
-        },
-    }), i2of5TestSet);
+    for (const normalizeBarSpaceWidth of [false, true]) {
+        describe(`normalizeBarSpaceWidth: ${normalizeBarSpaceWidth}`, () => {
+            runDecoderTestBothHalfSample('i2of5', (halfSample) => generateConfig({
+                inputStream: { singleChannel: false },
+                locator: {
+                    patchSize: 'small',
+                    halfSample,
+                },
+                decoder: {
+                    readers: [{
+                        format: 'i2of5_reader',
+                        config: { normalizeBarSpaceWidth },
+                    }],
+                },
+            }), i2of5TestSet);
+        });
+    }
 
     describe('Circular symbols (#816)', () => {
         const path = 'i2of5/circular';

@@ -17,7 +17,6 @@ class I2of5Reader extends BarcodeReader {
     // require the same value on two additional spokes.
     static defaultCircularLineChecks = 2;
 
-    private barSpaceRatio = [1, 1];
     SINGLE_CODE_ERROR = 0.78;
     AVG_CODE_ERROR = 0.38;
 
@@ -47,7 +46,8 @@ class I2of5Reader extends BarcodeReader {
         this.config = opts;
     }
 
-    protected _matchPattern(counter: number[], code: readonly number[]): number {
+    // Only start and stop patterns alternate between bars and spaces.
+    private _matchGuardPattern(counter: readonly number[], code: readonly number[]): number {
         if (this.config.normalizeBarSpaceWidth) {
             const counterSum = [0, 0];
             const codeSum = [0, 0];
@@ -64,13 +64,9 @@ class I2of5Reader extends BarcodeReader {
 
             correction[0] = Math.max(Math.min(correction[0], correctionRatio), correctionRatioInverse);
             correction[1] = Math.max(Math.min(correction[1], correctionRatio), correctionRatioInverse);
-            this.barSpaceRatio = correction;
-            for (let i = 0; i < counter.length; i++) {
-                // eslint-disable-next-line no-param-reassign -- Normalize the existing counter buffer before matching.
-                counter[i] *= this.barSpaceRatio[i % 2];
-            }
+            return this._matchPattern(counter.map((value, i) => value * correction[i % 2]), code);
         }
-        return super._matchPattern(counter, code);
+        return this._matchPattern(counter, code);
     }
 
     protected _findPattern(
@@ -99,7 +95,7 @@ class I2of5Reader extends BarcodeReader {
             } else {
                 if (counterPos === counter.length - 1) {
                     const sum = counter.reduce((prev, next) => prev + next, 0);
-                    const error = this._matchPattern(counter, pattern);
+                    const error = this._matchGuardPattern(counter, pattern);
                     if (error < epsilon) {
                         bestMatch.error = error;
                         bestMatch.start = i - sum;
@@ -224,9 +220,11 @@ class I2of5Reader extends BarcodeReader {
         let codes: BarcodeInfo[] | null = null;
 
         while (pos < counterLength) {
+            // Each digit is all bars or all spaces. The matcher scales each group
+            // independently, so keep the relative widths within each group intact.
             for (let i = 0; i < 5; i++) {
-                counterPair[0][i] = counters[pos] * this.barSpaceRatio[0];
-                counterPair[1][i] = counters[pos + 1] * this.barSpaceRatio[1];
+                counterPair[0][i] = counters[pos];
+                counterPair[1][i] = counters[pos + 1];
                 pos += 2;
             }
             codes = this._decodePair(counterPair);
@@ -260,7 +258,7 @@ class I2of5Reader extends BarcodeReader {
             // narrow width from the four narrow elements in the start guard.
             const gap = 1.5 * ((dataStart - start) / 4);
             if (i && widths[i - 1] < gap) continue;
-            const error = this._matchPattern(widths.slice(i, i + 4), this.START_PATTERN);
+            const error = this._matchGuardPattern(widths.slice(i, i + 4), this.START_PATTERN);
             if (error >= this.AVG_CODE_ERROR) continue;
             const startInfo = { start, end: dataStart, error };
             const digits: string[] = [];
@@ -269,7 +267,7 @@ class I2of5Reader extends BarcodeReader {
                 // An invalid pair rules out every longer candidate with this start.
                 if (!this._decodePayload(widths.slice(stop - 10, stop), digits, decodedCodes)) break;
                 if (stop + 3 < widths.length - 1 && widths[stop + 3] < gap) continue;
-                const stopError = this._matchPattern(widths.slice(stop, stop + 3).reverse(), this.STOP_PATTERN);
+                const stopError = this._matchGuardPattern(widths.slice(stop, stop + 3).reverse(), this.STOP_PATTERN);
                 if (stopError >= this.AVG_CODE_ERROR) continue;
                 if (match) return null; // Ambiguous boundaries on this spoke.
                 const end = positions[stop + 3];
