@@ -397,6 +397,11 @@ export declare module Readers {
     }
 
     export class I2of5Reader extends BarcodeReader {
+        static defaultCircularLineChecks: number;
+
+        /** Decode a single binary spoke ordered from outside to center, without cross-spoke confirmation. */
+        decodeCircularPattern(pattern: number[]): Barcode | null;
+
         SINGLE_CODE_ERROR: number;
 
         AVG_CODE_ERROR: number;
@@ -842,9 +847,9 @@ export type QuaggaJSScanlineFunction = (samples: {
 export type QuaggaJSScanlineProcessor = 'adaptive' | 'midpoint' | 'otsu' | QuaggaJSScanlineFunction;
 
 export type QuaggaJSScanlineExtension = number | {
-    /** Fraction of the original line length to add at each end, from 0 to 1. */
+    /** Fraction to add at each end (0 to 1). Circular scans extend only the outer end of each spoke. */
     extension: number;
-    /** Maximum lines per box per processor, including the center. Defaults to 16 first, then 8. */
+    /** Maximum lines or circular spokes per box per pass. Defaults to 16 first, then 8. */
     slices?: number;
 };
 
@@ -990,6 +995,9 @@ export interface QuaggaJSConfigObject {
     };
 
     decoder?: {
+        /** Experimental circular I2of5. Center the rings in the scan area and set locate to false. Default false. */
+        circular?: boolean;
+
         /**
          * Ordered fractions to add at each end, optionally paired with a positive integer slice count.
          * A non-empty list replaces the defaults. In multiple mode each box retries independently.
@@ -1005,9 +1013,9 @@ export interface QuaggaJSConfigObject {
         scanlineProcessors?: QuaggaJSScanlineProcessor[];
 
         /**
-         * Number of additional parallel lines that must agree (integer from 0 to 6).
+         * Number of additional parallel lines or circular spokes that must agree (integer from 0 to 6).
          * Reader config overrides this value. Defaults to 1 for EAN and UPC,
-         * 2 for Pharmacode and 0 for other built-in readers.
+         * 2 for Pharmacode and circular I2of5, and 0 for other built-in readers.
          */
         adjacentLineChecks?: number;
 

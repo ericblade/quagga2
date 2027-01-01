@@ -13,6 +13,10 @@ const N = 1;
 const W = 3;
 
 class I2of5Reader extends BarcodeReader {
+    // Circular reads allow short payloads and small quiet zones. By default
+    // require the same value on two additional spokes.
+    static defaultCircularLineChecks = 2;
+
     private barSpaceRatio = [1, 1];
     SINGLE_CODE_ERROR = 0.78;
     AVG_CODE_ERROR = 0.38;
@@ -235,6 +239,52 @@ class I2of5Reader extends BarcodeReader {
             }
         }
         return codes;
+    }
+
+    // A spoke can start in artwork and end inside a dark hub. Match the
+    // guards directly so no synthetic quiet-zone pixels enter the result.
+    public decodeCircularPattern(pattern: number[]): Barcode | null {
+        this._row = pattern;
+        const first = this._nextSet(pattern);
+        const widths = this._fillCounters(first, pattern.length, false);
+        const positions = [first];
+        for (const width of widths) positions.push(positions[positions.length - 1] + width);
+
+        let match: Barcode | null = null;
+        // I2of5 encodes pairs. Try a four-element start guard, one or more
+        // ten-element pairs and a three-element stop guard, reading inward only.
+        for (let i = 0; i + 17 <= widths.length; i += 2) {
+            const start = positions[i];
+            const dataStart = positions[i + 4];
+            // Require a visible gap to neighboring artwork when present. Estimate
+            // narrow width from the four narrow elements in the start guard.
+            const gap = 1.5 * ((dataStart - start) / 4);
+            if (i && widths[i - 1] < gap) continue;
+            const error = this._matchPattern(widths.slice(i, i + 4), this.START_PATTERN);
+            if (error >= this.AVG_CODE_ERROR) continue;
+            const startInfo = { start, end: dataStart, error };
+            const digits: string[] = [];
+            const decodedCodes: BarcodePosition[] = [startInfo];
+            for (let stop = i + 14; stop + 3 <= widths.length; stop += 10) {
+                // An invalid pair rules out every longer candidate with this start.
+                if (!this._decodePayload(widths.slice(stop - 10, stop), digits, decodedCodes)) break;
+                if (stop + 3 < widths.length - 1 && widths[stop + 3] < gap) continue;
+                const stopError = this._matchPattern(widths.slice(stop, stop + 3).reverse(), this.STOP_PATTERN);
+                if (stopError >= this.AVG_CODE_ERROR) continue;
+                if (match) return null; // Ambiguous boundaries on this spoke.
+                const end = positions[stop + 3];
+                const endInfo = { start: positions[stop], end, error: stopError };
+                match = {
+                    code: digits.join(''),
+                    start,
+                    end,
+                    startInfo,
+                    decodedCodes: [...decodedCodes, endInfo],
+                    format: this.FORMAT,
+                };
+            }
+        }
+        return match;
     }
 
     public decode(): Barcode | null {

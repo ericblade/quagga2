@@ -635,6 +635,7 @@ barcode readers then attempt to decode.
   ],
   scanlineProcessors: ['adaptive', 'midpoint'],
   scanlineExtensions: [0.10, 0.35, 0.40],
+  circular: false,
   debug: {
       drawBoundingBox: false,
       showFrequency: false,
@@ -645,6 +646,11 @@ barcode readers then attempt to decode.
   multiple: false
 }
 ```
+
+For [circular Interleaved 2 of 5](docs/reference/readers.md#circular-i2of5),
+set `locate: false`, center the rings in the scan area and enable
+`decoder.circular` with `i2of5_reader`. Automatic localization is unreliable
+for circular labels.
 
 [`decoder.scanlineProcessors`](docs/reference/configuration.md#decoder-scanline-processors)
 sets the order in which Quagga tries processors. If the readers find no code

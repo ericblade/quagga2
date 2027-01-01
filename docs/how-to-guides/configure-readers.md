@@ -36,6 +36,9 @@ attempt to decode. Each pass keeps your reader order.
 | `code_93_reader` | Code 93 | Logistics |
 | `code_32_reader` | Code 32 | Italian pharmaceuticals |
 
+For Interleaved 2 of 5 printed as concentric rings, use `decoder.circular: true`
+with `locate: false`. See [scanning circular labels](../reference/readers.md#circular-i2of5).
+
 ## Reader Priority {#reader-priority}
 
 Readers are processed in order. Put most likely formats first:
