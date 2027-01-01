@@ -192,7 +192,17 @@ The EAN and UPC barcode formats support a supplement format, adding an additiona
 - **Magazines and periodicals**: The main barcode identifies the publication, while the supplement denotes issue numbers or publication dates
 - **Books with ISBN**: The 5-digit supplement often encodes the suggested retail price
 
-By default, `ean_reader` does not read and decode these extensions, you must explicitly enable support for them, if you are looking for them. Since UPC-A is a subset of EAN-13 -- UPC-A codes are EAN-13 codes that begin with a 0 -- supplement support configured on `ean_reader` also works for UPC-A codes. They are reported as `ean_13`, with the leading 0. To get them as `upc_a`, without the leading 0, configure the supplements on `upc_reader` instead.
+Supplements are off by default. Configure `supplements` on the reader you want to use.
+For UPC-E, use `upc_e_reader`. For example, UPC-E `02725617` with add-on `09`
+returns `0272561709` with format `upc_e`.
+
+UPC-A can also be read as EAN-13 with an extra leading zero. For the same
+UPC-A symbol `070989106604` with add-on `26`, the reader determines the result.
+
+| Reader | `codeResult.format` | `codeResult.code` | `codeResult.supplement.code` |
+| --- | --- | --- | --- |
+| `upc_reader` | `upc_a` | `07098910660426` | `26` |
+| `ean_reader` | `ean_13` | `007098910660426` | `26` |
 
 To enable supplement decoding:
 
