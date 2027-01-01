@@ -1,5 +1,20 @@
-import { BarcodePosition, BarcodeInfo } from './barcode_reader';
+import {
+    Barcode, BarcodeDirection, BarcodeInfo, BarcodePosition,
+} from './barcode_reader';
 import EANReader, { CODE_G_START } from './ean_reader';
+
+function wideStopGuard(result: Barcode): boolean {
+    const codes = result.decodedCodes;
+    const stop = codes?.[codes.length - 1];
+    // The stop guard spans six modules, less than any of the six seven-module digits.
+    return !!stop && typeof stop !== 'string' && (stop.end - stop.start) * 6 > stop.start - result.startInfo.end;
+}
+
+function patternError(result: Barcode): number {
+    return (result.decodedCodes ?? []).reduce((sum, part) => (
+        sum + (typeof part === 'string' ? 0 : part.error ?? 0)
+    ), result.startInfo.error ?? 0);
+}
 
 function convertToUPCA(result: number[]) {
     let upca = [result[0]];
@@ -31,6 +46,28 @@ class UPCEReader extends EANReader {
         [7, 11, 13, 14, 19, 25, 28, 21, 22, 26]];
     STOP_PATTERN = [(1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7];
     FORMAT = 'upc_e';
+
+    public decodePattern(pattern: number[]): Barcode | null {
+        const first = super.decodePattern(pattern);
+        if (!first || first.direction === BarcodeDirection.Reverse || !wideStopGuard(first)) {
+            return first;
+        }
+
+        // Backwards, half the stop guard can pass as the start and both checksums can
+        // be valid. Only switch to a better match of the same span, keeping ties as read.
+        this._row.reverse();
+        const other = this.decode();
+        if (other && other.code !== first.code && other.start === pattern.length - first.end
+            && other.end === pattern.length - first.start && !wideStopGuard(other)
+            && patternError(other) < patternError(first)) {
+            other.direction = BarcodeDirection.Reverse;
+            other.start = first.end;
+            other.end = first.start;
+            return other;
+        }
+        this._row.reverse();
+        return first;
+    }
 
     protected _decodePayload(
         inCode: BarcodePosition,
