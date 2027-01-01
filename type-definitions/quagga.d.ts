@@ -164,10 +164,11 @@ export interface Barcode {
     decodedCodes?: Array<string | BarcodeInfo | BarcodePosition>;
     direction?: BarcodeDirection;
     end: number;
-    endInfo?: BarcodePosition;
+    endInfo?: BarcodePosition | BarcodeInfo;
     format: BarcodeFormat;
+    pattern?: string;
     start: number;
-    startInfo: BarcodePosition;
+    startInfo: BarcodePosition | BarcodeInfo;
     supplement?: Barcode;
 }
 
@@ -807,33 +808,11 @@ export interface QuaggaJSResultObject {
     frame?: string;
 }
 
+/** Whole-image readers may only supply code and format. Scan-line details depend on the reader. */
 // eslint-disable-next-line @typescript-eslint/camelcase,@typescript-eslint/class-name-casing
-export interface QuaggaJSResultObject_CodeResult {
+export interface QuaggaJSResultObject_CodeResult extends Partial<Omit<Barcode, 'code'>> {
     code: string | null;
-    start: number;
-    end: number;
-    codeset: number;
-    startInfo: {
-        error: number;
-        code: number;
-        start: number;
-        end: number;
-    };
-    decodedCodes: {
-        error?: number;
-        code: number;
-        start: number;
-        end: number;
-    }[];
-
-    endInfo: {
-        error: number;
-        code: number;
-        start: number;
-        end: number;
-    };
-    direction: number;
-    format: string;
+    format: BarcodeFormat;
 }
 
 export type InputStreamType = 'VideoStream' | 'ImageStream' | 'LiveStream';

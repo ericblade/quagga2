@@ -501,9 +501,10 @@ The result object passed to `onDetected`, `onProcessed`, and `decodeSingle` call
 | `codeResult` | Object | Decoded barcode information (may be `undefined` if detection failed) |
 | `codeResult.code` | String | The decoded barcode value |
 | `codeResult.format` | String | Barcode format (e.g., "code_128", "ean_13") |
-| `codeResult.start` | Number | Start position in pattern |
-| `codeResult.end` | Number | End position in pattern |
-| `codeResult.direction` | Number | Scan direction (1 or -1) |
+| `codeResult.start` | Number | Optional start position in the scan pattern |
+| `codeResult.end` | Number | Optional end position in the scan pattern |
+| `codeResult.direction` | Number | Optional scan direction (1 or -1) |
+| `codeResult.pattern` | String | Optional sequence of narrow and wide bars for Pharmacode |
 | `codeResult.decodedCodes` | Array | Optional reader-specific details, such as decoded characters or matched patterns. |
 | `codeResult.decodedCodes[i].error` | Number | Optional [pattern error](#pattern-error) for one match. Lower values mean a closer fit. |
 | `codeResult.supplement` | Object | (Optional) Supplement barcode data for EAN-13/UPC-A with EAN-2 or EAN-5 extensions |
@@ -558,6 +559,32 @@ A failed retry leaves the original outline in place.
 > ```
 >
 > See [Working with Box Coordinates](../how-to-guides/working-with-coordinates.md) for complete examples.
+
+### Reading symbols in TypeScript
+
+When upgrading, check for `decodedCodes` before iterating. A whole-image
+reader can return just `code` and `format`. Scan-line readers may report
+characters, numeric symbols or guard positions in the same result type.
+Narrow each entry before calling number methods on its `code`.
+
+```typescript
+import type { QuaggaJSResultObject } from '@ericblade/quagga2';
+
+function logSymbols(result: QuaggaJSResultObject['codeResult']) {
+  for (const entry of result.decodedCodes ?? []) {
+    if (typeof entry === 'string') {
+      console.log(entry);
+    } else if ('code' in entry) {
+      console.log(entry.code.toFixed(0), entry.error);
+    } else {
+      console.log(entry.start, entry.end);
+    }
+  }
+}
+```
+
+Check reader-specific fields before using them too. For example,
+`codeset` comes from Code 128, and Pharmacode omits `endInfo`.
 
 ### Pattern error in decodedCodes {#pattern-error}
 
