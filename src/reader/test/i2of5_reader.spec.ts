@@ -51,13 +51,21 @@ describe('I2of5 Reader', () => {
     });
 
     for (const [barWidth, spaceWidth] of [[3, 1], [1, 3]]) {
+        // Scale each module independently by color, preserving the 3:1 wide-to-narrow ratio.
+        const makeRow = (code: string) => toRow(code, 1).flatMap((pixel) => (
+            new Array<number>(pixel ? barWidth : spaceWidth).fill(pixel)
+        ));
         it(`needs normalization for ${barWidth}px bars and ${spaceWidth}px spaces`, () => {
-            // Scale each module independently by color, preserving the 3:1 wide-to-narrow ratio.
-            const row = toRow('123456', 1).flatMap((pixel) => (
-                new Array<number>(pixel ? barWidth : spaceWidth).fill(pixel)
-            ));
+            const row = makeRow('123456');
             expect(decode(row.slice(), false)).to.equal(null);
             expect(decode(row.slice(), true)).to.equal('123456');
+        });
+
+        it(`normalizes circular guards for ${barWidth}px bars and ${spaceWidth}px spaces`, () => {
+            const row = makeRow('85');
+            const reader = new I2of5Reader({ normalizeBarSpaceWidth: true });
+            expect(new I2of5Reader({}).decodeCircularPattern(row.slice())).to.equal(null);
+            expect(reader.decodeCircularPattern(row.slice())?.code).to.equal('85');
         });
     }
 

@@ -579,6 +579,7 @@ decoder: {
   readers: ["code_128_reader"],
   scanlineProcessors: ["adaptive", "midpoint"],
   scanlineExtensions: [0.10, 0.35, 0.40],
+  circular: false,
   debug: {
     drawBoundingBox: false,
     showFrequency: false,
@@ -607,9 +608,12 @@ Quagga uses the first setting supplied in this order, including an explicit `0`:
 | --- | --- |
 | EAN-13, EAN-8, UPC-A, UPC-E | 1 |
 | Pharmacode | 2 |
+| Circular Interleaved 2 of 5 | 2 |
 | Other built-in readers | 0 |
 
-Quagga checks up to three lines on each side, starting with the closest pair.
+In [circular mode](#decoder-circular), the count applies to additional spokes
+that return the same value. For linear barcodes, Quagga checks up to three
+lines on each side, starting with the closest pair.
 Matches can come from either side. The decoded value (including any supplement),
 reading direction and start position must agree. EAN and UPC allow a one-sample
 difference in the start position to account for pixel rounding on angled lines.
@@ -672,7 +676,50 @@ Quagga tries readers in the specified order within each stage. It tries scan
 lines first and runs whole-image readers if no box yields a confirmed read
 or [multiple mode](#decoder-multiple) is enabled.
 
+### `decoder.circular` {#decoder-circular}
+
+**Type**: `boolean` (experimental, default `false`)
+
+Use this for Interleaved 2 of 5 printed as concentric rings. **Set
+`locate: false` and center the rings in the scan area.** The automatic
+locator cannot reliably find circular symbols. See the
+[reader guide](readers.md#circular-i2of5) for a complete example.
+
+```js
+const config = {
+  locate: false,
+  decoder: {
+    circular: true,
+    readers: ["i2of5_reader"],
+    scanlineExtensions: [{ extension: 0, slices: 32 }],
+    adjacentLineChecks: 2
+  }
+};
+```
+
+Circular mode replaces parallel scan lines with inward spokes. Only
+`i2of5_reader` supports these spokes. Leave `circular` off for ordinary
+linear symbols. Whole-image readers keep their usual behavior.
+
+- **`slices`** sets the number of evenly spaced spokes per pass. The defaults
+  try 16, then 8, then 8 more. Retries turn a quarter of their own spacing
+  in alternating directions, filling the gaps for up to 32 distinct angles.
+  The example above tries 32 directions in one pass.
+- **`extension`** increases the distance from the center to the farthest box
+  corner by the given fraction. Only the outer endpoint moves. Quagga clips
+  it to the image, so increasing this value has no effect when scanning the
+  full frame. With localization enabled, each box has its own center.
+- **`scanlineProcessors`** run in order on each spoke until a reader succeeds.
+  Retrying the same spoke cannot confirm its own result.
+- **`adjacentLineChecks`** defaults to `2` additional matching spokes. The
+  decoder counts matching values from the same reader across passes within
+  one box. Allow enough distinct spokes for the required matches. Reducing
+  the count may recover difficult reads at the cost of more false positives.
+
 ### `decoder.scanlineExtensions` {#decoder-scanline-extensions}
+
+The descriptions below cover linear scanning. For inward spokes, see
+[`decoder.circular`](#decoder-circular).
 
 The decoder samples pixels along lines crossing each candidate box. You can
 control how far those lines extend beyond the box and how many lines to try.

@@ -45,26 +45,26 @@ describe('Code 39 VIN Decoder Tests', () => {
             readers: ['code_39_vin_reader'],
         },
     }), code39VinTestSet);
-});
 
-describe('Issue #303: vertical VIN on the left edge of the original portrait photo', () => {
-    const decoder = { readers: ['code_39_vin_reader' as const] };
+    describe('Issue #303: vertical VIN on the left edge of the original portrait photo', () => {
+        const decoder = { readers: ['code_39_vin_reader' as const] };
 
-    // The centered portrait crop excludes the bars. The landscape crop cuts off both ends
-    // of the VIN when applied to the original photo without rotating or reframing it.
-    const portrait = { top: '3%', right: '35%', bottom: '3%', left: '35%' };
-    const landscape = { top: '30%', right: '3%', bottom: '30%', left: '3%' };
-    Object.entries({ portrait, landscape }).forEach(([label, area]) => {
-        runNoCodeTest(`code_39_vin (${label} crop)`, generateConfig({
-            locate: false,
-            inputStream: { area },
+        // The centered portrait crop excludes the bars. The landscape crop cuts off both ends
+        // of the VIN when applied to the original photo without rotating or reframing it.
+        const portrait = { top: '3%', right: '35%', bottom: '3%', left: '35%' };
+        const landscape = { top: '30%', right: '3%', bottom: '30%', left: '3%' };
+        Object.entries({ portrait, landscape }).forEach(([label, area]) => {
+            runNoCodeTest(`code_39_vin (${label} crop)`, generateConfig({
+                locate: false,
+                inputStream: { area },
+                decoder,
+            }), [{ ...verticalVIN, result: null }], 'code_39_vin');
+        });
+
+        runDecoderTest('code_39_vin', generateConfig({
+            locate: true,
+            inputStream: { area: { top: '0%', right: '70%', bottom: '0%', left: '0%' } },
             decoder,
-        }), [{ ...verticalVIN, result: null }], 'code_39_vin');
+        }), [verticalVIN], 'left edge');
     });
-
-    runDecoderTest('code_39_vin', generateConfig({
-        locate: true,
-        inputStream: { area: { top: '0%', right: '70%', bottom: '0%', left: '0%' } },
-        decoder,
-    }), [verticalVIN], 'left edge');
 });
