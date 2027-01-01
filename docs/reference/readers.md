@@ -377,6 +377,22 @@ checks up to three parallel lines on each side of the original scan line.
 By default, two must agree on the value, start position and reading direction. A backward
 scan can pass this check because all three lines can read the same reversed pattern.
 
+### Bar width errors {#pharmacode-width-errors}
+
+Each entry in `decodedCodes` describes one bar. Its `code` is `0` for a narrow
+bar and `1` for a wide bar. Its `error` is the absolute difference between the
+measured and expected width, divided by the expected width.
+
+Pharmacode fits a narrow width and a wide-to-narrow ratio to the smoothed
+scan line. It measures each bar's error **before smoothing** against the
+width for its decoded class. For example, three narrow bars measuring
+`10, 11, 10` pixels smooth to `10, 10, 10`. Their errors are `0, 0.10, 0`.
+Doubling all widths in this example gives the same errors.
+
+The fit uses the bars themselves. Short patterns and patterns with only
+one bar width can fit closely even when the value is wrong. These errors
+describe width variation only and use a different scale from other readers.
+
 ## Validation {#validation}
 
 EAN-13, EAN-8, UPC-A and UPC-E require one additional matching scan line by

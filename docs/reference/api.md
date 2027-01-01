@@ -581,7 +581,7 @@ limits before returning a result.
 | Code 128 | Entries represent symbols, including control, checksum and stop symbols. Some entries omit `error`. One symbol can represent two digits. |
 | Standard and Interleaved 2 of 5 | Matched digits carry width errors. Start and stop patterns can appear too. |
 | Code 39, Code 93 and Codabar | Entries are characters without numeric match scores. |
-| Pharmacode | The reader currently sets `error` to zero for each bar. These values cannot distinguish good reads from bad ones. |
+| Pharmacode | Each bar has a `code` of `0` (narrow) or `1` (wide) and a width `error`. See [Pharmacode bar width errors](readers.md#pharmacode-width-errors). |
 
 Use `codeResult.code` for the decoded text. The entries in `decodedCodes`
 can include extra patterns or omit characters derived by the reader. See
