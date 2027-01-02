@@ -76,23 +76,28 @@ new list. Include any individual overrides in the new reader entries.
 If a count is invalid or a replacement reader fails to initialize,
 `setReaders()` throws and keeps the previous readers active.
 
-## EAN Supplements {#ean-supplements}
+## EAN and UPC Supplements {#ean-supplements}
 
-To read EAN-2 or EAN-5 extension supplements:
+Use `supplements` with EAN-13, UPC-A or UPC-E. To read codes with and without
+an add-on, list the same reader twice. Try the instance that requires a
+supplement first so the plain reader doesn't take the main code and skip the add-on.
 
 ```javascript
 decoder: {
   readers: [
-    "ean_reader",  // Regular EAN without supplements
     {
       format: "ean_reader",
       config: {
         supplements: ["ean_5_reader", "ean_2_reader"]
       }
-    }
+    },
+    "ean_reader"
   ]
 }
 ```
+
+For UPC-A or UPC-E, change both reader names to `upc_reader` or `upc_e_reader`,
+respectively. Keep the same supplement names.
 
 ## Best Practices {#best-practices}
 
