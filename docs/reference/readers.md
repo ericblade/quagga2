@@ -184,7 +184,7 @@ For full GS1 parsing, consider using a dedicated library like [gs1-barcode-parse
 
 Code 128 can also hold the upper half of ISO 8859-1 (`é`, `ü`, `ñ`, `ß` and so on). The barcode marks these characters with FNC4 (Function Code 4). The `code_128_reader` applies FNC4 and returns the real characters, so a barcode made from `München` gives `München`. FNC4 itself is not part of the result.
 
-## EAN Extensions {#ean-extensions}
+## EAN and UPC Extensions {#ean-extensions}
 
 ### EAN-2 and EAN-5 Supplements {#ean-supplements}
 
@@ -245,9 +245,9 @@ The main `codeResult.code` contains the full combined value, while `codeResult.s
 
 ### Important Notes About Supplements {#supplements-notes}
 
-EAN and UPC use the same add-ons. Configure `ean_2_reader` or `ean_5_reader`
-even for UPC-A and UPC-E. The corresponding `codeResult.supplement.format`
-is `ean_2` or `ean_5`.
+EAN-13, UPC-A and UPC-E use the same supplemental add-ons. You may configure
+`ean_2_reader`, `ean_5_reader`, or both for any of these formats.
+The output format in `codeResult.supplement.format` will be either `ean_2` or `ean_5`.
 
 Quagga checks the main code and the add-on separately. The main code contains
 13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E. Each supplement
@@ -264,25 +264,31 @@ See [GS1 General Specifications, section 5.2.2.1](https://ref.gs1.org/standards/
 
 **Supplement order matters**: The reader stops when it finds the first matching supplement. List `ean_5_reader` before `ean_2_reader` if you want to prioritize 5-digit extensions.
 
-**Cannot read regular EAN-13 with supplements enabled**: If you configure supplements, that reader instance can **only** decode EAN codes **with** supplements. To read both:
+**Reading codes with and without supplements**
+
+A reader configured with a nonempty `supplements` list requires a matching add-on.
+To read both kinds of codes, list the reader twice. Put the instance with
+supplements first. A plain reader can accept the main barcode before Quagga
+tries to read the add-on.
 
 ```javascript
 Quagga.init({
   decoder: {
     readers: [
-      "ean_reader",  // Regular EAN-13 without supplements
       {
         format: "ean_reader",
         config: {
           supplements: ['ean_5_reader', 'ean_2_reader']
         }
-      }  // EAN-13 with supplements
+      },
+      "ean_reader"  // Fall back to the main EAN-13 code
     ]
   }
 });
 ```
 
-This configuration creates two separate reader instances.
+For UPC-A, replace both occurrences of `ean_reader` with `upc_reader`.
+For UPC-E, use `upc_e_reader` in both places.
 
 ## External Readers {#external-readers}
 

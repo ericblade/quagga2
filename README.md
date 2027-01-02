@@ -726,7 +726,7 @@ Quagga keeps duplicate reads.
 The remaining properties `drawBoundingBox`, `showFrequency`, `drawScanline` and
 `showPattern` are mostly of interest during debugging and visualization.
 
-#### <a name="ean_extended">Enabling extended EAN</a>
+#### <a name="ean_extended">Enabling EAN and UPC supplements</a>
 
 EAN-13, UPC-A and UPC-E support [EAN-2](https://en.wikipedia.org/wiki/EAN_2)
 and [EAN-5](https://en.wikipedia.org/wiki/EAN_5) supplements. EAN-8 ignores
@@ -750,10 +750,11 @@ Beware that the order of the `supplements` matters in such that the reader stops
 decoding when the first supplement was found. So if you are interested in EAN-2
 and EAN-5 extensions, use the order depicted above.
 
-It's important to mention that, if supplements are supplied, regular EAN-13
-codes cannot be read any more with the same reader. If you want to read EAN-13
-with and without extensions you have to add another `ean_reader` reader to the
-configuration.
+A reader with a nonempty `supplements` list requires a matching supplement.
+To read EAN-13, UPC-A or UPC-E with and without add-ons, configure the same
+reader twice. Put the supplement-enabled reader first so the plain reader
+doesn't return the main code before Quagga tries the add-on.
+See the [reader configuration example](docs/reference/readers.md#supplements-notes).
 
 ### locator
 
