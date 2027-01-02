@@ -78,7 +78,10 @@ If a count is invalid or a replacement reader fails to initialize,
 
 ## EAN Supplements {#ean-supplements}
 
-To read EAN-2 or EAN-5 extension supplements:
+Use `supplements` with EAN-13, UPC-A or UPC-E. For EAN-8, use
+`"ean_8_reader"` on its own. It ignores the supplement setting.
+
+This example handles EAN-13 with and without a two- or five-digit add-on.
 
 ```javascript
 decoder: {

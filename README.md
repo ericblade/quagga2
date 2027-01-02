@@ -728,10 +728,10 @@ The remaining properties `drawBoundingBox`, `showFrequency`, `drawScanline` and
 
 #### <a name="ean_extended">Enabling extended EAN</a>
 
-The default setting for `ean_reader` is not capable of reading extensions such
-as [EAN-2](https://en.wikipedia.org/wiki/EAN_2) or
-[EAN-5](https://en.wikipedia.org/wiki/EAN_5). In order to activate those
-supplements you have to provide them in the configuration as followed:
+EAN-13, UPC-A and UPC-E support [EAN-2](https://en.wikipedia.org/wiki/EAN_2)
+and [EAN-5](https://en.wikipedia.org/wiki/EAN_5) supplements. EAN-8 ignores
+the supplement setting. Supplements are off by default. The following example
+enables both lengths for EAN-13.
 
 ```javascript
 decoder: {

@@ -1,5 +1,7 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
+import EAN2Reader from '../ean_2_reader';
+import EAN5Reader from '../ean_5_reader';
 import EAN8Reader from '../ean_8_reader';
 
 const MODULE = 4;
@@ -33,6 +35,21 @@ function decode(row: number[]): string | null {
 describe('EAN-8 Reader', () => {
     // Read backwards as if they were L digits, these give another code with a valid check digit.
     const codes = ['82458072', '76255205', '56372991', '96109106', '27830642'];
+
+    it('ignores a valid EAN-2 symbol after the EAN-8 quiet zone', () => {
+        // Add-on 05 uses L then G parity, with a one-space, one-bar separator.
+        const widths = [1, 1, 2, ...DIGIT_WIDTHS[0], 1, 1, ...[...DIGIT_WIDTHS[5]].reverse()];
+        const addOn = widths.flatMap((width, i) => new Array<number>(width * MODULE).fill(1 - (i % 2)));
+        const row = [...toRow(codes[0]), ...addOn, ...new Array<number>(QUIET).fill(0)];
+        const result = new EAN8Reader({}, [new EAN2Reader()]).decodePattern(row);
+        expect(result).to.include({ code: codes[0], format: 'ean_8' });
+        expect(result?.supplement).to.equal(undefined);
+    });
+
+    it('still reads plain EAN-8 when supplement readers are configured', () => {
+        const reader = new EAN8Reader({}, [new EAN5Reader(), new EAN2Reader()]);
+        expect(reader.decodePattern(toRow(codes[0]))?.code).to.equal(codes[0]);
+    });
 
     it('decodes a code', () => {
         codes.forEach((code) => expect(decode(toRow(code))).to.equal(code));

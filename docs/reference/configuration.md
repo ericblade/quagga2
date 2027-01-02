@@ -701,7 +701,8 @@ See [Supported Barcode Types](readers.md) for complete details.
 readers: ["code_128_reader", "ean_reader"]
 ```
 
-**With Configuration** (e.g., EAN extensions):
+**Supplements** are supported by `ean_reader`, `upc_reader` and `upc_e_reader`.
+The `ean_8_reader` ignores `supplements` and always reads the eight-digit code alone.
 
 ```javascript
 readers: [

@@ -1,5 +1,5 @@
 import { Barcode, BarcodeInfo } from './barcode_reader';
-import EANReader, { CODE_G_START } from './ean_reader';
+import EANReader, { CODE_G_START, validSupplementSeparator } from './ean_reader';
 
 class EAN2Reader extends EANReader {
     FORMAT = 'ean_2';
@@ -36,6 +36,9 @@ class EAN2Reader extends EANReader {
             if (i !== lastDigit) {
                 offset = this._nextSet(this._row, code.end);
                 offset = this._nextUnset(this._row, offset);
+                if (!validSupplementSeparator(code, offset)) {
+                    return null;
+                }
             }
         }
 

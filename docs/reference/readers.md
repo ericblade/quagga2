@@ -188,7 +188,9 @@ Code 128 can also hold the upper half of ISO 8859-1 (`é`, `ü`, `ñ`, `ß` and 
 
 ### EAN-2 and EAN-5 Supplements {#ean-supplements}
 
-The EAN and UPC barcode formats support a supplement format, adding an additional 2 or 5 digits beyond the main barcode, EAN-2 and EAN-5, respectively. They are typically used for:
+EAN-13, UPC-A and UPC-E can carry an extra two digits (EAN-2) or five digits
+(EAN-5). The meaning of those digits depends on the publication.
+
 - **Magazines and periodicals**: The main barcode identifies the publication, while the supplement denotes issue numbers or publication dates
 - **Books with ISBN**: The 5-digit supplement often encodes the suggested retail price
 
@@ -248,10 +250,17 @@ even for UPC-A and UPC-E. The corresponding `codeResult.supplement.format`
 is `ean_2` or `ean_5`.
 
 Quagga checks the main code and the add-on separately. The main code contains
-13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E and EAN-8. Each supplement
+13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E. Each supplement
 reader must declare a fixed `supplementLength` in digits. If the length is missing
 or the decoded string has the wrong length, Quagga tries the next supplement
 reader. Leading zeros count, so `09` is a valid two-digit value.
+
+Between consecutive add-on digits, Quagga checks the width of the separating
+space and bar. This helps reject printed text that resembles a barcode.
+
+**EAN-8** has no add-ons. The `ean_8_reader` ignores configured supplements
+and returns only the eight digits, even if an add-on appears beside the symbol.
+See [GS1 General Specifications, section 5.2.2.1](https://ref.gs1.org/standards/genspecs/10.0.0/#page=194).
 
 **Supplement order matters**: The reader stops when it finds the first matching supplement. List `ean_5_reader` before `ean_2_reader` if you want to prioritize 5-digit extensions.
 
