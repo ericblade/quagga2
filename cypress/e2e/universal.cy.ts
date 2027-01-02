@@ -1,5 +1,6 @@
 window.ENV = { development: true, production: false, node: false };
 
+import '../../src/analytics/test/result_collector.spec.ts';
 import '../../src/common/test/array_helper.spec.ts';
 import '../../src/common/test/area_overlay.spec.ts';
 import '../../src/common/test/axial_mean.spec.ts';

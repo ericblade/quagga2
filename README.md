@@ -980,6 +980,13 @@ bugs in the implementation.
 You can easily create a new ``ResultCollector`` by calling its ``create``
 method with a configuration.
 
+In Node.js and browsers, `Quagga.ResultCollector.create({})` stores the first
+20 accepted reads, including repeats. Each entry contains only `codeResult`.
+Set `capture: true` in a browser to also save a grayscale PNG in `frame`.
+The collector creates a canvas on the first accepted read and reuses it.
+Without a DOM, creating a collector with frame capture enabled throws an
+error with code `Quagga.ErrorCode.CANVAS_UNAVAILABLE`.
+
 ```javascript
 var resultCollector = Quagga.ResultCollector.create({
     capture: true, // keep track of the image producing this result
@@ -997,8 +1004,9 @@ var resultCollector = Quagga.ResultCollector.create({
 
 ### Using a ``ResultCollector``
 
-After creating a ``ResultCollector`` you have to attach it to Quagga by
-calling ``Quagga.registerResultCollector(resultCollector)``.
+Call `Quagga.registerResultCollector(resultCollector)` to collect reads from
+the shared scanner (`Quagga.init()` and `Quagga.start()`). A separate
+`Quagga.decodeSingle()` call does not use that registration.
 
 ### Reading results
 
