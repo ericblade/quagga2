@@ -6,9 +6,12 @@ describe('UPC supplements', () => {
     const cases = [
         ['upc-a-26.png', 'upc_reader', 'upc_a', '070989106604', '26', 'ean_2'],
         ['upc-a-26.png', 'ean_reader', 'ean_13', '0070989106604', '26', 'ean_2'],
+        ['upc-a-06311.png', 'upc_reader', 'upc_a', '761941341828', '06311', 'ean_5'],
+        ['upc-a-06311.png', 'ean_reader', 'ean_13', '0761941341828', '06311', 'ean_5'],
         ['upc-a-52495.png', 'upc_reader', 'upc_a', '036000291452', '52495', 'ean_5'],
         ['upc-a-52495.png', 'ean_reader', 'ean_13', '0036000291452', '52495', 'ean_5'],
         ['upc-e-09.png', 'upc_e_reader', 'upc_e', '02725617', '09', 'ean_2'],
+        ['upc-e-87654.png', 'upc_e_reader', 'upc_e', '04252614', '87654', 'ean_5'],
     ] as const;
 
     for (const [image, reader, format, main, supplement, supplementFormat] of cases) {
