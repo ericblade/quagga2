@@ -30,6 +30,8 @@ function extensionChecksum(result: number[]) {
 class EAN5Reader extends EANReader {
     FORMAT = 'ean_5';
 
+    readonly supplementLength = 5;
+
     public decode(row?: number[], start?: number): Barcode | null {
         if (start === undefined) {
             return null;
@@ -46,7 +48,8 @@ class EAN5Reader extends EANReader {
         const result = [];
         const decodedCodes = [];
 
-        for (let i = 0; i < 5 && offset < end; i++) {
+        const lastDigit = this.supplementLength - 1;
+        for (let i = 0; i <= lastDigit && offset < end; i++) {
             code = this._decodeCode(offset);
             if (!code) {
                 return null;
@@ -54,15 +57,15 @@ class EAN5Reader extends EANReader {
             decodedCodes.push(code);
             result.push(code.code % 10);
             if (code.code >= CODE_G_START) {
-                codeFrequency |= 1 << (4 - i);
+                codeFrequency |= 1 << (lastDigit - i);
             }
-            if (i !== 4) {
+            if (i !== lastDigit) {
                 offset = this._nextSet(this._row, code.end);
                 offset = this._nextUnset(this._row, offset);
             }
         }
 
-        if (result.length !== 5) {
+        if (result.length !== this.supplementLength) {
             return null;
         }
 

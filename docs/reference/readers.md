@@ -243,6 +243,16 @@ The main `codeResult.code` contains the full combined value, while `codeResult.s
 
 ### Important Notes About Supplements {#supplements-notes}
 
+EAN and UPC use the same add-ons. Configure `ean_2_reader` or `ean_5_reader`
+even for UPC-A and UPC-E. The corresponding `codeResult.supplement.format`
+is `ean_2` or `ean_5`.
+
+Quagga checks the main code and the add-on separately. The main code contains
+13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E and EAN-8. Each supplement
+reader must declare a fixed `supplementLength` in digits. If the length is missing
+or the decoded string has the wrong length, Quagga tries the next supplement
+reader. Leading zeros count, so `09` is a valid two-digit value.
+
 **Supplement order matters**: The reader stops when it finds the first matching supplement. List `ean_5_reader` before `ean_2_reader` if you want to prioritize 5-digit extensions.
 
 **Cannot read regular EAN-13 with supplements enabled**: If you configure supplements, that reader instance can **only** decode EAN codes **with** supplements. To read both:

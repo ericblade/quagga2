@@ -197,6 +197,8 @@ export declare module Readers {
         SINGLE_CODE_ERROR: number;
 
         FORMAT: BarcodeFormat;
+        /** Required when this reader is used as an EAN/UPC supplement. */
+        readonly supplementLength?: number;
 
         CONFIG_KEYS: BarcodeReaderConfig;
 
@@ -356,6 +358,7 @@ export declare module Readers {
     }
 
     export class EANReader extends BarcodeReader {
+        protected readonly baseLength: number;
         FORMAT: string;
         SINGLE_CODE_ERROR: number;
         STOP_PATTERN: number[];
@@ -380,12 +383,14 @@ export declare module Readers {
     }
 
     export class EAN2Reader extends EANReader {
+        readonly supplementLength: 2;
         FORMAT: string;
 
         decode(row?: Array<number>, start?: number): Barcode | null;
     }
 
     export class EAN5Reader extends EANReader {
+        readonly supplementLength: 5;
         FORMAT: string;
 
         decode(row?: Array<number>, start?: number): Barcode | null;

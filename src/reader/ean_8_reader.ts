@@ -4,6 +4,8 @@ import EANReader, { CODE_G_START, MIDDLE_PATTERN } from './ean_reader';
 class EAN8Reader extends EANReader {
     FORMAT = 'ean_8';
 
+    protected readonly baseLength = 8;
+
     protected _decodePayload(
         inCode: BarcodePosition,
         result: number[],
