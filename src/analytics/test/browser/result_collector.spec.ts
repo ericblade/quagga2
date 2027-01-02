@@ -53,10 +53,9 @@ describe('Result Collector', () => {
     });
 
     describe('create', () => {
-        it('should return a new collector', () => {
+        it('should return a new collector without allocating a canvas eagerly', () => {
             ResultCollector.create(config);
-            expect((document.createElement as SinonSpy).calledOnce).to.be.equal(true);
-            expect((document.createElement as SinonSpy).getCall(0).args[0]).to.equal('canvas');
+            expect((document.createElement as SinonSpy).called).to.be.equal(false);
         });
     });
 
@@ -76,9 +75,10 @@ describe('Result Collector', () => {
             collector.addResult([], imageSize, {});
             collector.addResult([], imageSize, {});
             expect(collector.getResults()).to.have.length(1);
+            expect((document.createElement as SinonSpy).calledOnce).to.be.equal(true);
         });
 
-        it('should only add results which match constraints', () => {
+        it('should only add results which match constraints and allocate canvas once', () => {
             const collector = ResultCollector.create(config);
 
             collector.addResult([], imageSize, { code: '423423443', format: 'ean_13' });
@@ -93,14 +93,17 @@ describe('Result Collector', () => {
                 { code: '3574660239843', format: 'code_128' },
             ]);
             expect(results[0].frame).to.equal('data:image/png;base64,AAAA');
+            expect((document.createElement as SinonSpy).calledOnce).to.be.equal(true);
+            expect((document.createElement as SinonSpy).getCall(0).args[0]).to.equal('canvas');
         });
 
-        it('should omit the frame when capture is disabled', () => {
+        it('should omit the frame and avoid allocating a canvas when capture is disabled', () => {
             config.capture = false;
             const collector = ResultCollector.create(config);
             const codeResult = { code: '423423443', format: 'ean_13' };
             collector.addResult([], imageSize, codeResult);
             expect(collector.getResults()).to.deep.equal([{ codeResult }]);
+            expect((document.createElement as SinonSpy).called).to.be.equal(false);
         });
 
         it('should add result if no filter is set', () => {
@@ -111,12 +114,13 @@ describe('Result Collector', () => {
             expect(collector.getResults()).to.have.length(1);
         });
 
-        it('should not add results if filter returns false', () => {
+        it('should not add results or allocate a canvas if filter returns false', () => {
             config.filter = (): boolean => (false);
             const collector = ResultCollector.create(config);
 
             collector.addResult([], imageSize, { code: '423423443', format: 'ean_13' });
             expect(collector.getResults()).to.have.length(0);
+            expect((document.createElement as SinonSpy).called).to.be.equal(false);
         });
 
         it('should add result if no blacklist is set', () => {
