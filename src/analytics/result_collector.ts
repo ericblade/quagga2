@@ -29,11 +29,19 @@ interface ResultCollector {
 
 export default {
     create(config: QuaggaJSResultCollector): ResultCollector {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d', { willReadFrequently: !!config.willReadFrequently })!;
+        let canvas: HTMLCanvasElement | undefined;
+        let ctx: CanvasRenderingContext2D | undefined;
         const results: QuaggaJSCollectedResult[] = [];
         let capacity = config.capacity ?? 20;
         const capture = config.capture === true;
+
+        function ensureCanvas(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+            if (!canvas || !ctx) {
+                canvas = document.createElement('canvas');
+                ctx = canvas.getContext('2d', { willReadFrequently: !!config.willReadFrequently })!;
+            }
+            return { canvas, ctx };
+        }
 
         function matchesConstraints(codeResult: QuaggaJSCodeResult): boolean {
             return !!capacity
@@ -45,14 +53,15 @@ export default {
         return {
             addResult(data: QuaggaImageData, imageSize: XYSize, codeResult: QuaggaJSCodeResult): void {
                 if (matchesConstraints(codeResult)) {
-                    capacity--;
                     const result: QuaggaJSCollectedResult = { codeResult };
                     if (capture) {
-                        canvas.width = imageSize.x;
-                        canvas.height = imageSize.y;
-                        ImageDebug.drawImage(data, imageSize, ctx);
-                        result.frame = canvas.toDataURL();
+                        const target = ensureCanvas();
+                        target.canvas.width = imageSize.x;
+                        target.canvas.height = imageSize.y;
+                        ImageDebug.drawImage(data, imageSize, target.ctx);
+                        result.frame = target.canvas.toDataURL();
                     }
+                    capacity--;
                     results.push(result);
                 }
             },
