@@ -30,8 +30,11 @@ function mainWidths(digits: string, parity = 'LLLLLL'): number[] {
     ];
 }
 
-function supplementWidths(digits: string, parity: string): number[] {
-    return [1, 1, 2, ...digitWidths(digits, parity).flatMap((widths, i) => (i ? [1, 1, ...widths] : widths))];
+function supplementWidths(digits: string, parity: string, separators: Record<number, number[]> = {}): number[] {
+    return [1, 1, 2, ...digitWidths(digits, parity).flatMap((widths, i) => {
+        const separator = separators[i] ?? [1, 1];
+        return i ? [...separator, ...widths] : widths;
+    })];
 }
 
 // Scanline (1 = bar, 0 = space) with a quiet zone around each symbol.
@@ -41,6 +44,29 @@ function toRow(...symbols: number[][]): number[] {
 }
 
 const upcE = [1, 1, 1, ...digitWidths('425261', 'GLGGLL').flat(), 1, 1, 1, 1, 1, 1];
+
+describe('EAN-5 separator widths', () => {
+    const main = mainWidths('036000291452');
+    // At four pixels per module, the accepted range is 4 through 12 pixels.
+    for (const position of [1, 4]) {
+        for (const pixels of [3, 4, 12, 13]) {
+            const accepted = pixels === 4 || pixels === 12;
+            it(`${accepted ? 'accepts' : 'rejects'} a ${pixels}-pixel separator after digit ${position}`, () => {
+                const space = Math.floor(pixels / 2);
+                const supplement = supplementWidths('52495', 'GLGLL', {
+                    [position]: [space / MODULE, (pixels - space) / MODULE],
+                });
+                const reader = new UPCReader({}, [new EAN5Reader()]);
+                const result = reader.decodePattern(toRow(main, supplement));
+                if (accepted) {
+                    expect(result?.supplement?.code).to.equal('52495');
+                } else {
+                    expect(result).to.equal(null);
+                }
+            });
+        }
+    }
+});
 
 describe('EAN and UPC base lengths', () => {
     const cases = [
