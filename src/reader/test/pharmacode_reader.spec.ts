@@ -1,13 +1,17 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
+import { BarcodeDirection } from '../barcode_reader';
 import PharmacodeReader from '../pharmacode_reader';
 import type { BarcodeInfo } from '../barcode_reader';
 
+function decodeRuns(widths: number[]) {
+    const row = widths.reduce<number[]>((line, width, i) => line.concat(new Array<number>(width).fill(i % 2)), []);
+    return new PharmacodeReader().decodePattern(row);
+}
+
 describe('Pharmacode inter-bar spacing', () => {
     function readPair(first: number, gap: number, second: number) {
-        const row = [80, first, gap, second, 80]
-            .reduce<number[]>((line, width, i) => line.concat(new Array<number>(width).fill(i % 2)), []);
-        return new PharmacodeReader().decodePattern(row)?.code;
+        return decodeRuns([80, first, gap, second, 80])?.code;
     }
 
     it('rejects the two marks from image-015 even with ample whitespace on both sides', () => {
@@ -30,6 +34,39 @@ describe('Pharmacode inter-bar spacing', () => {
 
     it('does not treat two narrow bars as a measured wide bar', () => {
         expect(readPair(13, 32, 13)).to.equal('3');
+    });
+});
+
+describe('Pharmacode bar positions', () => {
+    it('keeps raw bar boundaries aligned with width errors after smoothing (#787)', () => {
+        const result = decodeRuns([100, 10, 15, 11, 15, 10, 100]);
+        expect(result?.code).to.equal('7');
+        expect(result?.decodedCodes).to.deep.equal([
+            {
+                code: 0, start: 100, end: 110, error: 0,
+            },
+            {
+                code: 0, start: 125, end: 136, error: 0.1,
+            },
+            {
+                code: 0, start: 151, end: 161, error: 0,
+            },
+        ]);
+    });
+
+    it('counts mixed-width bars from the decoding end on a reverse read', () => {
+        // Over half the line is blank on the left, so only the reverse scan succeeds.
+        const result = decodeRuns([200, 25, 15, 10, 100]);
+        expect(result?.direction).to.equal(BarcodeDirection.Reverse);
+        expect(result?.code).to.equal('4');
+        expect(result?.decodedCodes).to.deep.equal([
+            {
+                code: 0, start: 100, end: 110, error: 0,
+            },
+            {
+                code: 1, start: 125, end: 150, error: 0,
+            },
+        ]);
     });
 });
 

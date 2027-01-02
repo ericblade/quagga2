@@ -764,14 +764,18 @@ class PharmacodeReader extends BarcodeReader {
             // Soft fail - allow but note it
         }
 
-        // Smoothing can hide width deviations. Compare the original measurements with the decoded pattern.
+        // Use the original widths for both positions and errors so smoothing cannot shift later bars.
+        let barStart = startInfo.start;
         const decodedCodes: BarcodeInfo[] = extracted.rawBars.map((width, index) => {
+            const start = barStart;
+            const barEnd = start + width;
+            barStart = barEnd + (spaces[index] ?? 0);
             const wide = decoded.pattern[index] === 'W';
             const expectedWidth = ratioInfo.narrowWidth * (wide ? ratioInfo.wideRatio : 1);
             return {
                 code: wide ? 1 : 0,
-                start: 0,
-                end: 0,
+                start,
+                end: barEnd,
                 error: Math.abs(width - expectedWidth) / expectedWidth,
             };
         });

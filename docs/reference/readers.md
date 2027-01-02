@@ -418,6 +418,11 @@ Each entry in `decodedCodes` describes one bar. Its `code` is `0` for a narrow
 bar and `1` for a wide bar. Its `error` is the absolute difference between the
 measured and expected width, divided by the expected width.
 
+Each bar spans samples from `start` (inclusive) to `end` (exclusive) in
+decoding order. These positions cover the original dark run before smoothing
+and exclude the spaces on either side. For a reverse read, the corresponding
+range on the original scan line of length `n` is `[n - end, n - start)`.
+
 Pharmacode fits a narrow width and a wide-to-narrow ratio to the smoothed
 scan line. It measures each bar's error **before smoothing** against the
 width for its decoded class. For example, three narrow bars measuring
