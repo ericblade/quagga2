@@ -3,9 +3,11 @@ import { describe, it } from 'mocha';
 import { stub } from 'sinon';
 import EAN2Reader from '../ean_2_reader';
 import EAN5Reader from '../ean_5_reader';
+import EAN8Reader from '../ean_8_reader';
 import EANReader from '../ean_reader';
 import UPCEReader from '../upc_e_reader';
 import UPCReader from '../upc_reader';
+import type { BarcodePosition } from '../barcode_reader';
 
 const MODULE = 4;
 const QUIET = 40;
@@ -38,8 +40,44 @@ function toRow(...symbols: number[][]): number[] {
     return widths.reduce<number[]>((row, width, i) => row.concat(new Array<number>(width).fill(i % 2)), []);
 }
 
+const upcE = [1, 1, 1, ...digitWidths('425261', 'GLGGLL').flat(), 1, 1, 1, 1, 1, 1];
+
+describe('EAN and UPC base lengths', () => {
+    const cases = [
+        { Reader: EANReader, symbol: mainWidths('036000291452'), length: 13 },
+        {
+            Reader: EAN8Reader,
+            symbol: [1, 1, 1, ...digitWidths('8245', 'LLLL').flat(), 1, 1, 1, 1, 1,
+                ...digitWidths('8072', 'LLLL').flat(), 1, 1, 1],
+            length: 8,
+        },
+        { Reader: UPCEReader, symbol: upcE, length: 8 },
+    ];
+
+    cases.forEach(({ Reader, symbol, length }) => {
+        class PayloadReader extends Reader {
+            digitCount = length;
+
+            protected _decodePayload(start: BarcodePosition, digits: number[], parts: BarcodePosition[]) {
+                const end = super._decodePayload(start, digits, parts);
+                // Zeros pass the real checksum at any length, isolating the base-length check.
+                digits.splice(0, digits.length, ...new Array<number>(this.digitCount).fill(0));
+                return end;
+            }
+        }
+
+        it(`rejects short and long ${new Reader().FORMAT} payloads even when the checksum passes`, () => {
+            const reader = new PayloadReader();
+            expect(reader.decodePattern(toRow(symbol))?.code).to.equal('0'.repeat(length));
+            reader.digitCount = length - 1;
+            expect(reader.decodePattern(toRow(symbol))).to.equal(null);
+            reader.digitCount = length + 1;
+            expect(reader.decodePattern(toRow(symbol))).to.equal(null);
+        });
+    });
+});
+
 describe('EAN and UPC supplement validation', () => {
-    const upcE = [1, 1, 1, ...digitWidths('425261', 'GLGGLL').flat(), 1, 1, 1, 1, 1, 1];
     const ean5 = supplementWidths('52495', 'GLGLL');
     const cases = [
         { Reader: EANReader, symbol: mainWidths('036000291452'), base: '0036000291452' },
