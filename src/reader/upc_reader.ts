@@ -7,7 +7,8 @@ class UPCReader extends EANReader {
     decode(): Barcode | null {
         const result = EANReader.prototype.decode.call(this);
 
-        if (result?.code?.length === 13 && result.code.startsWith('0')) {
+        // With supplements configured, the code also holds the 2 or 5 supplement digits.
+        if (result?.code.startsWith('0')) {
             result.code = result.code.substring(1);
             return result;
         }
