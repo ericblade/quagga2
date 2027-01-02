@@ -540,7 +540,7 @@ Quagga.decodeSingle({ src: 'barcode.jpg' }).then(showCodes);
 | `codeResult.pattern` | String | Optional sequence of narrow and wide bars for Pharmacode |
 | `codeResult.decodedCodes` | Array | Optional reader-specific details, such as decoded characters or matched patterns. |
 | `codeResult.decodedCodes[i].error` | Number | Optional [pattern error](#pattern-error) for one match. Lower values mean a closer fit. |
-| `codeResult.supplement` | Object | (Optional) Supplement barcode data for EAN-13/UPC-A with EAN-2 or EAN-5 extensions |
+| `codeResult.supplement` | Object | Optional EAN-2 or EAN-5 add-on data for EAN-13, UPC-A or UPC-E. |
 | `codeResult.supplement.code` | String | The decoded supplement value (2 or 5 digits) |
 | `codeResult.supplement.format` | String | Supplement format: "ean_2" or "ean_5" |
 | `line` | Array | Optional pair of points defining the scan line |

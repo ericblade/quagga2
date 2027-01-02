@@ -1,8 +1,13 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
+import { stub } from 'sinon';
 import EAN2Reader from '../ean_2_reader';
 import EAN5Reader from '../ean_5_reader';
+import EAN8Reader from '../ean_8_reader';
+import EANReader from '../ean_reader';
+import UPCEReader from '../upc_e_reader';
 import UPCReader from '../upc_reader';
+import type { BarcodePosition } from '../barcode_reader';
 
 const MODULE = 4;
 const QUIET = 40;
@@ -35,11 +40,102 @@ function toRow(...symbols: number[][]): number[] {
     return widths.reduce<number[]>((row, width, i) => row.concat(new Array<number>(width).fill(i % 2)), []);
 }
 
+const upcE = [1, 1, 1, ...digitWidths('425261', 'GLGGLL').flat(), 1, 1, 1, 1, 1, 1];
+
+describe('EAN and UPC base lengths', () => {
+    const cases = [
+        { Reader: EANReader, symbol: mainWidths('036000291452'), length: 13 },
+        {
+            Reader: EAN8Reader,
+            symbol: [1, 1, 1, ...digitWidths('8245', 'LLLL').flat(), 1, 1, 1, 1, 1,
+                ...digitWidths('8072', 'LLLL').flat(), 1, 1, 1],
+            length: 8,
+        },
+        { Reader: UPCEReader, symbol: upcE, length: 8 },
+    ];
+
+    cases.forEach(({ Reader, symbol, length }) => {
+        class PayloadReader extends Reader {
+            digitCount = length;
+
+            protected _decodePayload(start: BarcodePosition, digits: number[], parts: BarcodePosition[]) {
+                const end = super._decodePayload(start, digits, parts);
+                // Zeros pass the real checksum at any length, isolating the base-length check.
+                digits.splice(0, digits.length, ...new Array<number>(this.digitCount).fill(0));
+                return end;
+            }
+        }
+
+        it(`rejects short and long ${new Reader().FORMAT} payloads even when the checksum passes`, () => {
+            const reader = new PayloadReader();
+            expect(reader.decodePattern(toRow(symbol))?.code).to.equal('0'.repeat(length));
+            reader.digitCount = length - 1;
+            expect(reader.decodePattern(toRow(symbol))).to.equal(null);
+            reader.digitCount = length + 1;
+            expect(reader.decodePattern(toRow(symbol))).to.equal(null);
+        });
+    });
+});
+
+describe('EAN and UPC supplement validation', () => {
+    const ean5 = supplementWidths('52495', 'GLGLL');
+    const cases = [
+        { Reader: EANReader, symbol: mainWidths('036000291452'), base: '0036000291452' },
+        { Reader: UPCReader, symbol: mainWidths('036000291452'), base: '036000291452' },
+        { Reader: UPCEReader, symbol: upcE, base: '04252614' },
+    ];
+
+    cases.forEach(({ Reader, symbol, base }) => {
+        it(`rejects a truncated EAN-5 result on ${base}`, () => {
+            const supplement = new EAN5Reader();
+            const reader = new Reader({}, [supplement]);
+            expect(reader.decodePattern(toRow(symbol, ean5))?.code).to.equal(`${base}52495`);
+            const decode = supplement.decode.bind(supplement);
+            stub(supplement, 'decode').callsFake((row, start) => {
+                const result = decode(row, start);
+                return result && { ...result, code: '52' };
+            });
+            expect(reader.decodePattern(toRow(symbol, ean5))).to.equal(null);
+        });
+    });
+});
+
 describe('UPC-A Reader', () => {
     const upcA = mainWidths('036000291452');
     const ean2 = supplementWidths('05', 'LG');
     const ean5 = supplementWidths('52495', 'GLGLL');
     const withSupplements = () => new UPCReader({}, [new EAN5Reader(), new EAN2Reader()]);
+
+    it('skips a reader that declares no supplement length', () => {
+        const mainReader = new EANReader();
+        const decode = stub(mainReader, 'decode');
+        const reader = new UPCReader({}, [mainReader, new EAN2Reader()]);
+        expect(reader.decodePattern(toRow(upcA, ean2))?.code).to.equal('03600029145205');
+        expect(decode.called).to.equal(false);
+    });
+
+    it('rejects a wrong-length supplement even when another configured reader allows that length', () => {
+        const short = new EAN2Reader();
+        const decode = short.decode.bind(short);
+        stub(short, 'decode').callsFake((row, start) => {
+            const result = decode(row, start);
+            return result && { ...result, code: '12345' };
+        });
+        const reader = new UPCReader({}, [new EAN5Reader(), short]);
+        expect(reader.decodePattern(toRow(upcA, ean2))).to.equal(null);
+        const fallback = new UPCReader({}, [short, new EAN2Reader()]);
+        expect(fallback.decodePattern(toRow(upcA, ean2))?.code).to.equal('03600029145205');
+    });
+
+    it('requires 13 digits before the add-on even when the combined length looks valid', () => {
+        const result = new EANReader({}, [new EAN5Reader()]).decodePattern(toRow(upcA, ean5))!;
+        const decode = stub(EANReader.prototype, 'decode').returns({ ...result, code: `0${result.code.slice(4)}` });
+        try {
+            expect(withSupplements().decode()).to.equal(null);
+        } finally {
+            decode.restore();
+        }
+    });
 
     it('decodes a code', () => {
         const result = new UPCReader().decodePattern(toRow(upcA));

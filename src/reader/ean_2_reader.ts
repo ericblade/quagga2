@@ -4,6 +4,8 @@ import EANReader, { CODE_G_START } from './ean_reader';
 class EAN2Reader extends EANReader {
     FORMAT = 'ean_2';
 
+    readonly supplementLength = 2;
+
     public decode(row?: number[], start?: number): Barcode | null {
         if (row) {
             this._row = row;
@@ -20,7 +22,8 @@ class EAN2Reader extends EANReader {
             return null;
         }
 
-        for (let i = 0; i < 2 && offset < end; i++) {
+        const lastDigit = this.supplementLength - 1;
+        for (let i = 0; i <= lastDigit && offset < end; i++) {
             code = this._decodeCode(offset);
             if (!code) {
                 return null;
@@ -28,15 +31,15 @@ class EAN2Reader extends EANReader {
             decodedCodes.push(code);
             result.push(code.code % 10);
             if (code.code >= CODE_G_START) {
-                codeFrequency |= 1 << (1 - i);
+                codeFrequency |= 1 << (lastDigit - i);
             }
-            if (i !== 1) {
+            if (i !== lastDigit) {
                 offset = this._nextSet(this._row, code.end);
                 offset = this._nextUnset(this._row, offset);
             }
         }
 
-        if (result.length !== 2 || (parseInt(result.join(''), 10) % 4) !== codeFrequency) {
+        if (result.length !== this.supplementLength || (parseInt(result.join(''), 10) % 4) !== codeFrequency) {
             return null;
         }
 

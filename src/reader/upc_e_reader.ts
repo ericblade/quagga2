@@ -47,6 +47,8 @@ class UPCEReader extends EANReader {
     STOP_PATTERN = [(1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7, (1 / 6) * 7];
     FORMAT = 'upc_e';
 
+    protected readonly baseLength = 8;
+
     public decodePattern(pattern: number[]): Barcode | null {
         const first = super.decodePattern(pattern);
         if (!first || first.direction === BarcodeDirection.Reverse || !wideStopGuard(first)) {

@@ -7,12 +7,13 @@ class UPCReader extends EANReader {
     decode(): Barcode | null {
         const result = EANReader.prototype.decode.call(this);
 
-        // With supplements configured, the code also holds the 2 or 5 supplement digits.
-        if (result?.code.startsWith('0')) {
-            result.code = result.code.substring(1);
-            return result;
+        // UPC-A uses an EAN-13 base with a leading zero, followed by any validated add-on.
+        const supplementLength = result?.supplement?.code.length ?? 0;
+        if (!result?.code.startsWith('0') || result.code.length !== this.baseLength + supplementLength) {
+            return null;
         }
-        return null;
+        result.code = result.code.substring(1);
+        return result;
     }
 }
 

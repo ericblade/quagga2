@@ -60,6 +60,9 @@ export abstract class BarcodeReader {
 
     supplements: BarcodeReader[] = [];
 
+    /** Required when this reader is used as an EAN/UPC supplement. */
+    readonly supplementLength?: number;
+
     SINGLE_CODE_ERROR = 0;
 
     FORMAT: BarcodeFormat = 'unknown';

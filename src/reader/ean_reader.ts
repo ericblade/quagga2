@@ -60,6 +60,8 @@ class EANReader extends BarcodeReader {
     static readonly adjacentLineOptions: AdjacentLineOptions = { spacing: 'euclidean', startTolerance: 1 };
 
     FORMAT = 'ean_13';
+
+    protected readonly baseLength: number = 13;
     SINGLE_CODE_ERROR = 0.70;
     STOP_PATTERN = [1, 1, 1]; // TODO: does this need to be in the class?
 
@@ -305,25 +307,24 @@ class EANReader extends BarcodeReader {
             return null;
         }
 
-        // console.warn('* decodeExtensions', this.supplements);
-        // console.warn('* there are ', this.supplements.length, ' supplements');
-        for (let i = 0; i < this.supplements.length; i++) {
-            // console.warn('* extensions loop', i, this.supplements[i], this.supplements[i]._decode);
+        for (const reader of this.supplements) {
+            if (!reader.supplementLength) {
+                continue;
+            }
             try {
-                const result = this.supplements[i].decode(this._row, startInfo.end);
-                // console.warn('* decode result=', result);
-                if (result !== null) {
+                const result = reader.decode(this._row, startInfo.end);
+                if (result && result.code.length === reader.supplementLength) {
                     return {
                         code: result.code,
                         start,
                         startInfo,
                         end: result.end,
                         decodedCodes: result.decodedCodes,
-                        format: this.supplements[i].FORMAT,
+                        format: reader.FORMAT,
                     };
                 }
             } catch (err) {
-                console.error('* decodeExtensions error in ', this.supplements[i], ': ', err);
+                console.error('* decodeExtensions error in ', reader, ': ', err);
             }
         }
 
@@ -363,8 +364,8 @@ class EANReader extends BarcodeReader {
 
         decodedCodes.push(code);
 
-        // Checksum
-        if (!this._checksum(result)) {
+        const baseCode = result.join('');
+        if (baseCode.length !== this.baseLength || !this._checksum(result)) {
             return null;
         }
 
@@ -392,12 +393,12 @@ class EANReader extends BarcodeReader {
 
             resultInfo = {
                 supplement,
-                code: result.join('') + supplement.code,
+                code: baseCode + supplement.code,
             };
         }
 
         return {
-            code: result.join(''),
+            code: baseCode,
             start: startInfo.start,
             end: code.end,
             startInfo,

@@ -184,15 +184,27 @@ For full GS1 parsing, consider using a dedicated library like [gs1-barcode-parse
 
 Code 128 can also hold the upper half of ISO 8859-1 (`é`, `ü`, `ñ`, `ß` and so on). The barcode marks these characters with FNC4 (Function Code 4). The `code_128_reader` applies FNC4 and returns the real characters, so a barcode made from `München` gives `München`. FNC4 itself is not part of the result.
 
-## EAN Extensions {#ean-extensions}
+## EAN and UPC Extensions {#ean-extensions}
 
 ### EAN-2 and EAN-5 Supplements {#ean-supplements}
 
-The EAN and UPC barcode formats support a supplement format, adding an additional 2 or 5 digits beyond the main barcode, EAN-2 and EAN-5, respectively. They are typically used for:
+EAN-13, UPC-A and UPC-E can carry an extra two digits (EAN-2) or five digits
+(EAN-5). The meaning of those digits depends on the publication.
+
 - **Magazines and periodicals**: The main barcode identifies the publication, while the supplement denotes issue numbers or publication dates
 - **Books with ISBN**: The 5-digit supplement often encodes the suggested retail price
 
-By default, `ean_reader` does not read and decode these extensions, you must explicitly enable support for them, if you are looking for them. Since UPC-A is a subset of EAN-13 -- UPC-A codes are EAN-13 codes that begin with a 0 -- supplement support configured on `ean_reader` also works for UPC-A codes. They are reported as `ean_13`, with the leading 0. To get them as `upc_a`, without the leading 0, configure the supplements on `upc_reader` instead.
+Supplements are off by default. Configure `supplements` on the reader you want to use.
+For UPC-E, use `upc_e_reader`. For example, UPC-E `02725617` with add-on `09`
+returns `0272561709` with format `upc_e`.
+
+UPC-A can also be read as EAN-13 with an extra leading zero. For the same
+UPC-A symbol `070989106604` with add-on `26`, the reader determines the result.
+
+| Reader | `codeResult.format` | `codeResult.code` | `codeResult.supplement.code` |
+| --- | --- | --- | --- |
+| `upc_reader` | `upc_a` | `07098910660426` | `26` |
+| `ean_reader` | `ean_13` | `007098910660426` | `26` |
 
 To enable supplement decoding:
 
@@ -233,27 +245,43 @@ The main `codeResult.code` contains the full combined value, while `codeResult.s
 
 ### Important Notes About Supplements {#supplements-notes}
 
+EAN-13, UPC-A and UPC-E use the same supplemental add-ons. You may configure
+`ean_2_reader`, `ean_5_reader`, or both for any of these formats.
+The output format in `codeResult.supplement.format` will be either `ean_2` or `ean_5`.
+
+Quagga checks the main code and the add-on separately. The main code contains
+13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E and EAN-8. Each supplement
+reader must declare a fixed `supplementLength` in digits. If the length is missing
+or the decoded string has the wrong length, Quagga tries the next supplement
+reader. Leading zeros count, so `09` is a valid two-digit value.
+
 **Supplement order matters**: The reader stops when it finds the first matching supplement. List `ean_5_reader` before `ean_2_reader` if you want to prioritize 5-digit extensions.
 
-**Cannot read regular EAN-13 with supplements enabled**: If you configure supplements, that reader instance can **only** decode EAN codes **with** supplements. To read both:
+**Reading codes with and without supplements**
+
+A reader configured with a nonempty `supplements` list requires a matching add-on.
+To read both kinds of codes, list the reader twice. Put the instance with
+supplements first. A plain reader can accept the main barcode before Quagga
+tries to read the add-on.
 
 ```javascript
 Quagga.init({
   decoder: {
     readers: [
-      "ean_reader",  // Regular EAN-13 without supplements
       {
         format: "ean_reader",
         config: {
           supplements: ['ean_5_reader', 'ean_2_reader']
         }
-      }  // EAN-13 with supplements
+      },
+      "ean_reader"  // Fall back to the main EAN-13 code
     ]
   }
 });
 ```
 
-This configuration creates two separate reader instances.
+For UPC-A, replace both occurrences of `ean_reader` with `upc_reader`.
+For UPC-E, use `upc_e_reader` in both places.
 
 ## External Readers {#external-readers}
 

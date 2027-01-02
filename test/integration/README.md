@@ -13,6 +13,7 @@ This directory contains integration tests for Quagga2's barcode decoder function
   - `ean_extended.spec.ts` - EAN with supplements (EAN-2, EAN-5)
   - `ean_8.spec.ts` - EAN-8 barcode tests
   - `upc.spec.ts` - UPC-A barcode tests
+  - `upc_extended.spec.ts` - UPC-A and UPC-E supplements, including UPC-A read as EAN-13
   - `upc_e.spec.ts` - UPC-E barcode tests
   - `code_128.spec.ts` - Code 128 barcode tests
   - `code_39.spec.ts` - Code 39 barcode tests
