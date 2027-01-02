@@ -99,6 +99,8 @@ decoder: {
 For UPC-A or UPC-E, change both reader names to `upc_reader` or `upc_e_reader`,
 respectively. Keep the same supplement names.
 
+For EAN-8, use `"ean_8_reader"` on its own. It ignores the supplement setting.
+
 ## Best Practices {#best-practices}
 
 1. **Only enable needed readers** - More readers = slower performance

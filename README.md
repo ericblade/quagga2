@@ -729,8 +729,9 @@ The remaining properties `drawBoundingBox`, `showFrequency`, `drawScanline` and
 #### <a name="ean_extended">Enabling EAN and UPC supplements</a>
 
 EAN-13, UPC-A and UPC-E support [EAN-2](https://en.wikipedia.org/wiki/EAN_2)
-and [EAN-5](https://en.wikipedia.org/wiki/EAN_5) supplements. Supplements are
-off by default. The following example enables both lengths for EAN-13.
+and [EAN-5](https://en.wikipedia.org/wiki/EAN_5) supplements. EAN-8 ignores
+the supplement setting. Supplements are off by default. The following example
+enables both lengths for EAN-13.
 
 ```javascript
 decoder: {

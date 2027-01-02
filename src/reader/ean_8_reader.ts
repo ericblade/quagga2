@@ -6,6 +6,9 @@ class EAN8Reader extends EANReader {
 
     protected readonly baseLength = 8;
 
+    // GS1 defines add-ons for EAN-13, UPC-A and UPC-E only.
+    protected readonly supportsSupplements = false;
+
     protected _decodePayload(
         inCode: BarcodePosition,
         result: number[],

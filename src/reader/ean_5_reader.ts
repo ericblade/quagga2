@@ -1,5 +1,5 @@
 import { Barcode, BarcodeInfo } from './barcode_reader';
-import EANReader, { CODE_G_START } from './ean_reader';
+import EANReader, { CODE_G_START, validSupplementSeparator } from './ean_reader';
 
 const CHECK_DIGIT_ENCODINGS = [24, 20, 18, 17, 12, 6, 3, 10, 9, 5];
 
@@ -62,6 +62,9 @@ class EAN5Reader extends EANReader {
             if (i !== lastDigit) {
                 offset = this._nextSet(this._row, code.end);
                 offset = this._nextUnset(this._row, offset);
+                if (!validSupplementSeparator(code, offset)) {
+                    return null;
+                }
             }
         }
 

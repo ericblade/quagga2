@@ -702,6 +702,8 @@ readers: ["code_128_reader", "ean_reader"]
 ```
 
 **Supplements** are supported by `ean_reader`, `upc_reader` and `upc_e_reader`.
+The `ean_8_reader` ignores `supplements` and always reads the eight-digit code alone.
+
 To read codes with and without an add-on, list the same reader twice.
 Put the reader that requires a supplement first so the plain reader can serve as a fallback.
 

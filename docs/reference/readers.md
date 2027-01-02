@@ -250,10 +250,17 @@ EAN-13, UPC-A and UPC-E use the same supplemental add-ons. You may configure
 The output format in `codeResult.supplement.format` will be either `ean_2` or `ean_5`.
 
 Quagga checks the main code and the add-on separately. The main code contains
-13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E and EAN-8. Each supplement
+13 digits for EAN-13, 12 for UPC-A, or 8 for UPC-E. Each supplement
 reader must declare a fixed `supplementLength` in digits. If the length is missing
 or the decoded string has the wrong length, Quagga tries the next supplement
 reader. Leading zeros count, so `09` is a valid two-digit value.
+
+Between consecutive add-on digits, Quagga checks the width of the separating
+space and bar. This helps reject printed text that resembles a barcode.
+
+**EAN-8** has no add-ons. The `ean_8_reader` ignores configured supplements
+and returns only the eight digits, even if an add-on appears beside the symbol.
+See [GS1 General Specifications, section 5.2.2.1](https://ref.gs1.org/standards/genspecs/10.0.0/#page=194).
 
 **Supplement order matters**: The reader stops when it finds the first matching supplement. List `ean_5_reader` before `ean_2_reader` if you want to prioritize 5-digit extensions.
 

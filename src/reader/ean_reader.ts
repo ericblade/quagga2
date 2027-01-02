@@ -14,6 +14,15 @@ const START_PATTERN = [1, 1, 1];
 const MIDDLE_PATTERN = [1, 1, 1, 1, 1];
 export { MIDDLE_PATTERN };
 const EXTENSION_START_PATTERN = [1, 1, 2];
+
+export function validSupplementSeparator(digit: BarcodePosition, nextStart: number): boolean {
+    // Each digit spans seven modules. The separator is one space and one bar,
+    // each one module wide. Allow one module of variation for imprecise edges.
+    const moduleWidth = (digit.end - digit.start) / 7;
+    const separatorWidth = nextStart - digit.end;
+    return Math.abs(separatorWidth - 2 * moduleWidth) <= moduleWidth;
+}
+
 const CODE_PATTERN = [
     [3, 2, 1, 1],
     [2, 2, 2, 1],
@@ -62,6 +71,7 @@ class EANReader extends BarcodeReader {
     FORMAT = 'ean_13';
 
     protected readonly baseLength: number = 13;
+    protected readonly supportsSupplements: boolean = true;
     SINGLE_CODE_ERROR = 0.70;
     STOP_PATTERN = [1, 1, 1]; // TODO: does this need to be in the class?
 
@@ -369,8 +379,7 @@ class EANReader extends BarcodeReader {
             return null;
         }
 
-        // console.warn('* this.supplements=', this.supplements);
-        if (this.supplements.length > 0) {
+        if (this.supportsSupplements && this.supplements.length > 0) {
             const supplement = this._decodeExtensions(code.end);
             // console.warn('* decodeExtensions returns', supplement);
             if (!supplement) {

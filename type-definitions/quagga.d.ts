@@ -359,6 +359,7 @@ export declare module Readers {
 
     export class EANReader extends BarcodeReader {
         protected readonly baseLength: number;
+        protected readonly supportsSupplements: boolean;
         FORMAT: string;
         SINGLE_CODE_ERROR: number;
         STOP_PATTERN: number[];
